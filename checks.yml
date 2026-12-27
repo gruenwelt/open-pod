@@ -14,7 +14,7 @@ targets:
     sources: [OpenPod]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: de.open-pod.player.onboardingtest
-      INFOPLIST_FILE: release/Info.plist
+      INFOPLIST_FILE: Info.plist
       INFOPLIST_KEY_CFBundleDisplayName: Pod QA
       INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
       INFOPLIST_KEY_UILaunchScreen_Generation: YES

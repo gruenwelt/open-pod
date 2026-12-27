@@ -241,6 +241,8 @@ struct InsideLibrary: View {
         }.accessibilityLabel(title)
     }
 
+    private var toolbarHeight: CGFloat { phoneLandscape ? 60 : 88 }
+
     var toolbar: some View {
         GeometryReader { geo in
             let side = phoneLandscape ? min(211,max(152,geo.size.width*0.26)) : min(226,max(168,geo.size.width*0.27))
@@ -255,13 +257,15 @@ struct InsideLibrary: View {
                         }
                         roundControl("forward.fill","Next",hold:{ player.beginScrub(1) },release:{ player.stopScrub() }) { player.skip(1) }
                     }
-                    HStack(spacing:4) {
-                        Image(systemName:"speaker.fill")
-                        Slider(value:$player.outputVolume,in:0...1)
-                            .frame(height:44).contentShape(Rectangle())
-                            .tint(.secondary).accessibilityLabel("Open Pod volume")
-                        Image(systemName:"speaker.wave.3.fill")
-                    }.font(.system(size:11)).frame(width:142,height:44)
+                    if !phoneLandscape {
+                        HStack(spacing:4) {
+                            Image(systemName:"speaker.fill")
+                            Slider(value:$player.outputVolume,in:0...1)
+                                .frame(height:44).contentShape(Rectangle())
+                                .tint(.secondary).accessibilityLabel("Open Pod volume")
+                            Image(systemName:"speaker.wave.3.fill")
+                        }.font(.system(size:11)).frame(width:142,height:44)
+                    }
                 }.frame(width:side,alignment:.leading)
                 Spacer(minLength:0)
                 display
@@ -293,8 +297,8 @@ struct InsideLibrary: View {
                     AudioPicker().frame(width:44,height:44)
                         .background(chrome,in:Circle()).overlay(Circle().stroke(edge).allowsHitTesting(false))
                 }.frame(width:searchWidth,alignment:.trailing)
-            }.frame(width:geo.size.width,height:88)
-        }.frame(height:88).font(.system(size:14))
+            }.frame(width:geo.size.width,height:toolbarHeight)
+        }.frame(height:toolbarHeight).font(.system(size:14))
     }
 
     private var display: some View {
@@ -303,32 +307,56 @@ struct InsideLibrary: View {
                 if player.radio {
                     MovingLabel(value:song.label,size:15,bold:true)
                     if let now = player.radioNowPlaying { MovingLabel(value:now,size:13) }
-                    Text("Live radio").font(.caption).padding(.top,4)
+                    if !phoneLandscape { Text("Live radio").font(.caption).padding(.top,4) }
                 } else {
-                    TrackPress(action:{ toolSong=song },hold:{ toolSong=song }) {
-                        VStack(spacing:1) {
-                            MovingLabel(value:song.label,size:14,bold:true)
-                            if !song.credit.isEmpty { MovingLabel(value:song.credit,size:13) }
-                        }.frame(height:44)
+                    if phoneLandscape {
+                        HStack(spacing:10) {
+                            trackSummary(song)
+                            VStack(spacing:0) {
+                                seekSlider.padding(.vertical,-3)
+                                Text(time(player.seconds) + " / " + time(player.duration))
+                                    .font(.system(size:12)).monospacedDigit()
+                                    .lineLimit(1).minimumScaleFactor(0.75)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(.bottom,6)
+                            .frame(maxWidth:134)
+                        }
+                    } else {
+                        trackSummary(song)
+                        HStack(spacing:8) {
+                            Text(time(player.seconds)).monospacedDigit()
+                            seekSlider
+                            Text(time(player.duration)).monospacedDigit()
+                        }.frame(height:44).font(.system(size:12)).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    HStack(spacing:8) {
-                        Text(time(player.seconds)).monospacedDigit()
-                        Slider(value:Binding(get:{player.seconds},set:{player.seek($0)}),in:0...max(1,player.duration))
-                            .frame(height:44).contentShape(Rectangle())
-                            .tint(.secondary).accessibilityLabel("Playback position")
-                            .accessibilityValue(time(player.seconds) + " / " + time(player.duration))
-                        Text(time(player.duration)).monospacedDigit()
-                    }.frame(height:44).font(.system(size:12)).lineLimit(1).minimumScaleFactor(0.8)
                 }
             } else {
                 Image(systemName:"music.note.list").font(.system(size:25,weight:.medium))
                     .opacity(0.55).accessibilityHidden(true)
             }
         }.padding(.horizontal,phoneLandscape ? 24 : 28).foregroundStyle(.black)
-            .frame(maxWidth:460).frame(height:88)
+            .frame(maxWidth:460).frame(height:toolbarHeight)
             .background(.linearGradient(colors:[Color(red:0.89,green:0.91,blue:0.78),Color(red:0.79,green:0.81,blue:0.62)],startPoint:.top,endPoint:.bottom),in:Capsule())
             .overlay(Capsule().strokeBorder(.black.opacity(0.4)).allowsHitTesting(false))
             .overlay(Capsule().stroke(.black.opacity(0.4),lineWidth:5).blur(radius:3).offset(y:2).clipShape(Capsule()).allowsHitTesting(false))
+    }
+
+    private var seekSlider: some View {
+        Slider(value:Binding(get:{player.seconds},set:{player.seek($0)}),in:0...max(1,player.duration))
+            .frame(height:44).contentShape(Rectangle())
+            .tint(.secondary).accessibilityLabel("Playback position")
+            .accessibilityValue(time(player.seconds) + " / " + time(player.duration))
+    }
+
+    private func trackSummary(_ song: Record) -> some View {
+        TrackPress(action:{ toolSong=song },hold:{ toolSong=song }) {
+            VStack(spacing:1) {
+                MovingLabel(value:song.label,size:14,bold:true)
+                let credit = phoneLandscape ? (song.artist ?? song.album ?? "") : song.credit
+                if !credit.isEmpty { MovingLabel(value:credit,size:13) }
+            }.frame(height:44)
+        }
     }
 
     func choose(_ key:String) {

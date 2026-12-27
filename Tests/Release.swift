@@ -29,9 +29,14 @@ import XCTest
         XCUIDevice.shared.orientation = .landscapeLeft
         let song=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Golden Hour,'")).firstMatch
         guard song.waitForExistence(timeout:12) else {snap("Missing");XCTFail("no demo library");return}
+        XCTAssertFalse(app.sliders["Open Pod volume"].exists)
         song.tap()
         sleep(3)
+        XCTAssertTrue(app.sliders["Playback position"].isHittable)
         snap("Library")
+        let scrubber = app.sliders["Playback position"]
+        scrubber.adjust(toNormalizedSliderPosition: 0.5)
+        snap("Seek")
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.staticTexts["Now playing"].waitForExistence(timeout:6))
         sleep(1)

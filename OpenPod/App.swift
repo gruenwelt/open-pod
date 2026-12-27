@@ -509,9 +509,14 @@ struct Deck: View {
         ZStack {
             PlayerFinish(index:skin).ignoresSafeArea().allowsHitTesting(false)
             if !welcomed || demoTour {
-                DemoTour {
-                    welcomed = true
-                    demoTour = false
+                GeometryReader { geo in
+                    let safe = geo.safeAreaInsets
+                    let full = CGSize(width:geo.size.width + safe.leading + safe.trailing,
+                                      height:geo.size.height + safe.top + safe.bottom)
+                    DemoTour(phone:DuoLayout.isRegularPhone(full)) {
+                        welcomed = true
+                        demoTour = false
+                    }
                 }
             } else {
             GeometryReader { bounds in
@@ -709,17 +714,19 @@ struct Deck: View {
             } catch { loginError = error.localizedDescription + " (\((error as NSError).code))" }
         }
     }
-    // Only the LCD grows with the available height. The control wheel keeps
-    // the same diameter at a given width and stays clear of the home indicator.
+    // On regular iPhones the wheel and LCD share the same side margins.
+    // Use safe-area height so the bottom control clears the home indicator.
     private func portraitPlayer(in size: CGSize) -> some View {
-        let scale = max(0.1,min(size.width/344,size.height/522))
+        let diameter: CGFloat = 304
+        let scale = max(0.1, min(size.width / 344, size.height / 560))
         let height = size.height / scale
-        let margin = min(18,max(8,(height - 510) / 5))
-        let gap = min(26,max(14,height * 0.036))
-        let lcdHeight = height - 272 - gap - margin * 2
-        return VStack(spacing:gap) {
-            screen(width:304,height:lcdHeight,expanded:true)
-            wheel.frame(width:272,height:272).colorInvertIfDark(dark && wheelTint == 0)
+        let margin = min(12, max(8, (height - 560) / 8))
+        let gap = min(20, max(14, height * 0.029))
+        let lcdHeight = height - diameter - gap - margin * 2
+        return VStack(spacing: gap) {
+            screen(width: diameter, height: lcdHeight, expanded: true)
+            wheel.frame(width: diameter, height: diameter)
+                .colorInvertIfDark(dark && wheelTint == 0)
         }
         .scaleEffect(scale)
         .frame(width:size.width,height:size.height)
@@ -727,9 +734,9 @@ struct Deck: View {
     }
 
     private func screen(width:CGFloat,height:CGFloat,expanded:Bool = false) -> some View {
-        let header:CGFloat = expanded ? 36 : 23
+        let header:CGFloat = expanded ? 32 : 23
         let contentHeight = height - 12 - header - 1
-        let row:CGFloat = expanded ? max(36,contentHeight/8) : 25
+        let row:CGFloat = expanded ? max(25,contentHeight/8) : 25
         return display(expanded:expanded,header:header,rowHeight:row,scrolls:!expanded || CGFloat(page.rows.count)*row > contentHeight + 0.5)
             .padding(6).frame(width:width,height:height)
             .background(dark ? (lcd == 1 ? Color(red:0.11,green:0.18,blue:0.14) : lcd == 2 ? Color(white:0.13) : Color(red:0.07,green:0.11,blue:0.22)) : lcd == 1 ? Color(red:0.85,green:0.87,blue:0.74) : lcd == 2 ? Color(white:0.89) : Color(red:0.84,green:0.88,blue:1))

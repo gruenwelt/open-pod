@@ -21,6 +21,7 @@ enum DuoLayout {
 
 /// The offline tour uses only bundled scripts, images and sample recordings.
 struct DemoTour: View {
+    let phone: Bool
     let finish: () -> Void
     @Environment(\.colorScheme) var scheme
     @Environment(\.scenePhase) private var scenePhase
@@ -51,13 +52,15 @@ struct DemoTour: View {
         ("history","Recently played"), ("queue","Play Queue"), ("settings","Settings")
     ]
 
-    private var settingsStart: Int { Self.controls.count }
+    private static let compactControls = controls.filter { !["volume", "browse"].contains($0.action) }
+    private var lessons: [(action:String, label:String)] { phone ? Self.compactControls : Self.controls }
+    private var settingsStart: Int { lessons.count }
     private var end: Int { settingsStart + DemoSettings.count }
     private var finished: Bool { step == end }
     private var action: String {
         guard let step else { return "intro" }
         if finished { return "free" }
-        return step < settingsStart ? Self.controls[step].action : "settings"
+        return step < settingsStart ? lessons[step].action : "settings"
     }
 
     private func header(inside:Bool) -> some View {
@@ -112,7 +115,7 @@ struct DemoTour: View {
 
     private func navigation(_ index: Int) -> some View {
         let inSettings = index >= settingsStart
-        let title = inSettings ? "Settings" : Self.controls[index].label
+        let title = inSettings ? "Settings" : lessons[index].label
         let seeking = action == "holdNext" || action == "holdPrevious"
         let detail = inSettings ? "Demo" : seeking ? "Playback position" : nil
         return VStack(spacing:3) {
@@ -144,11 +147,7 @@ struct DemoTour: View {
 
     var body: some View {
         GeometryReader { geo in
-            let inside = DuoLayout.showsLibrary(geo.size)
-            let insets = geo.safeAreaInsets
-            let phone = DuoLayout.isRegularPhone(CGSize(
-                width:geo.size.width + insets.leading + insets.trailing,
-                height:geo.size.height + insets.top + insets.bottom))
+            let inside = phone ? geo.size.width > geo.size.height : DuoLayout.showsLibrary(geo.size)
             let showingSettings = inside && !finished && (step ?? -1) >= settingsStart
             let advancing = ready && !failed && inside && !paused && !finished && scenePhase == .active
             VStack(spacing:6) {
@@ -161,7 +160,7 @@ struct DemoTour: View {
                     }
                     Spacer()
                 } else {
-                    PlayerPreview(expanded:inside, dark:scheme == .dark, lesson:action,
+                    PlayerPreview(expanded:inside, phone:phone, dark:scheme == .dark, lesson:action,
                                   complete:$complete, failed:$failed, ready:$ready,
                                   startLessons:{
                                       if step == nil {
@@ -202,7 +201,7 @@ struct DemoTour: View {
             }
             .frame(maxWidth:.infinity,maxHeight:.infinity)
             .onChange(of:complete) { _,done in
-                if phone && done { step = end }
+                if phone && done && step == nil { step = end }
             }
             // Cancelling the task on navigation, fold or backgrounding prevents stale steps.
             .task(id:advancing ? step : nil) {
@@ -243,7 +242,7 @@ private struct CollectionMenuPreview: View {
 }
 
 private struct PlayerPreview: UIViewRepresentable {
-    let expanded, dark: Bool
+    let expanded, phone, dark: Bool
     let lesson: String
     @Binding var complete: Bool
     @Binding var failed: Bool
@@ -297,8 +296,8 @@ private struct PlayerPreview: UIViewRepresentable {
     }
     func sync(_ view:WKWebView) {
         view.callAsyncJavaScript(
-            "window.setDuoDisplay?.(open, dark, step)",
-            arguments:["open":expanded,"dark":dark,"step":lesson],
+            "window.setDuoDisplay?.(open, dark, step, phone)",
+            arguments:["open":expanded,"dark":dark,"step":lesson,"phone":phone],
             in:nil, in:.page, completionHandler:nil
         )
     }

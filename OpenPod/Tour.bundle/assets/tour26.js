@@ -3,7 +3,8 @@
   if (!demo) return;
   const lcd = demo.querySelector('.lcd'), wheel = demo.querySelector('.wheel');
   const use = document.querySelector('.trybar .use'), touch = demo.querySelector('.touch');
-  let immersive=false;
+  let immersive=false, regular=false;
+  const phoneCaption=document.querySelector('.device-note')?.textContent || '';
   const audio = new Audio();
   audio.preload = 'auto';
   audio.setAttribute('playsinline','');
@@ -71,6 +72,11 @@
     row('Search',moveTo('Search',()=>tracks([...songs,...stations].filter(item=>
       [item.title,item.artist,item.genre,item.album].join(' ').toLowerCase().includes(page().query.toLowerCase()))),'search')),
     row('Now playing',nowPlaying),
+    row('AirPlay',()=>{
+      if(audio.webkitShowPlaybackTargetPicker&&current)audio.webkitShowPlaybackTargetPicker();
+      else if(audio.remote&&current)audio.remote.prompt().catch(()=>{});
+      else moveTo('AirPlay',()=>[row(T('Tap the AirPlay icon to choose a speaker.'),()=>press('back'))])();
+    }),
     row('Settings',moveTo('Settings',()=>[
       row('Done',()=>press('back')),
       row(window.podFinish?.title||'Skins',()=>window.podFinish?.open()),
@@ -129,7 +135,7 @@
       }
       drawLibrary();
       showSide(!!i);
-      duo.change(!!i);
+      if(regular)duo.guide(i);else duo.change(!!i);
     };
     return key;
   });
@@ -139,7 +145,7 @@
       abortGesture();
       isInside=open;
       title.textContent=captions[+open][0];
-      description.textContent=captions[+open][1];
+      description.textContent=regular&&open&&phoneCaption?phoneCaption:captions[+open][1];
     }
     for(const [index,key] of controls.entries())key.setAttribute('aria-pressed',String(index===+open));
   }
@@ -200,6 +206,18 @@
       </div>
       <div class="pod-panel" hidden></div>
     </div>`;
+  const stats=document.createElement('div');
+  stats.className='stats';
+  const count=inner('.library-foot span');
+  count.before(stats);
+  stats.append(inner('.pod-title'),count);
+  library.addEventListener('change',event=>{
+    const f=event.target;
+    if(!f.matches('select[data-filter]'))return;
+    enter(true);
+    if(f.dataset.filter==='artist'){artist=f.value;album=''}else album=f.value;
+    drawLibrary();
+  });
   const sourceSymbols=['house','radio','pod','down','spark','heart','history','bars'];
   function drawSources(){
     const pos=inner('.source-list').scrollTop;
@@ -217,15 +235,15 @@
     const seek=inner('[data-position]');
     seek.max=item.duration;seek.value=sec;
     seek.style.setProperty('--level',100*sec/item.duration+'%');
-    inner('.readout small').textContent=status&&status!=='Paused'?status:'Elapsed Time: '+time(sec);
+    inner('.readout small').textContent=status&&status!=='Paused'?status:regular?time(sec)+' / '+time(item.duration):'Elapsed Time: '+time(sec);
   }
   function updateDeck(){
     const item=active?current:guideItem;
     const running=active?!audio.paused:!!item;
     inner('[data-cmd=toggle]').innerHTML=pict(running?'pause':'play');
     inner('.readout').classList.toggle('idle',!item);
-    inner('.readout strong').textContent=item?.name||item?.title||'⌘';
-    inner('.readout span').textContent=item&&!item.streamUrl?[item.artist,item.album].filter(Boolean).join(' — '):'';
+    inner('.readout strong').textContent=item?.name||item?.title||'♫';
+    inner('.readout span').textContent=item&&!item.streamUrl?(regular?item.artist:[item.artist,item.album].filter(Boolean).join(' — ')):'';
     inner('.readout small').textContent=item?.streamUrl?status||T('Live radio'):'';
     if(item?.streamUrl&&status.startsWith('Unavailable'))inner('.readout small').innerHTML='<button data-retry-radio>'+esc(T('Try again'))+'</button>';
     inner('[data-position]').hidden=!item||!!item.streamUrl;
@@ -249,6 +267,11 @@
       filters.innerHTML=['artist','album'].map((key,i)=>{
         const choice=i?album:artist;
         const values=[...new Set(matched.filter(s=>!i||!artist||s.artist===artist).map(s=>s[key]).filter(Boolean))].sort();
+        if(regular){
+          const label=esc(T(i?'Album':'Artist'));
+          const options=['',...values].map(v=>'<option value="'+esc(v)+'"'+(choice===v?' selected':'')+'>'+esc(v||T('All'))+'</option>');
+          return '<div><div class="strip">'+label+'</div><select aria-label="'+label+'" data-filter="'+key+'" aria-pressed="true">'+options.join('')+'</select></div>';
+        }
         return '<div><div class="strip">'+esc(T(i?'Album':'Artist'))+'</div>'+['',...values].map(v=>'<button data-filter="'+key+'" data-value="'+esc(v)+'" aria-pressed="'+(choice===v)+'">'+esc(v||T('All'))+'</button>').join('')+'</div>';
       }).join('');
     }
@@ -268,7 +291,7 @@
       return '<div class="entry" data-selected="'+on+'"><button class="song-row" data-track="'+i+'" title="'+esc(song.name||song.title)+'">'+cells.map((v,k)=>'<span title="'+esc(v||'')+'">'+(k===0?symbol:'')+esc(v||'')+'</span>').join('')+'</button>'+
         '<button class="save" aria-label="Favorite '+esc(song.title)+'" aria-pressed="'+favorites.has(song)+'" data-save="'+i+'">'+pict('heart')+'</button></div>';
     }).join('')||'<div class="empty">'+(loading?'Loading…':failed?'<button data-cmd="refresh">Offline · Retry</button>':query?'No matches':source==='Downloads'?'Hold a song and choose Download original.':source==='Favorites'?'Tap ♡ to save a favorite.':lists.some(l=>l.title===source)?'Hold a song to add it to this playlist.':'No songs here yet')+'</div>';
-    inner('.library-foot span').textContent=visible.length+(radio?' stations':' songs, '+time(visible.reduce((sum,s)=>sum+(s.duration||0),0))+' total time');
+    inner('.library-foot span').textContent=visible.length+' '+T(visible.length===1?'Song':'Songs')+' · '+time(visible.reduce((sum,s)=>sum+(s.duration||0),0));
   }
   function nextFrom(list){
     const copy=list.slice();
@@ -306,14 +329,16 @@
     if(!viewer.open)return;
     const portrait=innerWidth<innerHeight&&innerWidth<700;
     const w=portrait?viewer.clientHeight:viewer.clientWidth,h=portrait?viewer.clientWidth:viewer.clientHeight;
-    const factor=Math.min((w-52)/951,(h-12)/669,1.55);
+    const fw=regular?956:951,fh=regular?440:669;
+    const factor=Math.min((w-52)/fw,(h-12)/fh,1.55);
     large.style.setProperty('--open-scale',factor);
-    large.style.width=951*factor+'px';large.style.height=669*factor+'px';
+    large.style.width=fw*factor+'px';large.style.height=fh*factor+'px';
     large.style.left=portrait?'50%':'calc(50% - 18px)';
     large.style.top=portrait?'calc(50% - 18px)':'50%';
     large.style.transform='translate(-50%,-50%) rotate('+(portrait?90:0)+'deg)';
   };
   function zoom(open){
+    if(open&&regular){launch(true);forcedInside=true;followDisplay(true);return}
     if(open&&!viewer.open){
       enter(true);drawLibrary();large.append(library);viewer.showModal();fit();
     }else if(!open&&viewer.open)viewer.close();
@@ -334,7 +359,8 @@
   const physical=demo.querySelector('.physical');
   function appearance(){
     const dark=document.body.dataset.look==='dark';
-    physical.src=physical.src.replace(/radio15-(light|dark)/,dark?'radio15-dark':'radio15-light');
+    const file=(regular?'phone':'radio15')+(dark?'-dark.webp':'-light.webp');
+    if(!physical.src.endsWith(file))physical.src=new URL(file,physical.src).href;
     document.documentElement.style.colorScheme=dark?'dark':'light';
   }
   new MutationObserver(appearance).observe(document.body,{attributes:true,attributeFilter:['data-look']});
@@ -572,7 +598,7 @@
     const p=page();
     if(p.kind==='playing')return playing(current);
     if(p.kind==='volume'){lcd.innerHTML=bar(p.title)+'<div class="playing">'+volume()+'</div>';return}
-    if(p.kind==='about'){lcd.innerHTML=bar(p.title)+'<div class="notice">Open Pod for iPhone Duo<br>Browser demo<br><br>'+songs.length+' songs · '+stations.length+' stations</div>';return}
+    if(p.kind==='about'){lcd.innerHTML=bar(p.title)+'<div class="notice">Open Pod · iPhone &amp; iPhone Duo<br>Browser demo<br><br>'+songs.length+' songs · '+stations.length+' stations</div>';return}
     const rows=p.getRows();
     p.index=clamp(p.index,Math.max(0,rows.length-1));
     const search=p.kind==='search';
@@ -683,7 +709,7 @@
   function enter(resume=false) {
     if(active)return;
     active=true;window.podFinish?.guide(0);preview.hidden=true;inner('.illustrate-hold')?.classList.remove('illustrate-hold');
-    if(isInside||shell.dataset.posture==='moving')duo.change(isInside);
+    if(isInside||shell.dataset.posture==='moving')regular?duo.guide(Number(isInside)):duo.change(isInside);
     guideItem=null;
     updateDeck();
     demo.classList.add('interactive');
@@ -889,7 +915,7 @@
       guideItem=next;drawLibrary();
     }
     if(isInside!==(open>=.5))showSide(open>=.5);
-    duo.guide(open);
+    duo.guide(regular?Number(open>=.5):open);
     const elapsed=guidePosition(t);
     if(isInside&&guideItem)setTime(guideItem,elapsed);
     inner('[data-track="1"]')?.classList.toggle('illustrate-hold',isInside&&t>=insideStart+.86&&t<insideStart+1.66);
@@ -912,8 +938,8 @@
     const ring=ontoRing-ease((t-16.62)/.6);
     const x=21.08*(reach*Math.cos(angle)+ring*Math.cos(volumeAngle))+35.3*side*Math.cos(Math.PI*across);
     const y=14.5*(reach*Math.sin(angle)+ring*Math.sin(volumeAngle)+side*Math.sin(Math.PI*across));
-    touch.style.left=(50+x)+'%';
-    touch.style.top=(70.3+y)+'%';
+    touch.style.left=(50+x*(regular?1.117:1))+'%';
+    touch.style.top=(regular?74.44+y*.747:70.3+y)+'%';
     touch.style.opacity=toolsVisible||t>coverEnd-.07&&t<tourEnd-1?'0':click?'.28':'1';
     touch.classList.toggle('holding',center||fast||rewind);
     touch.classList.toggle('seeking',fast||rewind);
@@ -961,9 +987,63 @@
         (Math.abs(w-669)<5&&Math.abs(h-951)<6)||[466,669,951].includes(innerWidth)));
   }
   function insideScreen(){
+    if(regular)return innerWidth>innerHeight;
     return posture.matches || (innerWidth>550 && (innerHeight>480||innerWidth>745) &&
       (Math.min(screen.height,screen.width)>520 || innerWidth>745 || innerHeight>690));
   }
+  // Reuse both live surfaces when switching models, preserving audio and selection.
+  const hingeLeaf=demo.parentElement;
+  const models=document.createElement('div');
+  models.className='model-picker';
+  models.dir='ltr';
+  const originalLabels=controls.map(key=>key.innerHTML);
+  const rotateTitle=document.querySelector('[data-angle=rotate]').title;
+  const layouts=['iPhone','iPhone Duo'].map((name,i)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=name;
+    button.setAttribute('aria-controls',shell.id);
+    button.onclick=()=>{setPhone(i===0);if(!active)enter(true);drawLibrary()};
+    models.append(button);
+    return button;
+  });
+  const fitPhone=()=>{
+    if(regular) shell.style.setProperty('--phone-scale',String(shell.getBoundingClientRect().width/956));
+  };
+  new ResizeObserver(fitPhone).observe(shell);
+  function setPhone(phone){
+    if(regular===phone && shell.hasAttribute('data-model'))return;
+    if(viewer.open)zoom(false);
+    regular=phone;
+    shell.dataset.model=phone?'iPhone':'iPhone Duo';
+    shell.classList.toggle('regular',phone);
+    shell.setAttribute('aria-label','Open Pod · '+shell.dataset.model);
+    chooser.setAttribute('aria-label',shell.dataset.model);
+    (phone?shell:hingeLeaf).append(demo);
+    layouts.forEach((b,i)=>b.setAttribute('aria-pressed',String((i===0)===phone)));
+    controls.forEach((b,i)=>{
+      if(phone){
+        const label=i?T('Browse'):T('Menu');
+        b.textContent=(i?'▭  ':'▯  ')+label;
+        b.title=rotateTitle+' · '+label;
+        b.setAttribute('aria-label',b.title);
+      }else{
+        b.innerHTML=originalLabels[i];
+        b.title=document.querySelector('.duo-tools [data-angle="'+b.dataset.display+'"]').title;
+        b.setAttribute('aria-label',b.title);
+      }
+    });
+    if(phone)browsing=true;
+    duo.guide(Number(isInside));
+    appearance();
+    fitPhone();
+    lastFrame='';
+    if(active)render();
+    if(!loading)drawLibrary();
+    if(isInside)description.textContent=regular?phoneCaption:captions[1][1];
+  }
+  if(!native)chooser.before(models);
+  setPhone(!onDuo());
   const header=document.createElement('div'), prompt=document.createElement('div');
   header.className='duo-head';prompt.className='duo-prompt';prompt.hidden=true;
   header.innerHTML='<button class="leave" aria-label="'+esc(T('Close'))+'">×</button><b>Open Pod</b><button class="skip-guide">'+esc(T('Skip'))+'</button>';
@@ -984,7 +1064,7 @@
     if(sent)return;
     sent=true;
     if(native)window.webkit?.messageHandlers?.tour.postMessage('coverFinished');
-    else if(immersive&&foldedGuide&&!active)showPrompt(true);
+    else if(immersive&&foldedGuide&&!active){if(regular){enter(true);drawLibrary()}else showPrompt(true)}
   }
   // Only the on-device tour needs time for the hinge and viewport to settle.
   // Count visible ticks so loading or backgrounding the app cannot eat the pause.
@@ -1004,8 +1084,8 @@
     const pressed=dt>.3 && dt<.65;
     wheel.querySelector('.pressed')?.classList.remove('pressed');
     button.classList.toggle('pressed',pressed);
-    touch.style.left=(key==='previous'?16.8:key==='forward'?83.2:50)+'%';
-    touch.style.top=(key==='back'?47.45:key==='toggle'?93.15:70.3)+'%';
+    touch.style.left=(key==='previous'?(regular?10.5:16.8):key==='forward'?(regular?89.5:83.2):50)+'%';
+    touch.style.top=(regular?(key==='back'?56.25:key==='toggle'?92.6:74.44):(key==='back'?47.45:key==='toggle'?93.15:70.3))+'%';
     touch.style.opacity=dt>1.17?'0':pressed?'.35':'1';
     const frame=index-(dt<.32?1:0);
     if(frame===extraFrame)return;
@@ -1213,7 +1293,7 @@
     const progress = fraction => {
       const seconds = Math.round(guideItem.duration * fraction);
       setTime(guideItem, seconds);
-      inner('.readout small').textContent = T('Elapsed Time') + ' ' + time(seconds);
+      if(!regular)inner('.readout small').textContent = T('Elapsed Time') + ' ' + time(seconds);
     };
     progress(action === 'next' || action === 'previous' ? .05 : .25);
     const seeking = action === 'holdNext' || action === 'holdPrevious';
@@ -1236,7 +1316,8 @@
   if(native){
     window.openPodGuideVersion=2;
     let lastLesson='';
-    window.setDuoDisplay=(open,dark,lesson='intro')=>{
+    window.setDuoDisplay=(open,dark,lesson='intro',phone=!onDuo())=>{
+      setPhone(phone);
       document.documentElement.dataset.theme=document.body.dataset.look=dark?'dark':'light';
       if(!extended || lesson==='intro'){
         followDisplay(open);

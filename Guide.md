@@ -1,6 +1,6 @@
 # Open Pod feature guide
 
-On a regular iPhone, use the click wheel in portrait and rotate to landscape for the library. Tap **Artist** or **Album** above the song list to filter it. Choose **All** to clear that filter. Touch and hold a name in the list for playlist and download options.
+On a regular iPhone, use the click wheel in portrait and rotate to landscape for the library. In landscape, drag the scrubber beside the song title to seek. Adjust volume with the phone buttons or turn the wheel on Now playing in portrait. Tap **Artist** or **Album** above the song list to filter it. Choose **All** to clear that filter. Touch and hold a name in the list for playlist and download options.
 
 On iPhone Duo, the wheel stays on the cover in either orientation. Unfold to see the library. Open **Settings** from the wheel menu or tap the gear in the library.
 
