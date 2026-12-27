@@ -1,0 +1,12 @@
+xcuserdata/
+DerivedData/
+.DS_Store
+*.xcuserstate
+.env
+
+PodChecks.xcodeproj/
+*.xcresult/
+*.ipa
+*.xcarchive/
+*.p8
+*.mobileprovision
