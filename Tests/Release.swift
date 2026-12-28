@@ -79,6 +79,12 @@ import XCTest
         station.tap()
         sleep(5)
         snap("Radio")
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.staticTexts["Live radio"].waitForExistence(timeout:8))
+        sleep(2)
+        snap("LiveMeter")
         app.buttons["Play or pause"].tap()
+        sleep(1)
+        snap("PausedMeter")
     }
 }

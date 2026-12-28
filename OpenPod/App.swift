@@ -322,6 +322,10 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         audio.play(); playing = true
         didSelectItem.send()
         startRadioMetadata(url, id: station.id)
+        Task { [weak self,weak item] in
+            guard let item, self?.audio.currentItem === item else { return }
+            await SoundControl.apply(item,meterOnly:true)
+        }
     }
     private var stationList = [Reply.Radio]()
     private var stationPosition = 0
@@ -1163,23 +1167,16 @@ struct Deck: View {
             }.frame(height:header).padding(.horizontal,4)
             Rectangle().frame(height:1)
             if page.action == "playing", let song = player.track {
-                if player.radio {
-                    Image(systemName:"music.note")
-                        .font(expanded ? .system(size:62) : .largeTitle)
-                        .accessibilityHidden(true)
-                        .frame(maxWidth:.infinity,maxHeight:.infinity)
-                } else if showLyrics, let server {
+                if !player.radio, showLyrics, let server {
                     CoverLyrics(player:player,server:server,song:song,artwork:artwork).frame(maxWidth:.infinity,maxHeight:.infinity)
-                } else if let artwork {
+                } else if !player.radio, let artwork {
                     AsyncImage(url:artwork) { image in image.resizable().scaledToFit() } placeholder:{
-                        Image(systemName:"music.note").font(expanded ? .system(size:62) : .largeTitle)
+                        PlaybackMeter(player:player)
                     }
                     .id(artwork)
                     .frame(maxWidth:.infinity,maxHeight:.infinity)
                 } else {
-                    Image(systemName:"music.note")
-                        .font(expanded ? .system(size:62) : .largeTitle)
-                        .frame(maxWidth:.infinity,maxHeight:.infinity)
+                    PlaybackMeter(player:player)
                 }
                 if showStars,!player.radio {
                     Text(String(repeating:"★",count:min(5,max(0,song.userRating ?? 0)))+String(repeating:"☆",count:5-min(5,max(0,song.userRating ?? 0)))).font(.caption)

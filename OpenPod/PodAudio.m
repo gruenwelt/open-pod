@@ -1,17 +1,42 @@
 #import "PodAudio.h"
 #import <MediaToolbox/MediaToolbox.h>
 #include <math.h>
+#include <stdatomic.h>
+#import <objc/runtime.h>
+
+// Per-item storage prevents a queued or fading track from driving the foreground meter.
+@interface PodLevels : NSObject {
+@public
+    _Atomic(float) bars[10];
+    _Atomic(uint64_t) stamp;
+}
+@end
+@implementation PodLevels
+@end
+static char meterKey;
+NSArray<NSNumber *> *PodReadLevels(AVPlayerItem *item) {
+    PodLevels *meter = objc_getAssociatedObject(item, &meterKey);
+    if (!meter) return @[];
+    uint64_t stamp = atomic_load(&meter->stamp);
+    if (!stamp || clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - stamp > 650000000) return @[];
+    NSMutableArray *values = [NSMutableArray arrayWithCapacity:10];
+    for(int i=0;i<10;i++) [values addObject:@(atomic_load_explicit(&meter->bars[i],memory_order_relaxed))];
+    return values;
+}
 
 typedef struct { double b0,b1,b2,a1,a2,z1[2],z2[2]; } Band;
-typedef struct { Band filters[10]; double gains[10],headroom; BOOL valid; } PodDSP;
+typedef struct { Band filters[10]; double gains[10],headroom; BOOL valid,hasEQ; void *meter; double coeff[10],low[2][10],decay; } PodDSP;
 static void setup(MTAudioProcessingTapRef tap,void *info,void **state) { *state=info; }
-static void finish(MTAudioProcessingTapRef tap) { free(MTAudioProcessingTapGetStorage(tap)); }
+static void finish(MTAudioProcessingTapRef tap) { PodDSP *d=MTAudioProcessingTapGetStorage(tap); CFRelease(d->meter); free(d); }
 static void prepare(MTAudioProcessingTapRef tap,CMItemCount count,const AudioStreamBasicDescription *format) {
     PodDSP *d=MTAudioProcessingTapGetStorage(tap);
     d->valid = format->mFormatID==kAudioFormatLinearPCM && (format->mFormatFlags & kAudioFormatFlagIsFloat) && format->mBitsPerChannel==32 && format->mChannelsPerFrame<=2 && format->mSampleRate>0;
     if (!d->valid) return;
+    d->decay=exp(-1.0/(0.14*format->mSampleRate));
+    memset(d->low,0,sizeof(d->low));
     double freq[]={32,64,125,250,500,1000,2000,4000,8000,16000};
     for(int i=0;i<10;i++){
+        d->coeff[i]=1-exp(-2*M_PI*fmin(freq[i]*1.414,format->mSampleRate*0.49)/format->mSampleRate);
         if(freq[i]>=format->mSampleRate*0.49 || d->gains[i]==0){ d->filters[i]=(Band){.b0=1}; continue; }
         double w=2*M_PI*freq[i]/format->mSampleRate,A=pow(10,d->gains[i]/40),alpha=sin(w)/2.8,a0=1+alpha/A;
         d->filters[i]=(Band){.b0=(1+alpha*A)/a0,.b1=-2*cos(w)/a0,.b2=(1-alpha*A)/a0,.a1=-2*cos(w)/a0,.a2=(1-alpha/A)/a0};
@@ -23,6 +48,9 @@ static void process(MTAudioProcessingTapRef tap,CMItemCount frames,MTAudioProces
     if(MTAudioProcessingTapGetSourceAudio(tap,frames,buffers,outFlags,NULL,actual)!=noErr) return;
     PodDSP *d=MTAudioProcessingTapGetStorage(tap);
     if(!d->valid) return;
+    if (*actual<=0) return;
+    PodLevels * __unsafe_unretained meter = (__bridge PodLevels *)d->meter;
+    double peaks[10]={0};
     unsigned base=0;
     for(unsigned j=0;j<buffers->mNumberBuffers;j++){
         AudioBuffer b=buffers->mBuffers[j]; float *p=b.mData;
@@ -30,27 +58,46 @@ static void process(MTAudioProcessingTapRef tap,CMItemCount frames,MTAudioProces
         for(CMItemCount n=0;n<*actual*b.mNumberChannels && n<b.mDataByteSize/sizeof(float);n++){
             unsigned c=base+(unsigned)(n%b.mNumberChannels);
             double x=p[n]*d->headroom;
-            for(int i=0;i<10;i++){
+            if(d->hasEQ) for(int i=0;i<10;i++){
                 Band *f=&d->filters[i];
                 double y=x*f->b0+f->z1[c];
                 f->z1[c]=f->b1*x-f->a1*y+f->z2[c]; f->z2[c]=f->b2*x-f->a2*y; x=y;
             }
-            p[n]=fmax(-1,fmin(1,x));
+            if(d->hasEQ) p[n]=fmax(-1,fmin(1,x));
+            // Adjacent low-pass differences approximate octave bands without altering playback.
+            double previous=0;
+            for(int i=0;i<10;i++){
+                double *low=&d->low[c][i];
+                *low+=d->coeff[i]*(x-*low);
+                peaks[i]=fmax(peaks[i],fabs(*low-previous));
+                previous=*low;
+            }
         }
         base+=b.mNumberChannels;
     }
+    double release=pow(d->decay,*actual);
+    for(int i=0;i<10;i++){
+        float old=atomic_load_explicit(&meter->bars[i],memory_order_relaxed);
+        atomic_store_explicit(&meter->bars[i],fmax(old*release,peaks[i]),memory_order_relaxed);
+    }
+    atomic_store(&meter->stamp,clock_gettime_nsec_np(CLOCK_UPTIME_RAW));
 }
 void PodApplyEQ(AVPlayerItem *item,AVAssetTrack *track,NSArray<NSNumber *> *gains) {
     if(gains.count!=10) return;
     PodDSP *d=calloc(1,sizeof(PodDSP)); if(!d) return;
     double peak=0;
     for(int i=0;i<10;i++){ d->gains[i]=fmax(-12,fmin(12,gains[i].doubleValue)); peak=fmax(peak,d->gains[i]); }
+    PodLevels *levels=[PodLevels new];
+    d->meter=(void *)CFBridgingRetain(levels);
+    d->hasEQ=peak>0;
+    for(int i=0;i<10;i++) if(d->gains[i]!=0) d->hasEQ=YES;
     d->headroom=pow(10,-peak/20);
     MTAudioProcessingTapCallbacks callbacks={kMTAudioProcessingTapCallbacksVersion_0,d,setup,finish,prepare,unprepare,process};
     MTAudioProcessingTapRef tap=NULL;
-    if(MTAudioProcessingTapCreate(kCFAllocatorDefault,&callbacks,kMTAudioProcessingTapCreationFlag_PostEffects,&tap)!=noErr){ free(d);return; }
+    if(MTAudioProcessingTapCreate(kCFAllocatorDefault,&callbacks,kMTAudioProcessingTapCreationFlag_PostEffects,&tap)!=noErr){ CFRelease(d->meter);free(d);return; }
     AVMutableAudioMixInputParameters *params=[AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:track];
     params.audioTapProcessor=tap;
     AVMutableAudioMix *mix=[AVMutableAudioMix audioMix]; mix.inputParameters=@[params];
+    objc_setAssociatedObject(item,&meterKey,levels,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     item.audioMix=mix; CFRelease(tap);
 }

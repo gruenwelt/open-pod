@@ -7,10 +7,10 @@ import AVFoundation
         let v = Options.store.array(forKey:"bands")?.compactMap { Int(String(describing:$0)) }
         return v?.count == 10 ? v! : Array(repeating:0,count:10)
     }
-    static func apply(_ item:AVPlayerItem) async {
-        guard Options.enabled("equalizer") else { item.audioMix = nil; return }
-        guard let track = try? await item.asset.loadTracks(withMediaType:.audio).first,!Task.isCancelled,Options.enabled("equalizer") else { return }
-        PodApplyEQ(item,track,gains.map { NSNumber(value:$0) })
+    static func apply(_ item:AVPlayerItem, meterOnly:Bool = false) async {
+        guard let track = try? await item.asset.loadTracks(withMediaType:.audio).first,!Task.isCancelled else { return }
+        let bands = !meterOnly && Options.enabled("equalizer") ? gains : Array(repeating:0,count:10)
+        PodApplyEQ(item,track,bands.map { NSNumber(value:$0) })
     }
 }
 
