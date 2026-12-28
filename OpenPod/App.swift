@@ -1059,8 +1059,8 @@ struct Deck: View {
                 if !player.issueIcon.isEmpty {
                     Image(systemName:player.issueIcon).font(.system(size:44)).foregroundStyle(.secondary)
                 }
-                Text(player.issueTitle.isEmpty ? "Open Pod" : player.issueTitle).font(.headline)
-                Text(NSLocalizedString(player.issue,comment:"")).font(.subheadline).foregroundStyle(.secondary)
+                Text(NSLocalizedString(player.issueTitle.isEmpty ? "Open Pod" : player.issueTitle,comment:"")).font(.headline)
+                Text(NSLocalizedString(player.issue,comment:"")).font(.subheadline).fixedSize(horizontal:false,vertical:true)
                 Button("OK") { player.clearIssue() }.buttonStyle(PanelButton())
             }
         }
@@ -1514,7 +1514,7 @@ struct Deck: View {
             case "Downloads":
                 guard let server else { return }
                 let files = Media.shared.downloads(server)
-                if files.isEmpty { player.issue = "Choose Track tools or long-press a song in the inside library to download it." }
+                if files.isEmpty { player.reportIssue("Press and hold a song in the library, then choose Download locally.",title:"No downloads yet",icon:"arrow.down.circle") }
                 else { pages.append(Page(title:item,rows:files,action:"songs")) }
             case "Artists": fetch("getArtists",item)
             case "Genres": fetch("getGenres",item)
@@ -1539,7 +1539,7 @@ struct Deck: View {
                     radioFavorites.use(server)
                     let stations = radioFavorites.sorted(try await server.radioStations())
                     guard self.server?.scope == server.scope else { return }
-                    guard !stations.isEmpty else { player.issue = "No radio stations configured on Navidrome."; return }
+                    guard !stations.isEmpty else { player.reportIssue("Add a station on Navidrome to listen here.",title:"No radio stations",icon:"antenna.radiowaves.left.and.right"); return }
                     pages.append(Page.radio(stations))
                     return
                 }
@@ -1547,7 +1547,7 @@ struct Deck: View {
                     let played = args["type"] == "recent"
                     var tracks = try await server.recentSongs(played:played)
                     if played { tracks = Server.orderedSongs(Array(player.sessionPlays.values) + tracks,played:true) }
-                    guard !tracks.isEmpty else { player.issue = "No recent songs found."; return }
+                    guard !tracks.isEmpty else { player.reportIssue(played ? "Play a song to start your history." : "Add songs to your Navidrome library.",title:played ? "Nothing played yet" : "No new songs",icon:"clock"); return }
                     pages.append(Page(title:title,rows:tracks,action:"songs"))
                     return
                 }
@@ -1593,7 +1593,7 @@ struct Deck: View {
                         pages.append(Page(title:NSLocalizedString(title,comment:""),rows:[],action:"emptyFavorites"))
                     } else if method == "getPlaylist" || method == "getPlaylists" {
                         pages.append(Page(title:title,rows:[],action:method == "getPlaylist" ? "emptyPlaylist":"emptyLists"))
-                    } else { player.issue = "No results found." }
+                    } else { player.reportIssue(title == "Most played" ? "Play songs to build your listening history." : method == "search3" && args["query"] != "" ? "Try another song, artist or album." : "No items are available in this collection.",title:title,icon:"music.note.list") }
                     return
                 }
                 if method == "getRandomSongs" { player.setShuffle(true); player.start(rows,0,server); now() }

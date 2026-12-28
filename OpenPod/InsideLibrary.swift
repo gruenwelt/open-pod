@@ -402,7 +402,7 @@ struct InsideLibrary: View {
 
     var sidebar: some View {
         VStack(spacing:0) {
-            Text("Source").frame(maxWidth:.infinity).frame(height:phoneLandscape || selection == "Radio" || !browsing ? 44 : 28).background(chrome)
+            Text("Source").font(phoneLandscape ? .system(size:13,weight:.semibold) : .body).frame(maxWidth:.infinity).frame(height:phoneLandscape || selection == "Radio" || !browsing ? 44 : 28).background(chrome)
             ScrollView {
                 LazyVStack(alignment:.leading,spacing:0) {
                     source("Navidrome","Navidrome","music.note.house.fill",.yellow)
@@ -513,10 +513,8 @@ struct InsideLibrary: View {
                 Image(systemName:"chevron.down").font(.caption.bold())
             }
             .font(.system(size:13)).lineLimit(1).padding(.horizontal,10)
-            .frame(maxWidth:.infinity,minHeight:35)
-            .background(chrome,in:RoundedRectangle(cornerRadius:7))
-            .overlay(RoundedRectangle(cornerRadius:7).strokeBorder(edge.opacity(0.8)))
-            .frame(height:44).contentShape(Rectangle())
+            .frame(maxWidth:.infinity).frame(height:44)
+            .background(chrome).border(edge).contentShape(Rectangle())
         }
         .popover(isPresented:Binding(get:{ activeBrowser == title },set:{ if !$0 { activeBrowser = nil } })) {
             browser(title,title == "Artist" ? matching.compactMap(\.artist) : byArtist.compactMap(\.album),choice)
@@ -615,6 +613,14 @@ struct InsideLibrary: View {
                         Label("Navidrome",systemImage:"music.note.house.fill").padding(.horizontal).frame(minHeight:44).background(chrome,in:Capsule()).overlay(Capsule().stroke(edge))
                     }
                 }.frame(width:g.size.width,height:g.size.height).background(paper).border(edge)
+            } else if server != nil && !loading && message.isEmpty && ((selection == "Queue" && player.queue.isEmpty) || (tracks.isEmpty && ["Downloads","Recently Played","Most Played","Recently Added"].contains(selection))) {
+                let downloads = selection == "Downloads"
+                let queue = selection == "Queue"
+                let added = selection == "Recently Added"
+                VStack(spacing:8) {
+                    Label(LocalizedStringKey(downloads ? "No downloads yet" : queue ? "Your queue is empty" : added ? "No new songs" : "Nothing played yet"),systemImage:downloads ? "arrow.down.circle" : queue ? "music.note.list" : "clock").font(.headline)
+                    Text(LocalizedStringKey(downloads ? "Press and hold a song in the library, then choose Download locally." : queue ? "Play a song or add one to the queue." : added ? "Add songs to your Navidrome library." : "Play songs to build your listening history.")).font(.subheadline)
+                }.multilineTextAlignment(.center).padding(.horizontal,12).frame(width:g.size.width,height:g.size.height).background(paper).border(edge)
             } else if server == nil || (!loading && tracks.isEmpty && selection != "Queue") {
                 VStack(spacing:14) {
                     Image(systemName:"music.note.list").font(.system(size:34)).foregroundStyle(.secondary)

@@ -1,7 +1,19 @@
+import UIKit
 import MediaPlayer
 import AVFoundation
 
 @MainActor final class LockControls {
+    private lazy var radioNote: UIImage = {
+        let bounds = CGRect(x:0,y:0,width:400,height:400)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(bounds:bounds,format:format).image { context in
+            UIColor(red:0.09,green:0.12,blue:0.22,alpha:1).setFill()
+            context.fill(bounds)
+            let note = UIImage(systemName:"music.note",withConfiguration:UIImage.SymbolConfiguration(pointSize:145,weight:.medium))?.withTintColor(UIColor(red:0.82,green:0.87,blue:1,alpha:1),renderingMode:.alwaysOriginal)
+            if let note { note.draw(at:CGPoint(x:200-note.size.width/2,y:200-note.size.height/2)) }
+        }
+    }()
     private let commands = MPRemoteCommandCenter.shared()
     private var handlers = [(MPRemoteCommand,Any)]()
     private weak var player:Player?
@@ -74,7 +86,7 @@ import AVFoundation
         commands.changeRepeatModeCommand.currentRepeatType = player.repeatOne ? .one : player.repeatQueue ? .all : .off
         guard let song = player.track else { center.nowPlayingInfo = nil; return }
         let title = player.radio ? (player.radioNowPlaying ?? song.label) : song.label
-        let artist = player.radio ? song.label : (song.artist ?? "Open Pod")
+        let artist = player.radio ? (title == song.label ? NSLocalizedString("Live radio",comment:"") : song.label) : (song.artist ?? "Open Pod")
         var info:[String:Any] = [
             MPMediaItemPropertyTitle:title,
             MPMediaItemPropertyArtist:artist,
@@ -86,8 +98,7 @@ import AVFoundation
             info[MPMediaItemPropertyPlaybackDuration] = player.duration
             info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = player.seconds
         }
-        // Live radio publishes text only, even after playing an album.
-        if !player.radio, let image = player.artwork {
+        if let image = player.radio ? radioNote : player.artwork {
             info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize:image.size) { _ in image }
         }
         center.nowPlayingInfo = info

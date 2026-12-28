@@ -56,7 +56,7 @@ struct CarLocalSearchInputs {
 }
 
 private enum LibraryShortcutAction {
-    case shuffleAll, favorites, downloads, radio
+    case shuffleAll, favorites, downloads, queue
 }
 
 private struct LibraryShortcut {
@@ -89,11 +89,10 @@ private struct AlbumAction {
     var cancellables = Set<AnyCancellable>()
     var snapshot = CarSnapshot()
     var tabBar: CPTabBarTemplate?
-    var hasRecentsTab = true
+    var hasRadioTab = true
     var hasSearchTab = true
     var hasLibraryTab = true
     var homeTemplate: CPListTemplate?
-    var recentsTemplate: CPListTemplate?
     var libraryTemplate: CPListTemplate?
     let searchTemplate = CPSearchTemplate()
     var activeAlbum: CarAlbumSession?
@@ -140,7 +139,7 @@ private struct AlbumAction {
 
     func root() -> CPTemplate {
         let maximum = CPTabBarTemplate.maximumTabCount
-        hasRecentsTab = maximum >= 3
+        hasRadioTab = maximum >= 3
         hasSearchTab = false
         hasLibraryTab = maximum >= 2
         let home = homeListTemplate()
@@ -148,16 +147,18 @@ private struct AlbumAction {
         home.tabImage = UIImage(systemName:"house.fill")
         guard hasLibraryTab else { return home }
         var tabs:[CPTemplate] = [home]
-        if hasRecentsTab {
-            let recent = recentsListTemplate()
-            recent.tabTitle = NSLocalizedString("Recents",comment:"")
-            recent.tabImage = UIImage(systemName:"clock.fill")
-            tabs.append(recent)
-        }
         let library = libraryListTemplate()
         library.tabTitle = NSLocalizedString("Library",comment:"")
         library.tabImage = UIImage(systemName:"music.note.list")
         tabs.append(library)
+        if hasRadioTab {
+            let radio = loadingTemplate(NSLocalizedString("Radio",comment:""))
+            radio.tabTitle = NSLocalizedString("Radio",comment:"")
+            radio.tabImage = UIImage(systemName:"antenna.radiowaves.left.and.right")
+            stationListTemplate = radio
+            tabs.append(radio)
+            refreshActiveRadio()
+        }
         let bar = CPTabBarTemplate(templates:tabs)
         bar.delegate = self
         tabBar = bar
@@ -247,7 +248,7 @@ private struct AlbumAction {
         }
         saveSnapshot()
         rebuildHome()
-        rebuildRecents()
+        refreshActiveRadio()
         rebuildLibrary()
         scheduleRefresh(after: 5)
     }
@@ -259,8 +260,6 @@ private struct AlbumAction {
                 lastStationID = id
                 snapshot.noteStation(id)
                 saveSnapshot()
-                rebuildHome()
-                rebuildRecents()
                 scheduleRefresh(after: 2)
             }
         } else {
@@ -268,10 +267,9 @@ private struct AlbumAction {
         }
         updateNowPlaying()
         refreshActiveAlbum()
-        refreshActiveRadio()
         refreshUpNext()
         rebuildHome()
-        rebuildRecents()
+        refreshActiveRadio()
     }
 
     private func handlePlaybackStateChange() {
@@ -283,7 +281,6 @@ private struct AlbumAction {
     private func handleFavoritesChange() {
         guard live else { return }
         rebuildHome()
-        rebuildRecents()
         refreshActiveRadio()
         refreshActiveAlbum()
         updateNowPlaying()
@@ -325,7 +322,7 @@ private struct AlbumAction {
         guard live, !Options.enabled("localPlayback") else {
             snapshot.counts.downloads = Media.shared.downloads(server).count
             rebuildHome()
-            rebuildRecents()
+            refreshActiveRadio()
             rebuildLibrary()
             return
         }
@@ -352,8 +349,9 @@ private struct AlbumAction {
             snapshot.newestAlbums = Array(newest.prefix(CarSnapshot.maxNewestAlbums))
             snapshot.counts.recentlyAdded = newest.count
         }
-        if let stations, !stations.isEmpty {
+        if let stations {
             snapshot.stations = stations
+            snapshot.counts.radio = stations.count
         }
         if !snapshot.stations.isEmpty {
             snapshot.counts.radio = snapshot.stations.count
@@ -363,7 +361,7 @@ private struct AlbumAction {
         snapshot.updated = Date()
         saveSnapshot()
         rebuildHome()
-        rebuildRecents()
+        refreshActiveRadio()
         rebuildLibrary()
         if includeCounts {
             await refreshCounts(server)
@@ -394,7 +392,7 @@ private struct AlbumAction {
         saveSnapshot()
         rebuildLibrary()
         rebuildHome()
-        rebuildRecents()
+        refreshActiveRadio()
     }
 
     func refreshCountsSoon() {
@@ -641,7 +639,7 @@ private struct AlbumAction {
                     self.snapshot.counts.radio = loadedStations.count
                     self.saveSnapshot()
                     self.rebuildHome()
-                    self.rebuildRecents()
+                    self.refreshActiveRadio()
                     self.rebuildLibrary()
                 }
                 let remoteSongs = reply.searchResult3?.song ?? []
@@ -1028,7 +1026,7 @@ private struct AlbumAction {
             snapshot.noteStation(station.id)
             saveSnapshot()
             rebuildHome()
-            rebuildRecents()
+            refreshActiveRadio()
             openNowPlaying()
         } catch {
             presentMessage(NSLocalizedString("Radio unavailable", comment: ""), error.localizedDescription)
@@ -1091,15 +1089,6 @@ private struct AlbumAction {
         if let library = libraryTemplate { push(library) }
     }
 
-    func openRecentsPage() {
-        if hasRecentsTab, let bar = tabBar, let recents = recentsTemplate {
-            bar.select(recents)
-            return
-        }
-        if recentsTemplate == nil { _ = recentsListTemplate() }
-        if let recents = recentsTemplate { push(recents) }
-    }
-
     func openSearchPage() {
         if hasSearchTab, let bar = tabBar {
             bar.select(searchTemplate)
@@ -1124,63 +1113,21 @@ private struct AlbumAction {
     }
 
     private func homeSections() -> [CPListSection] {
-        guard let server else {
+        guard server != nil else {
             return [section([messageRow(NSLocalizedString("No server connected", comment: ""), icon: "exclamationmark.triangle")],
                             header: NSLocalizedString("Open Pod", comment: ""))]
         }
         let offline = Options.enabled("localPlayback")
         var sections = [CPListSection]()
 
-        let recentAlbums = Array(snapshot.recentAlbums.prefix(6))
-        if !recentAlbums.isEmpty {
-            sections.append(recentAlbumCards(recentAlbums, server: server,
-                                             header: NSLocalizedString("Recently Played", comment: "")))
+        if !offline {
+            sections = recentsSections()
+        } else {
+            sections.append(section([link(NSLocalizedString("Downloads",comment:""), nil, "arrow.down.circle") { [weak self] in self?.openDownloads() }]))
         }
 
-        let newest = Array(snapshot.newestAlbums.prefix(8))
-        if !newest.isEmpty {
-            sections.append(albumShelf(newest, server: server,
-                                       header: NSLocalizedString("Recently Added", comment: "")))
-        }
-
-        let stations = snapshot.radioShelf(favorites: RadioFavorites.shared.ids, limit: 8)
-        if !stations.isEmpty {
-            sections.append(stationShelf(stations, server: server,
-                                         header: NSLocalizedString("Radio", comment: "")))
-        }
-
-        if sections.isEmpty {
-            var rows = [CPListItem]()
-            if offline {
-                rows.append(messageRow(NSLocalizedString("Offline mode. Downloads are available in Library.", comment: ""),
-                                       icon: "arrow.down.circle"))
-            } else if snapshot.updated == nil {
-                rows.append(messageRow(NSLocalizedString("Loading your library…", comment: ""), icon: "clock"))
-            } else {
-                rows.append(messageRow(NSLocalizedString("Nothing played yet", comment: ""), detail: NSLocalizedString("Choose music from Library.", comment: ""),
-                                       icon: "music.note"))
-            }
-            rows.append(link(NSLocalizedString("Open Library", comment: ""), nil, "square.grid.2x2") { [weak self] in
-                self?.openLibraryPage()
-            })
-            sections.append(section(rows))
-        }
-
-        if !hasRecentsTab || !hasLibraryTab {
-            var more = [CPListItem]()
-            if !hasRecentsTab {
-                more.append(link(NSLocalizedString("Recents", comment: ""),
-                                 NSLocalizedString("Recently played albums, stations and songs", comment: ""),
-                                 "clock.arrow.circlepath") { [weak self] in self?.openRecentsPage() })
-            }
-            if !hasLibraryTab {
-                more.append(link(NSLocalizedString("Library", comment: ""), nil, "square.grid.2x2") { [weak self] in
-                    self?.openLibraryPage()
-                })
-            }
-            if !more.isEmpty {
-                sections.append(section(more, header: NSLocalizedString("More", comment: "")))
-            }
+        if !hasLibraryTab && !sections.isEmpty {
+            sections.insert(section([link(NSLocalizedString("Library",comment:""),nil,"music.note.list") { [weak self] in self?.openLibraryPage() }]), at:0)
         }
         return sections
     }
@@ -1272,34 +1219,13 @@ private struct AlbumAction {
         return section(albums.prefix(6).map { albumRow($0, server: server) }, header: header)
     }
 
-    private func stationShelf(_ stations: [Reply.Radio], server: Server, header: String) -> CPListSection {
-        let full = fullRadioLineup()
-        let order = full.isEmpty ? stations : full
-        let rows = stations.prefix(6).map { stationRow($0, lineup: order, server: server) }
-        return section(Array(rows), header: header)
-    }
-
-    // MARK: Recents
-
-    func recentsListTemplate() -> CPListTemplate {
-        let template = CPListTemplate(title: NSLocalizedString("Recents", comment: ""), sections: [])
-        recentsTemplate = template
-        rebuildRecents()
-        return template
-    }
-
-    func rebuildRecents() {
-        guard live, let template = recentsTemplate else { return }
-        template.updateSections(fit(recentsSections()))
-    }
-
     private func recentsSections() -> [CPListSection] {
         guard let server else {
             return [section([messageRow(NSLocalizedString("Connect to a server to see recent items.", comment: ""),
                                         icon: "exclamationmark.triangle")])]
         }
         var sections = [CPListSection]()
-        let albums = Array(snapshot.recentAlbums.prefix(6))
+        let albums = Array(snapshot.recentAlbums.prefix(4))
         if !albums.isEmpty {
             var items: [CPListSection] = [recentAlbumCards(albums, server: server,
                                                           header: NSLocalizedString("Recently Played", comment: ""))]
@@ -1311,20 +1237,15 @@ private struct AlbumAction {
             sections.append(contentsOf: items)
         }
 
-        let stations = snapshot.recentStations(limit: 8)
-        if !stations.isEmpty {
-            sections.append(stationShelf(stations, server: server,
-                                         header: NSLocalizedString("Stations", comment: "")))
-            let all = fullRadioLineup()
-            if all.count > stations.count {
-                sections.append(section([seeAllRow("\(all.count) stations") { [weak self] in self?.openRadio() }]))
-            }
+        let newest = Array(snapshot.newestAlbums.prefix(6))
+        if !newest.isEmpty {
+            sections.append(albumShelf(newest,server:server,header:NSLocalizedString("Recently Added",comment:"")))
         }
 
         let recentSongs = Array(snapshot.recentSongs.prefix(12))
         if !recentSongs.isEmpty {
             var rows = recentSongs.enumerated().map { index, song in
-                songRow(song, number: nil, server: server, current: false) { [weak self] in
+                songRow(song, number: nil, server: server, current: !player.radio && player.track?.id == song.id) { [weak self] in
                     guard let self else { return }
                     let songs = self.snapshot.recentSongs
                     let position = songs.firstIndex { $0.id == song.id } ?? index
@@ -1536,10 +1457,10 @@ private struct AlbumAction {
         rows.append(libraryRow(NSLocalizedString("Downloads", comment: ""),
                                countText(downloads, singular: "song", plural: "songs"),
                                icon: "arrow.down.circle") { [weak self] in self?.openDownloads() })
-        rows.append(libraryRow(NSLocalizedString("Radio", comment: ""),
+        if !hasRadioTab { rows.append(libraryRow(NSLocalizedString("Radio", comment: ""),
                                countText(snapshot.stations.isEmpty ? counts.radio : snapshot.stations.count,
                                          singular: "station", plural: "stations"),
-                               icon: "antenna.radiowaves.left.and.right") { [weak self] in self?.openRadio() })
+                               icon: "antenna.radiowaves.left.and.right") { [weak self] in self?.openRadio() }) }
 
         var sections = [CPListSection]()
         if #available(iOS 26.0, *) {
@@ -1566,22 +1487,21 @@ private struct AlbumAction {
         format.scale = 2
         format.opaque = false
         let rendered = UIGraphicsImageRenderer(size: bounds, format: format).image { _ in
-            // Header grid artwork is displayed verbatim on some head units.
-            // Keep contrast independent of both the phone and dashboard appearance.
-            let color: UIColor
-            switch icon {
-            case "heart.fill": color = UIColor(red:0.76,green:0.09,blue:0.29,alpha:1)
-            case "arrow.down.circle.fill": color = UIColor(red:0.03,green:0.43,blue:0.38,alpha:1)
-            case "antenna.radiowaves.left.and.right": color = UIColor(red:0.10,green:0.35,blue:0.76,alpha:1)
-            default: color = UIColor(red:0.40,green:0.22,blue:0.76,alpha:1)
+            // The image is independent of the dashboard's tint and appearance.
+            let center = CGPoint(x:side/2,y:side/2)
+            let rim = UIBezierPath(ovalIn:CGRect(origin:.zero,size:bounds).insetBy(dx:side*0.035,dy:side*0.035))
+            rim.addClip()
+            let palette = [1.0,0.96,0.83,0.70].map { UIColor(white:$0,alpha:1).cgColor } as CFArray
+            if let gradient = CGGradient(colorsSpace:CGColorSpaceCreateDeviceRGB(),colors:palette,locations:nil) {
+                UIGraphicsGetCurrentContext()?.drawRadialGradient(gradient,startCenter:CGPoint(x:side*0.40,y:side*0.32),startRadius:0,endCenter:center,endRadius:side*0.47,options:.drawsAfterEndLocation)
             }
-            color.setFill()
-            UIBezierPath(roundedRect: CGRect(origin:.zero,size:bounds).insetBy(dx:side*0.04,dy:side*0.04),
-                         cornerRadius:side*0.24).fill()
-            let ratio = side * 0.59 / max(symbol.size.width,symbol.size.height)
+            UIColor(white:0.46,alpha:1).setStroke()
+            rim.lineWidth = side*0.045
+            rim.stroke()
+            let ratio = side * 0.48 / max(symbol.size.width,symbol.size.height)
             let rect = CGRect(x:(side-symbol.size.width*ratio)/2,y:(side-symbol.size.height*ratio)/2,
                               width:symbol.size.width*ratio,height:symbol.size.height*ratio)
-            symbol.withTintColor(.white, renderingMode:.alwaysOriginal).draw(in:rect)
+            symbol.withTintColor(UIColor(white:0.16,alpha:1), renderingMode:.alwaysOriginal).draw(in:rect)
         }
         return rendered.withRenderingMode(.alwaysOriginal)
     }
@@ -1591,7 +1511,7 @@ private struct AlbumAction {
             LibraryShortcut(title: NSLocalizedString("Shuffle", comment: ""), icon: "shuffle", action: .shuffleAll),
             LibraryShortcut(title: NSLocalizedString("Favorites", comment: ""), icon: "heart.fill", action: .favorites),
             LibraryShortcut(title: NSLocalizedString("Downloads", comment: ""), icon: "arrow.down.circle.fill", action: .downloads),
-            LibraryShortcut(title: NSLocalizedString("Radio", comment: ""), icon: "antenna.radiowaves.left.and.right", action: .radio)
+            LibraryShortcut(title: NSLocalizedString("Queue", comment: ""), icon: "music.note.list", action: .queue)
         ]
     }
 
@@ -1600,7 +1520,7 @@ private struct AlbumAction {
         case .shuffleAll: quick(.shuffle)
         case .favorites: openFavorites()
         case .downloads: openDownloads()
-        case .radio: openRadio()
+        case .queue: push(makeUpNextTemplate())
         }
     }
 
@@ -1930,7 +1850,7 @@ private struct AlbumAction {
                     self.snapshot.counts.radio = loaded.count
                     self.saveSnapshot()
                     self.rebuildHome()
-                    self.rebuildRecents()
+                    self.refreshActiveRadio()
                     self.rebuildLibrary()
                 }
                 return self.radioSections(server)
@@ -1941,7 +1861,16 @@ private struct AlbumAction {
     }
 
     func refreshActiveRadio() {
-        guard live, let server, let template = stationListTemplate else { return }
+        guard live, let template = stationListTemplate else { return }
+        guard let server, !Options.enabled("localPlayback") else {
+            template.updateSections([section([messageRow("Radio unavailable",detail:"Connect to Navidrome on iPhone.",icon:"wifi.slash")])])
+            return
+        }
+        if snapshot.stations.isEmpty && snapshot.updated == nil {
+            template.updateSections([section([messageRow("Loading stations…",icon:"clock")])])
+            return
+        }
+        if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
         template.updateSections(fit(radioSections(server)))
     }
 
@@ -1961,6 +1890,10 @@ private struct AlbumAction {
         if !favorites.isEmpty {
             sections.append(section(RadioFavorites.shared.sorted(favorites).map { stationRow($0, lineup: lineup, server: server) },
                                     header: NSLocalizedString("Favorites", comment: "")))
+        }
+        let recent = snapshot.recentStations(limit:4).filter { station in lineup.contains { $0.id == station.id } && !RadioFavorites.shared.isFavorite(station.id) }
+        if !recent.isEmpty {
+            sections.append(section(recent.map { stationRow($0,lineup:lineup,server:server) },header:NSLocalizedString("Recently Played",comment:"")))
         }
         for code in Reply.Radio.countries(lineup) {
             let stations = RadioFavorites.shared.sorted(lineup.filter { $0.info.code == code })
@@ -2409,7 +2342,10 @@ private struct AlbumAction {
                 image = CoverPlaceholder.song(size: 200).carThumbnail(120)
             }
             let item = CPListItem(text: track.label, detailText: CarFormat.joined([track.artist, track.album]), image: image)
-            item.isEnabled = false
+            item.isPlaying = player.playing
+            item.handler = { [weak self] _, done in
+                Task { @MainActor in self?.player.toggle(); done() }
+            }
             item.accessoryType = .none
             if let server, ArtworkLoader.shared.cached(track, on: server, size: 200) == nil {
                 setRowCover(item, track, server, size: 200)

@@ -8,16 +8,47 @@ import XCTest
         add(photo)
     }
     func testTour() {
-        app.launchArguments=["-appearance","Light","-AppleLanguages","(en)"]
+        app.launchArguments=["-welcomeComplete","NO","-appearance","Light","-AppleLanguages","(en)"]
         app.launch()
-        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout:6))
-        sleep(5)
+        XCUIDevice.shared.orientation = .portrait
+        let center = app.buttons["PracticeSelect"]
+        guard center.waitForExistence(timeout:25) else { snap("NoPracticeWheel"); XCTFail("No wheel"); return }
         snap("Tour")
-        XCTAssertFalse(app.buttons["Demo unavailable. Try again."].exists)
+        center.tap()
+        XCTAssertTrue(app.staticTexts["Volume"].waitForExistence(timeout:3))
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["City Lights"].exists)
+        app.buttons["Previous"].tap()
+        XCTAssertTrue(app.staticTexts["Golden Hour"].exists)
+        app.buttons["Play or pause"].tap()
+        app.buttons["Menu"].tap()
+        XCTAssertTrue(app.staticTexts["Sea Glass"].exists)
         let done=app.buttons["FinishGuide"]
         if done.exists {done.tap()} else {app.buttons["Skip"].tap()}
         XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout:4) || app.buttons["Browse"].exists)
         snap("Main")
+    }
+    func testEmptyDownloads() {
+        app.launchArguments=["-welcomeComplete","YES","-AppleLanguages","(en)"]
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        guard app.buttons["Browse"].waitForExistence(timeout:20) else { snap("NoBrowse"); XCTFail("No Browse"); return }
+        app.buttons["Browse"].tap()
+        app.buttons["Downloads"].tap()
+        XCTAssertTrue(app.staticTexts["No downloads yet"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.staticTexts["Press and hold a song in the library, then choose Download locally."].exists)
+        snap("EmptyDownloads")
+        app.buttons["OK"].tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let artist = app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Artist'")).firstMatch
+        if artist.waitForExistence(timeout:15) {
+            XCTAssertEqual(artist.frame.height,44,accuracy:1)
+            snap("Landscape")
+            app.buttons["Downloads"].tap()
+            XCTAssertTrue(app.staticTexts["No downloads yet"].waitForExistence(timeout:5))
+            snap("LandscapeEmpty")
+        } else { snap("NoFilters"); XCTFail("Missing Artist header") }
+        XCUIDevice.shared.orientation = .portrait
     }
     func testStore(){
         app.launchArguments=["-welcomeComplete","YES","-appearance","Light","-AppleLanguages","(en)"]
