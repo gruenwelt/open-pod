@@ -16,6 +16,8 @@ struct Preferences: View {
     @AppStorage("normalize") var normalize = false
     @AppStorage("gapless") var gapless = false
     @AppStorage("scrobble") var scrobble = false
+    @AppStorage("ahead") var ahead = 2
+    @AppStorage("threshold") var threshold = 50
     @AppStorage("cacheAudio") var cache = false
     @AppStorage("cacheMB") var cap = 512
     @AppStorage("wifiOnly") var wifiOnly = 1
@@ -79,6 +81,23 @@ struct Preferences: View {
                                 }
                             } label: { Label("Bookmark current position",systemImage:"bookmark") }
                         }
+                    }
+                    Section {
+                        Button { player.reset(); dismiss(); Options.store.set(true,forKey:"localPlayback") } label: {
+                            Label("Offline library",systemImage:"airplane")
+                        }
+                        Toggle("Cache songs on Wi-Fi",isOn:$cache)
+                        if cache { Stepper("Upcoming songs: \(ahead)",value:$ahead,in:0...6) }
+                        if s.isDemo {
+                            Button("Save demo for offline listening") {
+                                run {
+                                    for song in try await s.allSongs() { try await media.save(s,song) }
+                                    note = "Demo saved"
+                                }
+                            }.disabled(!media.working.isEmpty)
+                        }
+                    } header: { Text("On this iPhone") } footer: {
+                        Text("Offline library plays downloads and temporary copies. Switching modes stops playback.")
                     }
                     Section("Library") {
                         NavigationLink { List { serverSection(s) }.navigationTitle("Server").keepNavigationBarVisible() } label:{ Label("Server & library",systemImage:"server.rack") }
@@ -270,6 +289,7 @@ struct Preferences: View {
             }
             Section("Playback") {
                 if s?.isDemo != true {
+                    if scrobble { Stepper("Report after \(threshold)% or 4 minutes",value:$threshold,in:10...90,step:10) }
                     Toggle(isOn:$scrobble) { Label("Sync play history",systemImage:"clock.arrow.circlepath") }
                     Text("Send a play to Navidrome after half a song or four minutes, whichever comes first.").font(.footnote)
                 }

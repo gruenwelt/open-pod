@@ -143,7 +143,21 @@ import Combine
     private var loadingItem: Task<Void,Never>?
     private var preparingNext: Task<Void,Never>?
     private var finished = false
+    private var warming:Task<Void,Never>?
     func prepareNext() {
+        warming?.cancel()
+        if let server, !radio, Options.enabled("cacheAudio"), Media.shared.wifi,
+           !Options.enabled("localPlayback"), Options.number("wifiRate",320) != 0 {
+            let count = Options.number("ahead",2)
+            let pending = queue.dropFirst(index + (Options.enabled("gapless") ? 2 : 1)).prefix(max(0,count - (Options.enabled("gapless") ? 1 : 0)))
+            warming = Task {
+                try? await Task.sleep(for:.seconds(2))
+                for song in pending {
+                    guard !Task.isCancelled,Media.shared.wifi,Options.enabled("cacheAudio") else {return}
+                    if !Media.shared.saved(server,song) { try? await Media.shared.save(server,song,cache:true) }
+                }
+            }
+        }
         preparingNext?.cancel()
         if let upcoming, audio.currentItem !== upcoming { audio.remove(upcoming) }
         upcoming = nil
@@ -172,15 +186,15 @@ import Combine
         let delta = t-lastTick
         lastTick = t
         if delta > 0 && delta < 3 && playing { listened += delta }
-        guard !submitted, listened >= min(240,(song.duration ?? 480)/2),listened > 0 else { return }
+        guard !submitted, listened >= min(240,(song.duration ?? 480)*Double(Options.number("threshold",50))/100),listened > 0 else { return }
         submitted = true
-        if !server.isDemo && Options.enabled("scrobble") {
+        if !Options.enabled("localPlayback") && !server.isDemo && Options.enabled("scrobble") {
             Task {
                 do { _ = try await server.get("scrobble",["id":song.id,"submission":"true"]) }
                 catch { issue = "Could not sync play: " + error.localizedDescription }
             }
         }
-        if !server.isDemo && Options.enabled("cacheAudio") && Media.shared.wifi && Options.number("wifiRate",320) != 0 && !Media.shared.saved(server,song) {
+        if !Options.enabled("localPlayback") && Options.enabled("cacheAudio") && Media.shared.wifi && Options.number("wifiRate",320) != 0 && !Media.shared.saved(server,song) {
             Task { try? await Media.shared.save(server,song,cache:true) }
         }
     }
@@ -369,6 +383,12 @@ import Combine
     }
     func skip(_ delta: Int) {
         guard !queue.isEmpty else { return }
+        if delta == 1, let next = upcoming, audio.items().dropFirst().first === next, next.status == .readyToPlay {
+            audio.advanceToNextItem()
+            adoptNext()
+            audio.play()
+            return
+        }
         if index + delta >= queue.count && repeatQueue {
             if shuffle && queue.count > 1 {
                 shuffleAroundCurrent()
@@ -433,6 +453,7 @@ import Combine
         playing.toggle()
     }
     func reset(keepHistory: Bool = false) {
+        warming?.cancel()
         generation = UUID()
         if loadingItem != nil { pendingSeek = 0 }
         loadingItem?.cancel(); loadingItem = nil
@@ -467,6 +488,7 @@ struct Page {
     }
 }
 struct Deck: View {
+    @AppStorage("localPlayback") private var offline = false
     @AppStorage("playerFinish") private var skin = 0
     @AppStorage("wheelTint") private var wheelTint = 0
     @ObservedObject var player: Player
@@ -508,7 +530,9 @@ struct Deck: View {
     var body: some View {
         ZStack {
             PlayerFinish(index:skin).ignoresSafeArea().allowsHitTesting(false)
-            if !welcomed || demoTour {
+            if offline, let server {
+                OfflineShelf(player:player,server:server)
+            } else if !welcomed || demoTour {
                 GeometryReader { geo in
                     let safe = geo.safeAreaInsets
                     let full = CGSize(width:geo.size.width + safe.leading + safe.trailing,
@@ -579,6 +603,9 @@ struct Deck: View {
         .persistentSystemOverlays(.hidden)
         #endif
         .preferredColorScheme(appearance.scheme).tint(.blue)
+        .onChange(of: offline) { _,_ in
+            player.reset(); preferences = false; artwork = nil; pages = [pages[0]]
+        }
         .onChange(of: appearance) { _, value in PodTheme.applyToWindows(value) }
         .sheet(isPresented:$showAirPlay) {
             VStack(spacing:12) {
@@ -613,7 +640,7 @@ struct Deck: View {
         }
         .sheet(isPresented:$preferences,onDismiss:{
             prefsRevision += 1
-            artwork = player.track?.coverArt.flatMap { server?.url("getCoverArt",["id":$0,"size":String(Options.number("art",600))]) }
+            artwork = offline ? nil : player.track?.coverArt.flatMap { server?.url("getCoverArt",["id":$0,"size":String(Options.number("art",600))]) }
         }) {
             Preferences(player:player,s:server,connect:{ signingIn = true },disconnect:{ openItem("Disconnect") },showDemo:{ if player.playing { player.toggle() }; demoTour = true })
         }
@@ -631,7 +658,7 @@ struct Deck: View {
             player.syncTime()
         }
         .onChange(of:player.track?.id) { _,_ in
-            artwork = player.track?.coverArt.flatMap { server?.url("getCoverArt",["id":$0,"size":String(Options.number("art",600))]) }
+            artwork = offline ? nil : player.track?.coverArt.flatMap { server?.url("getCoverArt",["id":$0,"size":String(Options.number("art",600))]) }
         }
         .onAppear { radioFavorites.use(server) }
         .onChange(of:radioFavorites.ids) { _,_ in refreshRadioPages() }
@@ -644,6 +671,13 @@ struct Deck: View {
             if signingIn {
                 Text("Navidrome").font(.headline)
                 VStack(spacing:8) {
+                    if !SavedHosts.list.isEmpty {
+                        Menu("Recent servers") {
+                            ForEach(SavedHosts.list,id:\.self) { host in
+                                Button(host) { address = host; password = ""; user = "" }
+                            }
+                        }
+                    }
                     TextField("https://music.example.com",text:$address)
                         .keyboardType(.URL).textContentType(.URL).accessibilityLabel("Server address")
                     TextField("Username",text:$user).textContentType(.username)
@@ -706,6 +740,7 @@ struct Deck: View {
                 let s = try Server(address.trimmingCharacters(in:.whitespacesAndNewlines),user,password)
                 _ = try await s.get("ping")
                 try Vault.save(s)
+                SavedHosts.remember(s)
                 player.reset()
                 server?.endDemo()
                 query = ""
@@ -1082,7 +1117,7 @@ struct Deck: View {
             if player.radio { preferences = true } else { toolsFor = player.track }
         case "Disconnect":
             player.reset(); server?.endDemo(); artwork = nil; prefsRevision += 1; self.server = nil; query = ""; pages = [pages[0]]; source = "Library"
-            do { try Vault.clear() }
+            do { try Vault.clear(); SavedHosts.clear() }
             catch { player.issue = "Disconnected, but Keychain couldn’t remove the saved login (\((error as NSError).code)). It may return on restart." }
         case "Now playing":
             if player.radio { now(); return }
@@ -1216,5 +1251,61 @@ private struct BatteryGauge: View {
             .onReceive(NotificationCenter.default.publisher(for:UIDevice.batteryLevelDidChangeNotification)) { _ in refresh() }
             .onReceive(NotificationCenter.default.publisher(for:UIDevice.batteryStateDidChangeNotification)) { _ in refresh() }
             .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) { _ in refresh() }
+    }
+}
+
+enum SavedHosts {
+    static var list:[String] { Options.store.stringArray(forKey:"recentHosts") ?? [] }
+    static func remember(_ s:Server) {
+        guard !s.isDemo else {return}
+        Options.store.set(Array(([s.address] + list.filter{$0 != s.address}).prefix(5)),forKey:"recentHosts")
+    }
+    static func clear(){ Options.store.removeObject(forKey:"recentHosts") }
+}
+
+struct OfflineShelf: View {
+    @ObservedObject var player:Player
+    let server:Server
+    @AppStorage("localPlayback") var offline = true
+    @State private var songs:[Record] = []
+    @State private var query = ""
+    var body:some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(Array(songs.enumerated()),id:\.element.id) { index,song in
+                        if query.isEmpty || (song.label+" "+song.credit).localizedCaseInsensitiveContains(query) {
+                            Button { player.start(songs,index,server) } label: {
+                                HStack(spacing:14) {
+                                    Image(systemName:player.track?.id == song.id ? "waveform":"music.note").frame(width:30,height:38).foregroundStyle(.purple)
+                                    VStack(alignment:.leading) {
+                                        Text(song.label).font(.headline)
+                                        Text(song.credit).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName:Media.shared.saved(server,song) ? "checkmark.circle.fill":"clock").foregroundStyle(.secondary)
+                                }
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                } header: { Text("On this iPhone · \(songs.count)") }
+            }
+            .overlay { if songs.isEmpty { ContentUnavailableView("No local music",systemImage:"arrow.down.circle",description:Text("Go online and download a song first.")) } }
+            .navigationTitle("Offline library")
+            .searchable(text:$query)
+            .toolbar { Button("Go online") { offline = false } }
+            .safeAreaInset(edge:.bottom) {
+                if let song = player.track {
+                    HStack(spacing:18) {
+                        Text(song.label).font(.headline).lineLimit(1)
+                        Spacer()
+                        Button { player.skip(-1) } label:{Image(systemName:"backward.fill").frame(width:44,height:44)}
+                        Button { player.toggle() } label:{Image(systemName:player.playing ? "pause.fill":"play.fill").frame(width:44,height:44)}
+                        Button { player.skip(1) } label:{Image(systemName:"forward.fill").frame(width:44,height:44)}
+                    }.font(.title2).padding().background(.regularMaterial)
+                }
+            }
+            .onAppear { songs = Media.shared.offlineSongs(server) }
+        }
     }
 }

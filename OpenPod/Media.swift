@@ -90,8 +90,20 @@ enum CollectionScope: Identifiable {
         try? FileManager.default.removeItem(at:base(s,song.id,false).appendingPathExtension("json"))
         revision += 1
     }
+    func offlineSongs(_ s:Server) -> [Record] {
+        var songs = downloads(s)
+        var seen = Set(songs.map(\.id))
+        let files = (try? FileManager.default.contentsOfDirectory(at:directory(s,true),includingPropertiesForKeys:nil)) ?? []
+        for url in files where url.pathExtension == "json" {
+            if let data = try? Data(contentsOf:url), let track = try? JSONDecoder().decode(Record.self,from:data),
+               FileManager.default.fileExists(atPath:file(s,track,true).path), seen.insert(track.id).inserted { songs.append(track) }
+        }
+        return songs.sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
+    }
     func stream(_ s:Server,_ song:Record) -> URL {
         if saved(s,song) { return file(s,song,false) }
+        let local = file(s,song,true)
+        if Options.enabled("localPlayback") || (Options.enabled("cacheAudio") && FileManager.default.fileExists(atPath:local.path) && (s.isDemo || (wifi ? Options.number("wifiRate",320) : Options.number("mobileRate",160)) != 0)) { return local }
         if s.isDemo { return s.url("stream",["id":song.id,"format":"raw"]) }
         let rate = wifi ? Options.number("wifiRate",320) : Options.number("mobileRate",160)
         // Keep native timing and byte-range seeking when no conversion is needed.
@@ -121,13 +133,17 @@ enum CollectionScope: Identifiable {
     }
 
     func save(_ s:Server,_ song:Record,cache:Bool = false) async throws {
+        guard !Options.enabled("localPlayback") else { throw ConnectionIssue("Offline mode is on.") }
         let target = file(s,song,cache)
         guard !FileManager.default.fileExists(atPath:target.path),working.insert(target.path).inserted else { return }
         defer { working.remove(target.path) }
         if Options.number("wifiOnly",1) == 1 && !wifi { throw ConnectionIssue("Connect to Wi-Fi or change Downloads settings.") }
         var request = URLRequest(url:cache ? s.url("stream",["id":song.id,"format":"mp3","maxBitRate":"320"]) : s.url("download",["id":song.id]))
         request.allowsCellularAccess = Options.number("wifiOnly",1) == 0
+        if s.isDemo { request.url = s.url("stream",["id":song.id,"format":"raw"]) }
+        if cache { request.allowsCellularAccess = false; request.allowsExpensiveNetworkAccess = false }
         let (temp,response) = try await s.sessionForRequests.download(for:request)
+        try Task.checkCancellation()
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               let type = response.mimeType, type.hasPrefix("audio/") || type == "application/octet-stream" || type == "application/ogg" else { throw ConnectionIssue("Server did not return an audio file.") }
         var dir = directory(s,cache)
@@ -136,10 +152,9 @@ enum CollectionScope: Identifiable {
         values.isExcludedFromBackup = true
         try dir.setResourceValues(values)
         try FileManager.default.moveItem(at:temp,to:target)
-        if !cache {
-            do { try JSONEncoder().encode(song).write(to:base(s,song.id,false).appendingPathExtension("json"),options:.atomic) }
-            catch { try? FileManager.default.removeItem(at:target); throw error }
-        } else { trim(s) }
+        do { try JSONEncoder().encode(song).write(to:base(s,song.id,cache).appendingPathExtension("json"),options:.atomic) }
+        catch { try? FileManager.default.removeItem(at:target); throw error }
+        if cache { trim(s) }
         revision += 1
     }
     func songs(_ s:Server, for scope:CollectionScope) async throws -> [Record] {
@@ -212,14 +227,17 @@ enum CollectionScope: Identifiable {
     }
     func trim(_ s:Server,clear:Bool = false) {
         let urls = (try? FileManager.default.contentsOfDirectory(at:directory(s,true),includingPropertiesForKeys:[.contentModificationDateKey,.fileSizeKey])) ?? []
-        let entries = urls.compactMap { u -> (URL,Date,Int)? in
+        let entries = urls.filter { clear || $0.pathExtension != "json" }.compactMap { u -> (URL,Date,Int)? in
             guard let v = try? u.resourceValues(forKeys:[.contentModificationDateKey,.fileSizeKey]) else { return nil }
             return (u,v.contentModificationDate ?? .distantPast,v.fileSize ?? 0)
         }.sorted { $0.1 > $1.1 }
         var total = 0
         for e in entries {
             total += e.2
-            if clear || total > Options.number("cacheMB",512)*1048576 { try? FileManager.default.removeItem(at:e.0) }
+            if clear || total > Options.number("cacheMB",512)*1048576 {
+                try? FileManager.default.removeItem(at:e.0)
+                try? FileManager.default.removeItem(at:e.0.deletingPathExtension().appendingPathExtension("json"))
+            }
         }
         revision += 1
     }
