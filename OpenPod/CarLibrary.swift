@@ -954,8 +954,8 @@ private struct AlbumAction {
         link(NSLocalizedString("See All", comment: ""), detail, nil, action)
     }
 
-    func messageRow(_ text: String, icon: String? = nil) -> CPListItem {
-        let item = CPListItem(text: text, detailText: nil, image: icon.flatMap { UIImage(systemName: $0) })
+    func messageRow(_ text: String, detail: String? = nil, icon: String? = nil) -> CPListItem {
+        let item = CPListItem(text: text, detailText: detail, image: icon.flatMap { UIImage(systemName: $0) })
         item.isEnabled = false
         item.accessoryType = .none
         return item
@@ -1157,7 +1157,7 @@ private struct AlbumAction {
             } else if snapshot.updated == nil {
                 rows.append(messageRow(NSLocalizedString("Loading your library…", comment: ""), icon: "clock"))
             } else {
-                rows.append(messageRow(NSLocalizedString("Nothing played yet. Pick something from Library or Search.", comment: ""),
+                rows.append(messageRow(NSLocalizedString("Nothing played yet", comment: ""), detail: NSLocalizedString("Choose music from Library.", comment: ""),
                                        icon: "music.note"))
             }
             rows.append(link(NSLocalizedString("Open Library", comment: ""), nil, "square.grid.2x2") { [weak self] in
@@ -1166,7 +1166,7 @@ private struct AlbumAction {
             sections.append(section(rows))
         }
 
-        if !hasRecentsTab || !hasSearchTab || !hasLibraryTab {
+        if !hasRecentsTab || !hasLibraryTab {
             var more = [CPListItem]()
             if !hasRecentsTab {
                 more.append(link(NSLocalizedString("Recents", comment: ""),
@@ -1370,7 +1370,7 @@ private struct AlbumAction {
 
         if sections.isEmpty {
             sections.append(section([
-                messageRow(NSLocalizedString("Nothing played yet. Recently played albums, stations and songs appear here.", comment: ""),
+                messageRow(NSLocalizedString("Nothing played yet", comment: ""), detail: NSLocalizedString("Play music to see it here.", comment: ""),
                            icon: "clock.arrow.circlepath"),
                 link(NSLocalizedString("Shuffle all", comment: ""), nil, "shuffle") { [weak self] in
                     self?.quick(.shuffle)
@@ -1581,7 +1581,7 @@ private struct AlbumAction {
         } else {
             sections.append(section(shortcuts.map { shortcutRow($0) }, header: NSLocalizedString("Shortcuts", comment: "")))
         }
-        sections.append(section(rows, header: NSLocalizedString("Browse", comment: "")))
+        sections.append(section(rows))
         template.updateSections(fit(sections))
     }
 
@@ -1590,16 +1590,30 @@ private struct AlbumAction {
         let size = CPListTemplate.maximumGridButtonImageSize
         let side = max(24, min(size.width, size.height))
         let bounds = CGSize(width: side, height: side)
-        let config = UIImage.SymbolConfiguration(pointSize: side * 0.62, weight: .medium)
+        let config = UIImage.SymbolConfiguration(pointSize: side * 0.46, weight: .semibold)
         guard let symbol = UIImage(systemName: icon, withConfiguration: config) else { return UIImage() }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         format.opaque = false
         let rendered = UIGraphicsImageRenderer(size: bounds, format: format).image { _ in
-            let origin = CGPoint(x: (side - symbol.size.width) / 2, y: (side - symbol.size.height) / 2)
-            symbol.draw(at: origin)
+            // Header grid artwork is displayed verbatim on some head units.
+            // Keep contrast independent of both the phone and dashboard appearance.
+            let color: UIColor
+            switch icon {
+            case "heart.fill": color = UIColor(red:0.76,green:0.09,blue:0.29,alpha:1)
+            case "arrow.down.circle.fill": color = UIColor(red:0.03,green:0.43,blue:0.38,alpha:1)
+            case "antenna.radiowaves.left.and.right": color = UIColor(red:0.10,green:0.35,blue:0.76,alpha:1)
+            default: color = UIColor(red:0.40,green:0.22,blue:0.76,alpha:1)
+            }
+            color.setFill()
+            UIBezierPath(roundedRect: CGRect(origin:.zero,size:bounds).insetBy(dx:side*0.04,dy:side*0.04),
+                         cornerRadius:side*0.24).fill()
+            let ratio = side * 0.59 / max(symbol.size.width,symbol.size.height)
+            let rect = CGRect(x:(side-symbol.size.width*ratio)/2,y:(side-symbol.size.height*ratio)/2,
+                              width:symbol.size.width*ratio,height:symbol.size.height*ratio)
+            symbol.withTintColor(.white, renderingMode:.alwaysOriginal).draw(in:rect)
         }
-        return rendered.withRenderingMode(.alwaysTemplate)
+        return rendered.withRenderingMode(.alwaysOriginal)
     }
 
     private var shortcuts: [LibraryShortcut] {
@@ -1690,7 +1704,7 @@ private struct AlbumAction {
             let lists = reply.playlists?.playlist ?? []
             guard let self else { return [] }
             guard !lists.isEmpty else {
-                return [self.section([self.messageRow(NSLocalizedString("No playlists yet. Create one on your server to see it here.", comment: ""),
+                return [self.section([self.messageRow(NSLocalizedString("No playlists yet", comment: ""), detail: NSLocalizedString("Create a playlist on your iPhone.", comment: ""),
                                                        icon: "music.note.list")])]
             }
             let rows = lists.prefix(self.rowLimit).map { list in
@@ -1710,7 +1724,7 @@ private struct AlbumAction {
             let songs = reply.playlist?.entry ?? []
             guard let self else { return [] }
             guard !songs.isEmpty else {
-                return [self.section([self.messageRow(NSLocalizedString("This playlist is empty.", comment: ""),
+                return [self.section([self.messageRow(NSLocalizedString("This playlist is empty", comment: ""), detail: NSLocalizedString("Add songs in Open Pod on iPhone.", comment: ""),
                                                        icon: "music.note.list")])]
             }
             let shown = songs.prefix(self.rowLimit)
@@ -1872,7 +1886,7 @@ private struct AlbumAction {
             let songs = reply.starred2?.song ?? []
             guard let self else { return [] }
             guard !songs.isEmpty else {
-                return [self.section([self.messageRow(NSLocalizedString("No favorite songs yet. Tap the heart on a track to add it here.", comment: ""),
+                return [self.section([self.messageRow(NSLocalizedString("No favorite songs yet", comment: ""), detail: NSLocalizedString("Tap the heart in Now Playing.", comment: ""),
                                                        icon: "heart")])]
             }
             var rows = [CPListItem]()
@@ -1911,8 +1925,7 @@ private struct AlbumAction {
         let songs = Media.shared.downloads(server)
         guard !songs.isEmpty else {
             return [section([
-                messageRow(NSLocalizedString("No downloads yet.", comment: ""), icon: "arrow.down.circle"),
-                messageRow(NSLocalizedString("Downloads you save on Wi-Fi will live here.", comment: ""), icon: "wifi")
+                messageRow(NSLocalizedString("No downloads yet.", comment: ""), detail: NSLocalizedString("Save songs from Now Playing.", comment: ""), icon: "arrow.down.circle")
             ], header: NSLocalizedString("Downloads", comment: ""))]
         }
         let shown = songs.prefix(rowLimit)
