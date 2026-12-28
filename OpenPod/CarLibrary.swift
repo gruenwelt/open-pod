@@ -1237,6 +1237,13 @@ private struct AlbumAction {
             sections.append(contentsOf: items)
         }
 
+        let stations = snapshot.recentStations(limit: 4)
+        if !stations.isEmpty {
+            let lineup = fullRadioLineup()
+            let rows = stations.map { stationRow($0, lineup: lineup, server: server) }
+            sections.append(section(rows, header: NSLocalizedString("Recently Played Radio", comment: "")))
+        }
+
         let newest = Array(snapshot.newestAlbums.prefix(6))
         if !newest.isEmpty {
             sections.append(albumShelf(newest,server:server,header:NSLocalizedString("Recently Added",comment:"")))
@@ -1487,21 +1494,11 @@ private struct AlbumAction {
         format.scale = 2
         format.opaque = false
         let rendered = UIGraphicsImageRenderer(size: bounds, format: format).image { _ in
-            // The image is independent of the dashboard's tint and appearance.
-            let center = CGPoint(x:side/2,y:side/2)
-            let rim = UIBezierPath(ovalIn:CGRect(origin:.zero,size:bounds).insetBy(dx:side*0.035,dy:side*0.035))
-            rim.addClip()
-            let palette = [1.0,0.96,0.83,0.70].map { UIColor(white:$0,alpha:1).cgColor } as CFArray
-            if let gradient = CGGradient(colorsSpace:CGColorSpaceCreateDeviceRGB(),colors:palette,locations:nil) {
-                UIGraphicsGetCurrentContext()?.drawRadialGradient(gradient,startCenter:CGPoint(x:side*0.40,y:side*0.32),startRadius:0,endCenter:center,endRadius:side*0.47,options:.drawsAfterEndLocation)
-            }
-            UIColor(white:0.46,alpha:1).setStroke()
-            rim.lineWidth = side*0.045
-            rim.stroke()
-            let ratio = side * 0.48 / max(symbol.size.width,symbol.size.height)
+            // CarPlay displays grid images verbatim, so bake in white on clear.
+            let ratio = side * 0.62 / max(symbol.size.width,symbol.size.height)
             let rect = CGRect(x:(side-symbol.size.width*ratio)/2,y:(side-symbol.size.height*ratio)/2,
                               width:symbol.size.width*ratio,height:symbol.size.height*ratio)
-            symbol.withTintColor(UIColor(white:0.16,alpha:1), renderingMode:.alwaysOriginal).draw(in:rect)
+            symbol.withTintColor(.white, renderingMode:.alwaysOriginal).draw(in:rect)
         }
         return rendered.withRenderingMode(.alwaysOriginal)
     }
