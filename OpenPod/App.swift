@@ -63,7 +63,16 @@ typealias ViewState<Value> = SwiftUI.State<Value>
 import AVFoundation
 import Combine
 
+final class DownloadLifecycle:NSObject,UIApplicationDelegate {
+    func application(_ application:UIApplication,handleEventsForBackgroundURLSession identifier:String,completionHandler:@escaping ()->Void) {
+        Transfers.shared.completion = completionHandler
+        _ = Transfers.shared.session
+    }
+}
+
 @main struct OpenPodApp: App {
+    @UIApplicationDelegateAdaptor(DownloadLifecycle.self) var lifecycle
+    init() { Transfers.shared.restore() }
     @StateObject private var player = Player()
     var body: some Scene { WindowGroup { Deck(player:player) } }
 }
@@ -118,10 +127,36 @@ import Combine
     var lastTick = 0.0
     var submitted = false
     var lastSaved = -1
+    private var upload:Task<Void,Never>?
+    private var lastUpload = Date.distantPast
+    @Published var syncStatus = ""
+    func stopUpload() {
+        upload?.cancel()
+        upload = nil
+        lastUpload = .distantPast
+        syncStatus = ""
+    }
     func checkpoint() {
         guard !finished,recordedStart,!radio,let song = track,let server,!server.isDemo,seconds.isFinite else { return }
         let mark = ResumePoint(song:song,seconds:seconds)
         if let data = try? JSONEncoder().encode(mark) { Options.store.set(data,forKey:"resume."+server.scope) }
+        guard Options.enabled("queueSync."+server.scope), !Options.enabled("localPlayback"),
+              upload == nil, !queue.isEmpty, Date().timeIntervalSince(lastUpload) >= 30 || audio.rate == 0 else { return }
+        let ids = queue.map(\.id)
+        let args = ["current":song.id,"position":String(Int(seconds*1000))]
+        lastUpload = Date()
+        upload = Task {
+            do {
+                try Task.checkCancellation()
+                try await server.post("savePlayQueue",args,"id",ids)
+                guard !Task.isCancelled else { return }
+                syncStatus = "Saved at " + Date().formatted(date:.omitted,time:.standard)
+            } catch {
+                guard !Task.isCancelled else { return }
+                syncStatus = "Save failed. Will retry during playback."
+            }
+            upload = nil
+        }
     }
     var pendingSeek = 0.0
     private var scrubTask: Task<Void,Never>?
@@ -453,6 +488,7 @@ import Combine
         playing.toggle()
     }
     func reset(keepHistory: Bool = false) {
+        stopUpload()
         warming?.cancel()
         generation = UUID()
         if loadingItem != nil { pendingSeek = 0 }
@@ -604,6 +640,7 @@ struct Deck: View {
         #endif
         .preferredColorScheme(appearance.scheme).tint(.blue)
         .onChange(of: offline) { _,_ in
+            if offline { Transfers.shared.stopAll() }
             player.reset(); preferences = false; artwork = nil; pages = [pages[0]]
         }
         .onChange(of: appearance) { _, value in PodTheme.applyToWindows(value) }
@@ -742,7 +779,7 @@ struct Deck: View {
                 try Vault.save(s)
                 SavedHosts.remember(s)
                 player.reset()
-                server?.endDemo()
+                Transfers.shared.stopAll(); server?.endDemo()
                 query = ""
                 artwork = nil
                 password = ""; prefsRevision += 1; server = s; signingIn = false; pages = [pages[0]]
@@ -1116,7 +1153,7 @@ struct Deck: View {
         case "Track tools":
             if player.radio { preferences = true } else { toolsFor = player.track }
         case "Disconnect":
-            player.reset(); server?.endDemo(); artwork = nil; prefsRevision += 1; self.server = nil; query = ""; pages = [pages[0]]; source = "Library"
+            player.reset(); Transfers.shared.stopAll(); server?.endDemo(); artwork = nil; prefsRevision += 1; self.server = nil; query = ""; pages = [pages[0]]; source = "Library"
             do { try Vault.clear(); SavedHosts.clear() }
             catch { player.issue = "Disconnected, but Keychain couldn’t remove the saved login (\((error as NSError).code)). It may return on restart." }
         case "Now playing":

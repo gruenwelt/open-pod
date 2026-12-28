@@ -48,7 +48,7 @@ struct TrackTools:View {
             }
             Section {
                 Button { playlist = .song(song) } label: { Label("Add to playlist",systemImage:"text.badge.plus") }
-                Button { perform { try await media.save(s,song) } } label: {
+                Button { perform { try Transfers.shared.enqueue(s,song) } } label: {
                     if media.saved(s,song) { Label("Downloaded",systemImage:"checkmark.circle") }
                     else { Label("Download original",systemImage:"arrow.down.circle") }
                 }.disabled(media.saved(s,song))

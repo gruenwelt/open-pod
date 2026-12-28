@@ -188,7 +188,7 @@ enum CollectionScope: Identifiable {
         var count = 0
         for song in songs {
             try Task.checkCancellation()
-            try await save(s,song)
+            try Transfers.shared.enqueue(s,song)
             count += 1
             batchDone = count
         }
@@ -251,5 +251,101 @@ private final class TemporaryItem: AVPlayerItem, @unchecked Sendable {
     }
     deinit {
         if let temporaryURL { try? FileManager.default.removeItem(at:temporaryURL) }
+    }
+}
+
+struct TransferInfo: Codable {
+    let scope:String
+    let song:Record
+    let filename:String
+    var folder:URL { URL.applicationSupportDirectory.appending(path:"OpenPod/"+scope) }
+    var target:URL { folder.appendingPathComponent(filename) }
+}
+
+@MainActor final class Transfers:NSObject,ObservableObject,@preconcurrency URLSessionDownloadDelegate {
+    static let shared = Transfers()
+    struct Job:Identifiable {
+        let task:URLSessionDownloadTask
+        let info:TransferInfo
+        var id:Int { task.taskIdentifier }
+        var fraction:Double?
+        var failure:String?
+    }
+    @Published var jobs = [Job]()
+    var completion:(()->Void)?
+    lazy var session:URLSession = {
+        let config = URLSessionConfiguration.background(withIdentifier:Bundle.main.bundleIdentifier!+".downloads")
+        config.httpMaximumConnectionsPerHost = 3
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        return URLSession(configuration:config,delegate:self,delegateQueue:.main)
+    }()
+    func restore() {
+        session.getAllTasks { tasks in
+            Task { @MainActor in
+                for case let task as URLSessionDownloadTask in tasks where task.state == .running || task.state == .suspended {
+                    if Options.enabled("localPlayback") { task.cancel() } else { _ = self.locate(task) }
+                }
+            }
+        }
+    }
+    func locate(_ task:URLSessionDownloadTask) -> Int? {
+        if let i = jobs.firstIndex(where:{$0.id == task.taskIdentifier}) { return i }
+        guard let data = task.taskDescription?.data(using:.utf8),
+              let info = try? JSONDecoder().decode(TransferInfo.self,from:data) else { return nil }
+        jobs.append(Job(task:task,info:info))
+        return jobs.count-1
+    }
+    func enqueue(_ server:Server,_ song:Record) throws {
+        guard !Options.enabled("localPlayback"), !Media.shared.saved(server,song) else { return }
+        let info = TransferInfo(scope:server.scope,song:song,filename:Media.shared.file(server,song,false).lastPathComponent)
+        if jobs.contains(where:{$0.info.target == info.target && $0.failure == nil}) { return }
+        let description = String(decoding:try JSONEncoder().encode(info),as:UTF8.self)
+        jobs.removeAll { $0.info.target == info.target }
+        var request = URLRequest(url:server.isDemo ? server.url("stream",["id":song.id,"format":"raw"]) : server.url("download",["id":song.id]))
+        request.allowsCellularAccess = Options.number("wifiOnly",1) == 0
+        request.allowsExpensiveNetworkAccess = request.allowsCellularAccess
+        let task = session.downloadTask(with:request)
+        task.taskDescription = description
+        jobs.append(Job(task:task,info:info))
+        task.resume()
+    }
+    func discard(_ job:Job) {
+        job.task.taskDescription = nil
+        job.task.cancel()
+        jobs.removeAll { $0.id == job.id }
+    }
+    func stopAll() { for job in jobs { discard(job) } }
+    func urlSession(_ session:URLSession,downloadTask task:URLSessionDownloadTask,didWriteData bytesWritten:Int64,totalBytesWritten:Int64,totalBytesExpectedToWrite:Int64) {
+        if let i = locate(task), totalBytesExpectedToWrite > 0 {
+            jobs[i].fraction = Double(totalBytesWritten)/Double(totalBytesExpectedToWrite)
+        }
+    }
+    func urlSession(_ session:URLSession,downloadTask task:URLSessionDownloadTask,didFinishDownloadingTo location:URL) {
+        guard let i = locate(task) else { return }
+        let info = jobs[i].info
+        do {
+            guard !Options.enabled("localPlayback"), (task.response as? HTTPURLResponse)?.statusCode == 200,
+                  let type = task.response?.mimeType, type.hasPrefix("audio/") || ["application/octet-stream","application/ogg"].contains(type),
+                  (try location.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0) > 0 else { throw ConnectionIssue("No audio received.") }
+            var dir = info.folder
+            try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try dir.setResourceValues(values)
+            try FileManager.default.moveItem(at:location,to:info.target)
+            do { try JSONEncoder().encode(info.song).write(to:info.target.deletingPathExtension().appendingPathExtension("json"),options:.atomic) }
+            catch { try? FileManager.default.removeItem(at:info.target); throw error }
+            jobs.remove(at:i)
+            Media.shared.revision += 1
+        } catch { jobs[i].failure = error.localizedDescription }
+    }
+    func urlSession(_ session:URLSession,task:URLSessionTask,didCompleteWithError error:Error?) {
+        guard let error,let download = task as? URLSessionDownloadTask,let i = locate(download) else { return }
+        jobs[i].failure = error.localizedDescription
+    }
+    func urlSessionDidFinishEvents(forBackgroundURLSession session:URLSession) {
+        completion?()
+        completion = nil
     }
 }

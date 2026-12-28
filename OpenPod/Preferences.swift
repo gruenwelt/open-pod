@@ -10,6 +10,7 @@ struct Preferences: View {
     @ObservedObject private var radioFavorites = RadioFavorites.shared
     let connect, disconnect, showDemo: () -> Void
     @Environment(\.dismiss) var dismiss
+    @ObservedObject var transfers = Transfers.shared
     @ObservedObject var media = Media.shared
     @AppStorage("wifiRate") var wifi = 320
     @AppStorage("mobileRate") var mobile = 160
@@ -91,13 +92,13 @@ struct Preferences: View {
                         if s.isDemo {
                             Button("Save demo for offline listening") {
                                 run {
-                                    for song in try await s.allSongs() { try await media.save(s,song) }
-                                    note = "Demo saved"
+                                    for song in try await s.allSongs() { try transfers.enqueue(s,song) }
+                                    note = "Check Downloads for progress."
                                 }
                             }.disabled(!media.working.isEmpty)
                         }
                     } header: { Text("On this iPhone") } footer: {
-                        Text("Offline library plays downloads and temporary copies. Switching modes stops playback.")
+                        Text("Offline library plays downloads and temporary copies. Going offline stops playback and cancels pending downloads.")
                     }
                     Section("Library") {
                         NavigationLink { List { serverSection(s) }.navigationTitle("Server").keepNavigationBarVisible() } label:{ Label("Server & library",systemImage:"server.rack") }
@@ -183,6 +184,14 @@ struct Preferences: View {
         Group {
             Section("Sync") {
                 if !server.isDemo {
+                    Toggle("Automatically save queue",isOn:Binding(get:{ Options.enabled("queueSync."+server.scope) },set:{ value in
+                        player.objectWillChange.send()
+                        Options.store.set(value,forKey:"queueSync."+server.scope)
+                        player.stopUpload()
+                        if value { player.checkpoint() }
+                    }))
+                    Text("Replaces your Navidrome queue every 30 seconds during playback and on pause. Resume manually on another device.").font(.footnote)
+                    if !player.syncStatus.isEmpty { Text(player.syncStatus).font(.caption) }
                     Button { confirmUpload = true } label: { Label("Save queue to Navidrome",systemImage:"square.and.arrow.down") }.disabled(player.queue.isEmpty)
                         .confirmationDialog("Replace the queue saved on Navidrome?",isPresented:$confirmUpload,titleVisibility:.visible) {
                             Button("Replace saved queue") {
@@ -255,7 +264,23 @@ struct Preferences: View {
             }
         }
     }
-    func downloads(_ server:Server) -> some View {
+    @ViewBuilder func downloads(_ server:Server) -> some View {
+        let jobs = transfers.jobs.filter { $0.info.scope == server.scope }
+        Section("Download manager") {
+            if jobs.isEmpty { Label("No pending downloads",systemImage:"checkmark.circle") }
+            ForEach(jobs) { job in
+                VStack(alignment:.leading,spacing:8) {
+                    Text(job.info.song.label).font(.headline)
+                    if let failure = job.failure {
+                        Text(failure).font(.caption)
+                        Button("Retry") { run { try transfers.enqueue(server,job.info.song) } }
+                    } else {
+                        ProgressView(value:job.fraction)
+                    }
+                    Button(job.failure == nil ? "Cancel" : "Dismiss",role:.destructive) { transfers.discard(job) }
+                }.buttonStyle(.borderless)
+            }
+        }
         Section(NSLocalizedString("Offline · ",comment:"")+String(files.count)) {
             Toggle(isOn:Binding(get:{wifiOnly == 1},set:{wifiOnly = $0 ? 1:0})) { Label("Wi-Fi only downloads",systemImage:"wifi") }
             Toggle(isOn:$cache) { Label("Cache played songs on Wi-Fi",systemImage:"arrow.down.circle") }
@@ -270,7 +295,7 @@ struct Preferences: View {
                     .swipeActions { Button("Remove",role:.destructive) { run { try media.remove(server,song) } } }
             }
             Text("Long-press a library song to download its original file, or long-press an album or artist to download all of its songs or add them to a playlist. Downloads stay on this phone until removed.").font(.footnote)
-        }.onChange(of:media.revision) { _,_ in files = media.downloads(server) }
+        }.onAppear { files = media.downloads(server) }.onChange(of:media.revision) { _,_ in files = media.downloads(server) }
     }
     func quality(_ title:String,_ icon:String,_ binding:Binding<Int>) -> some View {
         Picker(selection:binding) {
