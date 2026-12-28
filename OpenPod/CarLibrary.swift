@@ -453,7 +453,8 @@ private struct AlbumAction {
             let button = CPNowPlayingImageButton(image: heartImage(favorite)) { [weak self] _ in
                 Task { @MainActor in self?.toggleRadioFavoriteFromNowPlaying() }
             }
-            button.isSelected = favorite
+            // The filled glyph indicates favorite status without CarPlay’s selection capsule.
+            button.isSelected = false
             template.updateNowPlayingButtons([button])
             return
         }
