@@ -105,6 +105,12 @@ struct InsideLibrary: View {
     @ViewState private var savingList = false
     @ViewState var tracks = [Record]()
     @ViewState var playlists = [Record]()
+    @AppStorage("hideExplicit") var clean = false
+    @AppStorage("showRecent") var recent = true
+    @AppStorage("showPopular") var popular = true
+    @AppStorage("showAdded") var added = true
+    @AppStorage("leftGesture") var left = "Play next"
+    @AppStorage("rightGesture") var right = "Playlist"
     @ViewState private var selection = "Navidrome"
     @ViewState private var artist = ""
     @ViewState private var album = ""
@@ -393,10 +399,10 @@ struct InsideLibrary: View {
                         Button { newList() } label: { Image(systemName:"plus").bold().frame(width:44,height:44).contentShape(Rectangle()) }
                             .accessibilityLabel("New playlist").disabled(savingList)
                     }.padding(.leading,8)
-                    source("Recently Added","Recently Added","sparkles",.orange)
+                    if added { source("Recently Added","Recently Added","sparkles",.orange) }
                     source("Favorites","Favorites","heart.fill",.pink)
-                    source("Recently Played","Recently Played","clock.arrow.circlepath",.green)
-                    source("Most Played","Most Played","chart.bar.fill",.purple)
+                    if recent { source("Recently Played","Recently Played","clock.arrow.circlepath",.green) }
+                    if popular { source("Most Played","Most Played","chart.bar.fill",.purple) }
                     ForEach(playlists) { list in
                         source("list:"+list.id,list.label,"music.note.list",.indigo)
                     }
@@ -406,7 +412,7 @@ struct InsideLibrary: View {
     }
 
     var matching: [Record] {
-        let items = selection == "Queue" ? player.queue : tracks
+        let items = selection == "Queue" ? player.queue : clean && selection == "Navidrome" ? tracks.filter { $0.explicitStatus?.lowercased() != "explicit" } : tracks
         guard !query.isEmpty else { return items }
         return items.filter { [$0.label,$0.artist ?? "",$0.album ?? "",$0.genre ?? ""].joined(separator:" ").localizedCaseInsensitiveContains(query) }
     }
@@ -623,6 +629,17 @@ struct InsideLibrary: View {
         }.onChange(of:query) { _,_ in artist = ""; album = "" }
     }
 
+    func swipe(_ action:String,_ song:Record) {
+        guard let server else { return }
+        switch action {
+        case "Play next","Queue":player.enqueue(song,on:server,next:action == "Play next")
+        case "Playlist":playlistRequest = .song(song)
+        case "Download":download(.song(song))
+        case "Track tools":toolSong = song
+        default:return
+        }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
     func table(width:CGFloat) -> some View {
         let rows = visible
         let columns = selection == "Recently Played" ? (width > 580 ? ["Song","Time","Artist","Album","Last played"] : ["Song","Artist","Last played"]) : width > (phoneLandscape ? 680 : 580) ? ["Song","Time","Artist","Album","Genre"] : ["Song","Time","Artist","Album"]
@@ -676,6 +693,11 @@ struct InsideLibrary: View {
                                 }
                             }.frame(height:rowHeight).contentShape(Rectangle())
                         }
+                        .simultaneousGesture(DragGesture(minimumDistance:32).onEnded { v in
+                            if abs(v.translation.width) > max(65,abs(v.translation.height)*2) {
+                                swipe(v.translation.width < 0 ? left:right,row)
+                            }
+                        })
                         Button { heart(row) } label:{
                             Image(systemName:row.starred == nil ? "heart":"heart.fill")
                                 .foregroundStyle(active ? Color.white : row.starred == nil ? Color.gray : Color.pink)

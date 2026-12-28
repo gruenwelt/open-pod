@@ -105,6 +105,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
               duration-t <= length,duration-t > 0.1,let next = primed,
               next.currentItem?.status == .readyToPlay,let item = next.currentItem,
               queue.indices.contains(index+1) else { return }
+        PlaybackEvents.shared.add("Crossfade started")
         let interval = (duration-t)/Double(audio.rate)
         endFade()
         let old = audio
@@ -340,6 +341,14 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     @Published var queue = [Record]()
     @Published private(set) var shuffle = false
     private var originalPositions = [Int]()
+    func enqueue(_ song:Record,on source:Server,next:Bool) {
+        guard !radio,!finished,server?.scope == source.scope,queue.indices.contains(index) else { start([song],0,source);return }
+        let position = next ? index+1 : queue.count
+        originalPositions.insert(queue.count,at:position)
+        queue.insert(song,at:position)
+        prepareNext()
+        updateLockScreen()
+    }
 
     // Reorder only queue metadata. The current AVPlayerItem and clock stay intact.
     func setShuffle(_ enabled:Bool) {
@@ -370,6 +379,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     var recordedStart = false
     func recordStart() {
         guard !radio, !recordedStart, audio.timeControlStatus == .playing, var song = track else { return }
+        PlaybackEvents.shared.add("Playback started")
         recordedStart = true
         if let server, !server.isDemo, !Options.enabled("localPlayback"), Options.enabled("nowPlaying."+server.scope) {
             let id = song.id
@@ -432,11 +442,13 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     private func recoverStream() {
         guard let server,!radio,!recovered,!Options.enabled("localPlayback"),Routes.shared.list(server).count > 1 else {
             playing = false
+            PlaybackEvents.shared.add("Stream failed")
             issue = "Stream failed. Check your connection and server transcoding."
             return
         }
         let token = generation
         let route = Routes.shared.current(server)
+        PlaybackEvents.shared.add("Trying another server address")
         recovered = true
         Task {
             do {
@@ -650,6 +662,9 @@ struct Page {
 }
 struct Deck: View {
     @AppStorage("localPlayback") private var offline = false
+    @AppStorage("lyricsOnCover") private var showLyrics = false
+    @AppStorage("showInfo") private var showInfo = true
+    @AppStorage("showStars") private var showStars = false
     @AppStorage("playerFinish") private var skin = 0
     @AppStorage("wheelTint") private var wheelTint = 0
     @ObservedObject var player: Player
@@ -765,6 +780,7 @@ struct Deck: View {
         #endif
         .preferredColorScheme(appearance.scheme).tint(.blue)
         .onChange(of: offline) { _,_ in
+            PlaybackEvents.shared.add(offline ? "Offline mode" : "Online mode")
             if offline { Transfers.shared.stopAll() }
             player.reset(); preferences = false; artwork = nil; pages = [pages[0]]
         }
@@ -981,8 +997,15 @@ struct Deck: View {
             }.frame(height:header).padding(.horizontal,4)
             Rectangle().frame(height:1)
             if page.action == "playing", let song = player.track {
+                if showLyrics,!player.radio,let server {
+                    CoverLyrics(player:player,server:server,song:song,artwork:artwork).frame(maxWidth:.infinity,maxHeight:.infinity)
+                } else {
                 AsyncImage(url:artwork) { image in image.resizable().scaledToFit() } placeholder:{ Image(systemName:player.radio && expanded ? "antenna.radiowaves.left.and.right" : "music.note").font(expanded ? .system(size:62) : .largeTitle) }
                     .frame(maxWidth:.infinity,maxHeight:.infinity)
+                }
+                if showStars,!player.radio {
+                    Text(String(repeating:"★",count:min(5,max(0,song.userRating ?? 0)))+String(repeating:"☆",count:5-min(5,max(0,song.userRating ?? 0)))).font(.caption)
+                }
                 if player.radio { MovingLabel(value:song.label,size:expanded ? 19 : 16,bold:true) }
                 else {
                     TrackPress(action:{toolsFor=song},hold:{feedback.press(); toolsFor=song}) {
@@ -991,7 +1014,7 @@ struct Deck: View {
                 }
                 if player.radio, let now = player.radioNowPlaying {
                     MovingLabel(value:now,size:13).foregroundStyle(.secondary)
-                } else {
+                } else if showInfo {
                     MovingLabel(value:song.credit,size:expanded ? 15 : 13).foregroundStyle(.secondary)
                 }
                 if let deadline = volumeUntil {

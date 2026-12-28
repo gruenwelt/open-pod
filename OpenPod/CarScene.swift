@@ -2,8 +2,11 @@ import CarPlay
 import UIKit
 
 @MainActor final class CarScene:NSObject,CPTemplateApplicationSceneDelegate {
+    static private(set) var connected = false
     private var interface:CPInterfaceController?
     func templateApplicationScene(_ templateApplicationScene:CPTemplateApplicationScene,didConnect interfaceController:CPInterfaceController) {
+        Self.connected = true
+        PlaybackEvents.shared.add("CarPlay connected")
         interface = interfaceController
         let rows:[(PodAction,String,String)] = [
             (.toggle,"Play or pause","playpause.fill"),
@@ -37,6 +40,8 @@ import UIKit
         interfaceController.setRootTemplate(list,animated:false,completion:nil)
     }
     func templateApplicationScene(_ templateApplicationScene:CPTemplateApplicationScene,didDisconnectInterfaceController interfaceController:CPInterfaceController) {
+        Self.connected = false
+        PlaybackEvents.shared.add("CarPlay disconnected")
         interface = nil
     }
 }

@@ -110,7 +110,9 @@ struct Preferences: View {
                         Text("Offline library plays downloads and temporary copies. Going offline stops playback and cancels pending downloads.")
                     }
                     Section("Library") {
-                        NavigationLink { PlaybackActionsView(player:player) } label: { Label("Siri & widgets",systemImage:"square.grid.2x2") }
+                        if !s.isDemo { NavigationLink { ServerExtras(server:s,player:player) } label: { Label("Podcasts & shares",systemImage:"dot.radiowaves.left.and.right") } }
+                    NavigationLink { LibraryOptions() } label: { Label("Library & gestures",systemImage:"hand.draw") }
+                    NavigationLink { PlaybackActionsView(player:player) } label: { Label("Siri & widgets",systemImage:"square.grid.2x2") }
                         NavigationLink { List { serverSection(s) }.navigationTitle("Server").keepNavigationBarVisible() } label:{ Label("Server & library",systemImage:"server.rack") }
                         NavigationLink { List { libraryTools(s) }.navigationTitle("Library tools").keepNavigationBarVisible() } label:{ Label("Sync & playlists",systemImage:"arrow.triangle.2.circlepath") }
                         NavigationLink { List { downloads(s) }.navigationTitle("Downloads").keepNavigationBarVisible() } label:{ Label("Downloads",systemImage:"arrow.down.circle") }

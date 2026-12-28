@@ -12,6 +12,8 @@ struct TrackTools:View {
     @ViewState var bio:Reply.Bio?
     @ViewState var related = [Record]()
     @ViewState var lyrics:Reply.Lyrics?
+    @State private var shareURL:URL?
+    @State private var askShare = false
     @ViewState var rating = 0
     @ViewState var coverURL: URL?
     @ViewState var notice = ""
@@ -52,6 +54,9 @@ struct TrackTools:View {
                     Button("Stop adding station songs") { player.stopStation() }
                 }
                 Button { tune(.song(song)) } label: { Label("Song radio",systemImage:"dot.radiowaves.left.and.right") }
+                if song.albumId != nil {
+                    Button { tune(.album(song)) } label: { Label("Album radio",systemImage:"square.stack") }
+                }
                 if song.artistId != nil {
                     Button { tune(.artist(song)) } label: { Label("Artist radio",systemImage:"person.wave.2") }
                 }
@@ -59,6 +64,21 @@ struct TrackTools:View {
                 Text("Starts a new queue from this song or artist. Includes other library music when suggestions run out.")
             }
             Section {
+                Button("Play next") { player.enqueue(song,on:s,next:true); dismiss() }
+                Button("Add to queue") { player.enqueue(song,on:s,next:false); dismiss() }
+                if !s.isDemo {
+                    if let shareURL { ShareLink(item:shareURL) }
+                    else {
+                        Button("Create share link") { askShare = true }
+                            .confirmationDialog("Anyone with the link may listen until it expires or you revoke it.",isPresented:$askShare,titleVisibility:.visible) {
+                                Button("Create 24-hour link") { perform {
+                                    let expires = String(Int(Date().addingTimeInterval(86400).timeIntervalSince1970*1000))
+                                    shareURL = try await s.get("createShare",["id":song.id,"expires":expires]).shares?.share?.first?.link
+                                    if shareURL == nil { notice = "No link returned." }
+                                } }
+                            }
+                    }
+                }
                 Button { playlist = .song(song) } label: { Label("Add to playlist",systemImage:"text.badge.plus") }
                 Button { perform { try Transfers.shared.enqueue(s,song) } } label: {
                     if media.saved(s,song) { Label("Downloaded",systemImage:"checkmark.circle") }

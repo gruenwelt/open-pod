@@ -18,6 +18,7 @@ struct Record: Codable, Identifiable {
     var bitRate: Int?
     var userRating: Int?
     var replayGain: Gain?
+    var explicitStatus:String?
     var label: String { title ?? name ?? "Untitled" }
 }
 struct ResumePoint:Codable { let song:Record; let seconds:Double }
@@ -55,6 +56,20 @@ struct Reply: Decodable {
         }
     }
     struct LyricsList: Decodable { var structuredLyrics:[Lyrics]? }
+    struct Episode:Decodable,Identifiable { let id:String; var streamId,title:String?; var duration:Double? }
+    struct Channel:Decodable,Identifiable { let id:String; var title:String?; var episode:[Episode]? }
+    struct Channels:Decodable { var channel:[Channel]? }
+    struct Share:Decodable,Identifiable {
+        let id,url:String
+        var description:String?
+        var link:URL? {
+            guard let u = URL(string:url),["https","http"].contains(u.scheme),u.user == nil,u.password == nil else { return nil }
+            return u
+        }
+    }
+    struct Shares:Decodable { var share:[Share]? }
+    var shares:Shares?
+    var podcasts:Channels?
     var musicFolders:Folders?
     var playQueue:Queue?
     var bookmarks:Marks?
@@ -320,13 +335,14 @@ enum PlaybackTiming {
 }
 
 enum MixSeed {
-    case song(Record), artist(Record)
+    case song(Record), artist(Record), album(Record)
     var record:Record {
-        switch self { case .song(let r), .artist(let r): return r }
+        switch self { case .song(let r), .artist(let r), .album(let r): return r }
     }
     var title:String {
         switch self {
         case .song(let r): return r.label + " Radio"
+        case .album(let r): return (r.album ?? "Album") + " Radio"
         case .artist(let r): return (r.artist ?? "Artist") + " Radio"
         }
     }
@@ -336,6 +352,9 @@ extension Server {
     func mix(_ seed:MixSeed, history:[String]) async throws -> [Record] {
         let song = seed.record
         var pool = [Record]()
+        if case .album = seed,let id = song.albumId {
+            pool = (try? await get("getAlbum",["id":id]).album?.song) ?? []
+        }
         if case .artist = seed, let id = song.artistId {
             let albums = try? await get("getArtist",["id":id]).artist?.album
             for album in (albums ?? []).shuffled().prefix(3) {
@@ -368,7 +387,7 @@ extension Server {
                 guard preferred.contains(r.id) else { return -1 }
                 switch seed {
                 case .artist: return r.artistId != nil && r.artistId == song.artistId ? 1 : 0
-                case .song: return (r.genre != nil && r.genre == song.genre ? 2 : 0) + (r.albumId != nil && r.albumId == song.albumId ? 1 : 0)
+                case .song,.album: return (r.genre != nil && r.genre == song.genre ? 2 : 0) + (r.albumId != nil && r.albumId == song.albumId ? 1 : 0)
                 }
             }
             return score(a) > score(b)

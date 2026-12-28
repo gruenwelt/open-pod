@@ -122,6 +122,7 @@ struct PodDiagnostics:View {
     @State private var result = ""
     @State private var audio = ""
     @State private var total:Int64 = 0
+    @State private var cached:Int64 = 0
     @State private var count = 0
     @State private var carPlay = false
     @State private var wifi = false
@@ -135,22 +136,26 @@ struct PodDiagnostics:View {
         Task {
             let measures = await Task.detached(priority:.utility) {
                 var bytes:Int64 = 0
+                var cacheBytes:Int64 = 0
                 var songs = 0
                 for dir in folders {
                     let urls = (try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:[.fileSizeKey])) ?? []
                     for url in urls where url.pathExtension != "json" {
-                        bytes += Int64((try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0)
+                        let length = Int64((try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0)
+                        bytes += length
+                        if dir == folders.last { cacheBytes += length }
                         if dir == folders.first { songs += 1 }
                     }
                 }
-                return (bytes,songs)
+                return (bytes,songs,cacheBytes)
             }.value
-            total = measures.0; count = measures.1
+            total = measures.0; count = measures.1; cached = measures.2
         }
     }
     var body:some View {
         List {
             Section("Playback") {
+                LabeledContent("CarPlay dashboard",value:CarScene.connected ? "Connected" : "Not connected")
                 LabeledContent("Audio output",value:audio.isEmpty ? "Inactive" : audio)
                 LabeledContent("Car audio route",value:carPlay ? "Active" : "Not detected")
                 LabeledContent("Player",value:player.playing ? "Playing" : "Idle or paused")
@@ -158,7 +163,9 @@ struct PodDiagnostics:View {
             }
             Section("On this iPhone") {
                 LabeledContent("Downloads",value:String(count))
-                LabeledContent("Downloads and cache",value:ByteCountFormatter.string(fromByteCount:total,countStyle:.file))
+                LabeledContent("Saved audio",value:ByteCountFormatter.string(fromByteCount:total-cached,countStyle:.file))
+                LabeledContent("Temporary audio",value:ByteCountFormatter.string(fromByteCount:cached,countStyle:.file))
+                NavigationLink("Event log") { EventHistory() }
                 LabeledContent("Pending or failed",value:String(transfers.jobs.filter { $0.info.scope == server?.scope }.count))
                 Button("Refresh") { refresh() }
             }
@@ -181,5 +188,37 @@ struct PodDiagnostics:View {
             } footer: { Text("Diagnostics stay on this phone. Testing the connection sends an authenticated ping to your configured server.") }
         }.navigationTitle("Diagnostics").keepNavigationBarVisible().onAppear { refresh() }
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification)) { _ in refresh() }
+    }
+}
+
+@MainActor final class PlaybackEvents:ObservableObject {
+    static let shared = PlaybackEvents()
+    struct Item:Identifiable {
+        let id = UUID()
+        let date = Date()
+        let message:String
+    }
+    @Published private(set) var items:[Item] = []
+    func add(_ message:String) {
+        items.insert(Item(message:message),at:0)
+        if items.count > 60 { items.removeLast() }
+    }
+    func clear() { items.removeAll() }
+}
+struct EventHistory:View {
+    @ObservedObject var events = PlaybackEvents.shared
+    var body:some View {
+        List {
+            Section {
+                if events.items.isEmpty { Text("No events this session.") }
+                ForEach(events.items) { event in
+                    VStack(alignment:.leading) {
+                        Text(event.message)
+                        Text(event.date.formatted(date:.omitted,time:.standard)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Button("Clear events") { events.clear() }
+            } footer: { Text("The last 60 events stay in memory only. No server addresses, track titles or login details are recorded.") }
+        }.navigationTitle("Event log").keepNavigationBarVisible()
     }
 }

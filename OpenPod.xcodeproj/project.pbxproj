@@ -20,11 +20,11 @@
         B00000000000000000000012 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
             APPLICATION_EXTENSION_API_ONLY = YES;
             CODE_SIGN_STYLE = Automatic;
-            CURRENT_PROJECT_VERSION = 1;
+            CURRENT_PROJECT_VERSION = 2;
             GENERATE_INFOPLIST_FILE = YES;
             INFOPLIST_FILE = Widget/Info.plist;
             INFOPLIST_KEY_CFBundleDisplayName = "Open Pod";
-            MARKETING_VERSION = 1.5;
+            MARKETING_VERSION = 1.7;
             PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID).widget";
             PRODUCT_NAME = PodWidget;
             SKIP_INSTALL = YES;
@@ -34,11 +34,11 @@
         B00000000000000000000013 = {isa = XCBuildConfiguration; name = Release; buildSettings = {
             APPLICATION_EXTENSION_API_ONLY = YES;
             CODE_SIGN_STYLE = Automatic;
-            CURRENT_PROJECT_VERSION = 1;
+            CURRENT_PROJECT_VERSION = 2;
             GENERATE_INFOPLIST_FILE = YES;
             INFOPLIST_FILE = Widget/Info.plist;
             INFOPLIST_KEY_CFBundleDisplayName = "Open Pod";
-            MARKETING_VERSION = 1.5;
+            MARKETING_VERSION = 1.7;
             PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID).widget";
             PRODUCT_NAME = PodWidget;
             SKIP_INSTALL = YES;
@@ -204,7 +204,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 
 				GENERATE_INFOPLIST_FILE = YES;
 				POD_CARPLAY = NO;
@@ -222,7 +222,7 @@
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "$(POD_AUTO_SCENE_$(POD_CARPLAY))";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID)";
 
 				PRODUCT_NAME = "$(POD_NAME)";
@@ -236,7 +236,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 
 				GENERATE_INFOPLIST_FILE = YES;
 				POD_CARPLAY = NO;
@@ -254,7 +254,7 @@
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "$(POD_AUTO_SCENE_$(POD_CARPLAY))";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID)";
 
 				PRODUCT_NAME = "$(POD_NAME)";
