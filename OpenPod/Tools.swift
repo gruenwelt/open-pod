@@ -47,6 +47,18 @@ struct TrackTools:View {
                 }
             }
             Section {
+                if let station = player.station {
+                    Label(station.title,systemImage:"waveform")
+                    Button("Stop adding station songs") { player.stopStation() }
+                }
+                Button { tune(.song(song)) } label: { Label("Song radio",systemImage:"dot.radiowaves.left.and.right") }
+                if song.artistId != nil {
+                    Button { tune(.artist(song)) } label: { Label("Artist radio",systemImage:"person.wave.2") }
+                }
+            } header: { Text("Library radio") } footer: {
+                Text("Starts a new queue from this song or artist. Includes other library music when suggestions run out.")
+            }
+            Section {
                 Button { playlist = .song(song) } label: { Label("Add to playlist",systemImage:"text.badge.plus") }
                 Button { perform { try Transfers.shared.enqueue(s,song) } } label: {
                     if media.saved(s,song) { Label("Downloaded",systemImage:"checkmark.circle") }
@@ -58,7 +70,8 @@ struct TrackTools:View {
             Section {
                 Button("Lyrics") { perform {
                     let result = try await s.get("getLyricsBySongId",["id":song.id])
-                    lyrics = result.lyricsList?.structuredLyrics?.first
+                    let versions = result.lyricsList?.structuredLyrics?.filter { $0.line?.isEmpty == false } ?? []
+                    lyrics = versions.first { $0.line?.contains { $0.start != nil } == true } ?? versions.first
                     if lyrics?.line?.isEmpty != false { notice = "No lyrics available." }
                 } }
                 if let lyrics,let lines = lyrics.line {
@@ -102,6 +115,17 @@ struct TrackTools:View {
             }
             .disabled(pending).overlay { if pending { ProgressView() } }
             .alert("Open Pod",isPresented:Binding(get:{!notice.isEmpty},set:{ if !$0 { notice = "" } })) { Button("OK") {} } message:{Text(NSLocalizedString(notice,comment:""))}
+    }
+    private func tune(_ seed:MixSeed) {
+        perform {
+            let tracks = try await s.mix(seed,history:[song.id])
+            guard !Options.enabled("localPlayback"), Vault.read()?.scope == s.scope else { return }
+            player.repeatOne = false
+            player.repeatQueue = false
+            player.setShuffle(false)
+            player.start([song]+tracks,0,s,mix:seed)
+            dismiss()
+        }
     }
     private func collectionMenu(_ scope:CollectionScope,_ icon:String) -> some View {
         Menu {
@@ -150,20 +174,46 @@ struct LyricsView:View {
     let song:Record
     let lines:[Reply.Line]
     let offset:Double
+    @AppStorage("lyricsSize") var size = 22.0
+    @State private var follow = true
+    @State private var adjusting = false
+    @State private var correction = 0.0
     var body:some View {
-        let active = player.track?.id == song.id ? Reply.Lyrics.active(lines,seconds:player.seconds,offset:offset) : nil
+        let active = player.track?.id == song.id ? Reply.Lyrics.active(lines,seconds:player.seconds,offset:offset+correction) : nil
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing:16) {
                     ForEach(lines.indices,id:\.self) { i in
-                        Text(lines[i].value).font(.title3).bold(i == active)
+                        Text(lines[i].value).font(.system(size:size)).bold(i == active).multilineTextAlignment(.center).frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
                             .foregroundStyle(active == nil || active == i ? Color.primary : Color.secondary)
                             .id(i).onTapGesture {
-                                if player.track?.id == song.id,let t = lines[i].start { player.seek((t-offset)/1000) }
+                                if player.track?.id == song.id,let t = lines[i].start { player.seek((t-offset-correction)/1000) }
                             }
                     }
                 }.padding()
-            }.onChange(of:active,initial:true) { _,i in if let i { reader.scrollTo(i,anchor:.center) } }
+            }.onChange(of:active,initial:true) { _,i in
+                if follow,let i { withAnimation(.easeOut(duration:0.25)) { reader.scrollTo(i,anchor:.center) } }
+            }
+            .onChange(of:follow) { _,on in if on,let active { reader.scrollTo(active,anchor:.center) } }
+            .safeAreaInset(edge:.bottom) {
+                HStack {
+                    if lines.contains(where:{ $0.start != nil }) {
+                        Toggle("Follow",isOn:$follow).fixedSize()
+                        Spacer()
+                    }
+                    Button { adjusting = true } label: { Label("Lyrics settings",systemImage:"textformat.size").frame(minHeight:44) }
+                    .sheet(isPresented:$adjusting) {
+                        VStack(spacing:18) {
+                        Stepper("Text size: \(Int(size))",value:$size,in:16...40,step:2)
+                        if lines.contains(where:{ $0.start != nil }) {
+                            Stepper("Timing: \(Int(correction)) ms",value:$correction,in:-5000...5000,step:250)
+                            Button("Reset timing") { correction = 0 }
+                        }
+                        Button("Done") { adjusting = false }.buttonStyle(.borderedProminent)
+                        }.padding().presentationDetents([.medium,.large])
+                    }
+                }.padding(.horizontal).background(.regularMaterial)
+            }
         }.navigationTitle(song.label).keepNavigationBarVisible()
     }
 }

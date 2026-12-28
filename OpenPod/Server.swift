@@ -308,3 +308,62 @@ enum PlaybackTiming {
         return max(length,elapsed)
     }
 }
+
+enum MixSeed {
+    case song(Record), artist(Record)
+    var record:Record {
+        switch self { case .song(let r), .artist(let r): return r }
+    }
+    var title:String {
+        switch self {
+        case .song(let r): return r.label + " Radio"
+        case .artist(let r): return (r.artist ?? "Artist") + " Radio"
+        }
+    }
+}
+
+extension Server {
+    func mix(_ seed:MixSeed, history:[String]) async throws -> [Record] {
+        let song = seed.record
+        var pool = [Record]()
+        if case .artist = seed, let id = song.artistId {
+            let albums = try? await get("getArtist",["id":id]).artist?.album
+            for album in (albums ?? []).shuffled().prefix(3) {
+                try Task.checkCancellation()
+                pool += (try? await get("getAlbum",["id":album.id]).album?.song) ?? []
+            }
+        }
+        try Task.checkCancellation()
+        if let id = song.artistId {
+            pool += (try? await get("getSimilarSongs2",["id":id,"count":"30"]).similarSongs2?.song) ?? []
+        }
+        try Task.checkCancellation()
+        if case .song = seed, let genre = song.genre, !genre.isEmpty {
+            let matches = try? await get("getRandomSongs",["genre":genre,"size":"30"]).randomSongs?.song
+            pool.insert(contentsOf:matches ?? [],at:0)
+        }
+        try Task.checkCancellation()
+        let preferred = Set(pool.map(\.id))
+        if preferred.subtracting(history.suffix(20)).count < 5 {
+            pool += (try? await get("getRandomSongs",["size":"40"]).randomSongs?.song) ?? []
+        }
+        try Task.checkCancellation()
+        var seen = Set(history.suffix(1))
+        let unique = pool.filter { seen.insert($0.id).inserted }
+        let recent = Set(history.suffix(20))
+        let fresh = unique.filter { !recent.contains($0.id) }
+        let candidates = fresh.isEmpty ? unique : fresh
+        let ranked = candidates.shuffled().sorted { a,b in
+            func score(_ r:Record) -> Int {
+                guard preferred.contains(r.id) else { return -1 }
+                switch seed {
+                case .artist: return r.artistId != nil && r.artistId == song.artistId ? 1 : 0
+                case .song: return (r.genre != nil && r.genre == song.genre ? 2 : 0) + (r.albumId != nil && r.albumId == song.albumId ? 1 : 0)
+                }
+            }
+            return score(a) > score(b)
+        }
+        guard !ranked.isEmpty else { throw ConnectionIssue("No more songs available for this station.") }
+        return Array(ranked.prefix(12))
+    }
+}

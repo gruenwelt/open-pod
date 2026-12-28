@@ -324,7 +324,35 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     var end: AnyCancellable?
     var status: AnyCancellable?
 
-    func start(_ list: [Record], _ position: Int, _ source: Server) {
+    @Published var station:MixSeed?
+    private var refill:Task<Void,Never>?
+    func stopStation() {
+        refill?.cancel()
+        refill = nil
+        station = nil
+    }
+    func extendQueue() {
+        guard refill == nil, !radio, !repeatOne, !repeatQueue, !finished,
+              !Options.enabled("localPlayback"), let server, let track,
+              station != nil || Options.enabled("continuous"), index == queue.count-1 else { return }
+        let seed = station ?? .song(track)
+        let history = queue.suffix(20).map(\.id)
+        refill = Task {
+            let more = try? await server.mix(seed,history:history)
+            guard !Task.isCancelled else { return }
+            refill = nil
+            guard let more, !finished, !repeatOne, !repeatQueue, !Options.enabled("localPlayback"),
+                  index == queue.count-1, self.track?.id == track.id else { return }
+            let count = queue.count
+            originalPositions.append(contentsOf:count..<(count+more.count))
+            queue.append(contentsOf:more)
+            prepareNext()
+            updateLockScreen()
+        }
+    }
+    func start(_ list: [Record], _ position: Int, _ source: Server, mix:MixSeed? = nil) {
+        stopStation()
+        station = mix
         stopScrub()
         radio = false
         stopRadioMetadata(); radioNowPlaying = nil
@@ -383,6 +411,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
             }
         }
         watch(item)
+        extendQueue()
         updateLockScreen()
         prepareNext()
     }
@@ -488,6 +517,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         playing.toggle()
     }
     func reset(keepHistory: Bool = false) {
+        stopStation()
         stopUpload()
         warming?.cancel()
         generation = UUID()

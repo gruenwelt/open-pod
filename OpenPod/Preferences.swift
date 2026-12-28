@@ -15,6 +15,7 @@ struct Preferences: View {
     @AppStorage("wifiRate") var wifi = 320
     @AppStorage("mobileRate") var mobile = 160
     @AppStorage("normalize") var normalize = false
+    @AppStorage("continuous") var continuous = false
     @AppStorage("gapless") var gapless = false
     @AppStorage("scrobble") var scrobble = false
     @AppStorage("ahead") var ahead = 2
@@ -313,6 +314,10 @@ struct Preferences: View {
                 Toggle(isOn:$gapless) { Label("Preload next song for gapless playback",systemImage:"arrow.right.to.line") }.onChange(of:gapless) { _,_ in player.prepareNext() }
             }
             Section("Playback") {
+                Toggle("Continuous playback",isOn:$continuous).onChange(of:continuous) { _,on in
+                    if on { player.extendQueue() } else if player.station == nil { player.stopStation() }
+                }
+                Text("Adds music from your server when you reach the last song. Repeat takes priority.").font(.footnote)
                 if s?.isDemo != true {
                     if scrobble { Stepper("Report after \(threshold)% or 4 minutes",value:$threshold,in:10...90,step:10) }
                     Toggle(isOn:$scrobble) { Label("Sync play history",systemImage:"clock.arrow.circlepath") }
