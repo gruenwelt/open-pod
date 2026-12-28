@@ -73,11 +73,13 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
 @main struct OpenPodApp: App {
     @UIApplicationDelegateAdaptor(DownloadLifecycle.self) var lifecycle
     init() { Transfers.shared.restore() }
-    @StateObject private var player = Player()
+    @StateObject private var player = Player.shared
     var body: some Scene { WindowGroup { Deck(player:player) } }
 }
 
 @MainActor final class Player: ObservableObject {
+    static let shared = Player()
+    var librarySource:Server?
     let audio = AVQueuePlayer()
     // One event per selection, including replays, independent of title or artwork edits.
     let didSelectItem = PassthroughSubject<Void, Never>()
@@ -727,7 +729,7 @@ struct Deck: View {
         .onChange(of:player.track?.id) { _,_ in
             artwork = offline ? nil : player.track?.coverArt.flatMap { server?.url("getCoverArt",["id":$0,"size":String(Options.number("art",600))]) }
         }
-        .onAppear { radioFavorites.use(server) }
+        .onAppear { player.librarySource = server; radioFavorites.use(server) }
         .onChange(of:radioFavorites.ids) { _,_ in refreshRadioPages() }
         .onChange(of:server?.scope) { _,_ in radioFavorites.use(server) }
     }
@@ -812,7 +814,7 @@ struct Deck: View {
                 Transfers.shared.stopAll(); server?.endDemo()
                 query = ""
                 artwork = nil
-                password = ""; prefsRevision += 1; server = s; signingIn = false; pages = [pages[0]]
+                password = ""; prefsRevision += 1; player.librarySource = s; server = s; signingIn = false; pages = [pages[0]]
             } catch { loginError = error.localizedDescription + " (\((error as NSError).code))" }
         }
     }
@@ -1183,7 +1185,7 @@ struct Deck: View {
         case "Track tools":
             if player.radio { preferences = true } else { toolsFor = player.track }
         case "Disconnect":
-            player.reset(); Transfers.shared.stopAll(); server?.endDemo(); artwork = nil; prefsRevision += 1; self.server = nil; query = ""; pages = [pages[0]]; source = "Library"
+            player.reset(); Transfers.shared.stopAll(); server?.endDemo(); artwork = nil; prefsRevision += 1; player.librarySource = nil; self.server = nil; query = ""; pages = [pages[0]]; source = "Library"
             do { try Vault.clear(); SavedHosts.clear() }
             catch { player.issue = "Disconnected, but Keychain couldn’t remove the saved login (\((error as NSError).code)). It may return on restart." }
         case "Now playing":

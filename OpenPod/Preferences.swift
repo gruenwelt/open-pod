@@ -102,6 +102,7 @@ struct Preferences: View {
                         Text("Offline library plays downloads and temporary copies. Going offline stops playback and cancels pending downloads.")
                     }
                     Section("Library") {
+                        NavigationLink { PlaybackActionsView(player:player) } label: { Label("Siri & widgets",systemImage:"square.grid.2x2") }
                         NavigationLink { List { serverSection(s) }.navigationTitle("Server").keepNavigationBarVisible() } label:{ Label("Server & library",systemImage:"server.rack") }
                         NavigationLink { List { libraryTools(s) }.navigationTitle("Library tools").keepNavigationBarVisible() } label:{ Label("Sync & playlists",systemImage:"arrow.triangle.2.circlepath") }
                         NavigationLink { List { downloads(s) }.navigationTitle("Downloads").keepNavigationBarVisible() } label:{ Label("Downloads",systemImage:"arrow.down.circle") }
@@ -405,5 +406,54 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+struct PlaybackActionsView:View {
+    @ObservedObject var player:Player
+    @State private var problem = ""
+    @State private var waiting = false
+    var body:some View {
+        List {
+            Section {
+                VStack(alignment:.leading,spacing:9) {
+                    Label(player.track?.label ?? "Open Pod",systemImage:"waveform").font(.headline).lineLimit(1)
+                    if let song = player.track { Text(song.credit).font(.caption).lineLimit(1) }
+                    HStack {
+                        key(.previous,"backward.fill","Previous")
+                        key(.toggle,player.playing ? "pause.fill":"play.fill","Play or pause")
+                        key(.next,"forward.fill","Next")
+                    }
+                    HStack {
+                        key(.shuffle,"shuffle","Shuffle library")
+                        key(.downloads,"arrow.down.circle.fill","Play downloads")
+                        key(.favorites,"heart.fill","Play favorites")
+                    }
+                }.padding().foregroundStyle(.white).background(LinearGradient(colors:[.purple,.indigo],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:20))
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            } footer: { Text("Try the controls here. Shuffle, downloads and favorites start a new queue.") }
+            Section("Siri & Shortcuts") {
+                let name = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayName") as? String ?? "Open Pod"
+                ForEach(["Shuffle music","Play favorites","Play downloads","Next song","Previous song","Toggle playback"],id:\.self) { phrase in
+                    Text("“\(phrase) in \(name)”")
+                }
+            }
+            Section("Home Screen") {
+                Text("Touch and hold the Home Screen, choose Edit, then Add Widget. Search for Open Pod controls and choose a size.")
+            }
+        }.navigationTitle("Siri & widgets").keepNavigationBarVisible()
+            .alert("Open Pod",isPresented:Binding(get:{ !problem.isEmpty },set:{ if !$0 { problem = "" } })) { Button("OK") {} } message:{ Text(problem) }
+    }
+    func key(_ action:PodAction,_ icon:String,_ label:String) -> some View {
+        Button {
+            waiting = true
+            Task {
+                defer { waiting = false }
+                do { _ = try await PodControl(action).perform() }
+                catch { problem = error.localizedDescription }
+            }
+        } label: {
+            Image(systemName:icon).frame(maxWidth:.infinity,minHeight:44).background(.white.opacity(0.17),in:Capsule())
+        }.buttonStyle(.plain).accessibilityLabel(Text(label)).disabled(waiting)
     }
 }
