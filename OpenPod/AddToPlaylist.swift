@@ -147,3 +147,23 @@ struct AddToPlaylistView: View {
         dismiss()
     }
 }
+
+struct PlaylistHint:View {
+    var noLists = false
+    var body:some View {
+        VStack(spacing:6) {
+            Label(LocalizedStringKey(noLists ? "No playlists yet":"This playlist is empty"),systemImage:"music.note.list").font(.headline)
+            Text(NSLocalizedString("Press and hold a song in your library, then choose",comment:"")+" “"+NSLocalizedString("Add to playlist",comment:"")+"”.")
+                .font(.subheadline).fixedSize(horizontal:false,vertical:true)
+        }.multilineTextAlignment(.center).padding(.horizontal,12).padding(.vertical,4)
+    }
+}
+
+struct FavoriteHint:View {
+    var body:some View {
+        VStack(spacing:6) {
+            Label("No favorites yet",systemImage:"heart").font(.headline)
+            Text("Tap the heart beside a song or station to save it here.").font(.subheadline).fixedSize(horizontal:false,vertical:true)
+        }.multilineTextAlignment(.center).padding(.horizontal,12)
+    }
+}

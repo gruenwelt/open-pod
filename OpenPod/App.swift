@@ -184,14 +184,16 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     func prepareNext() {
         warming?.cancel()
         if let server, !radio, Options.enabled("cacheAudio"), Media.shared.wifi,
-           !Options.enabled("localPlayback"), Options.number("wifiRate",320) != 0 {
+           !Options.enabled("localPlayback") {
             let count = Options.number("ahead",2)
-            let pending = queue.dropFirst(index + (Options.enabled("gapless") ? 2 : 1)).prefix(max(0,count - (Options.enabled("gapless") ? 1 : 0)))
+            let pending = Array(queue.dropFirst(index).prefix(count+1))
             warming = Task {
                 try? await Task.sleep(for:.seconds(2))
                 for song in pending {
                     guard !Task.isCancelled,Media.shared.wifi,Options.enabled("cacheAudio") else {return}
-                    if !Media.shared.saved(server,song) { try? await Media.shared.save(server,song,cache:true) }
+                    guard !Options.enabled("localPlayback"),!Media.shared.saved(server,song) else { continue }
+                    if Options.enabled("keepCache") { try? Transfers.shared.enqueue(server,song,wifiOnly:true) }
+                    else { try? await Media.shared.save(server,song,cache:true) }
                 }
             }
         }
@@ -223,16 +225,14 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         let delta = t-lastTick
         lastTick = t
         if delta > 0 && delta < 3 && playing { listened += delta }
-        guard !submitted, listened >= min(240,(song.duration ?? 480)*Double(Options.number("threshold",50))/100),listened > 0 else { return }
+        let threshold = min(240,(song.duration ?? 480)*Double(Options.number("threshold",50))/100)
+        guard !submitted, listened >= max(threshold,Double(Options.number("minPlay",0))), listened > 0 else { return }
         submitted = true
         if !Options.enabled("localPlayback") && !server.isDemo && Options.enabled("scrobble") {
             Task {
                 do { _ = try await server.get("scrobble",["id":song.id,"submission":"true"]) }
                 catch { issue = "Could not sync play: " + error.localizedDescription }
             }
-        }
-        if !Options.enabled("localPlayback") && Options.enabled("cacheAudio") && Media.shared.wifi && Options.number("wifiRate",320) != 0 && !Media.shared.saved(server,song) {
-            Task { try? await Media.shared.save(server,song,cache:true) }
         }
     }
     func station(_ station:Reply.Radio,_ s:Server) throws {
@@ -312,6 +312,10 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     func recordStart() {
         guard !radio, !recordedStart, audio.timeControlStatus == .playing, var song = track else { return }
         recordedStart = true
+        if let server, !server.isDemo, !Options.enabled("localPlayback"), Options.enabled("nowPlaying."+server.scope) {
+            let id = song.id
+            Task { _ = try? await server.get("scrobble",["id":id,"submission":"false"]) }
+        }
         song.played = ISO8601DateFormatter().string(from:Date())
         song.resultType = nil
         sessionPlays[song.id] = song
@@ -365,7 +369,31 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         if shuffle && queue.indices.contains(index) { shuffleAroundCurrent() }
         load()
     }
-    func load() {
+    private var recovered = false
+    private func recoverStream() {
+        guard let server,!radio,!recovered,!Options.enabled("localPlayback"),Routes.shared.list(server).count > 1 else {
+            playing = false
+            issue = "Stream failed. Check your connection and server transcoding."
+            return
+        }
+        let token = generation
+        let route = Routes.shared.current(server)
+        recovered = true
+        Task {
+            do {
+                try await Routes.shared.resolve(server,force:true,excluding:route)
+                guard token == generation,playing else { return }
+                pendingSeek = seconds
+                load(retry:true)
+            } catch {
+                guard token == generation else { return }
+                playing = false
+                issue = error.localizedDescription
+            }
+        }
+    }
+    func load(retry:Bool = false) {
+        recovered = retry
         guard let server, queue.indices.contains(index) else { return }
         #if os(iOS)
         do {
@@ -395,8 +423,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
                 if self.playing { self.audio.play() }
             } catch {
                 guard !Task.isCancelled, let self else { return }
-                self.loadingItem = nil; self.playing = false
-                self.issue = "Stream failed. Check your connection and server transcoding."
+                self.loadingItem = nil; self.recoverStream()
             }
         }
     }
@@ -437,7 +464,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
             }
         status = item.publisher(for:\.status).receive(on:DispatchQueue.main).sink { [weak self] state in
             guard self?.generation == token else { return }
-            if state == .failed { self?.issue = "Stream failed. Check your connection and server transcoding."; self?.playing = false }
+            if state == .failed { self?.recoverStream() }
         }
     }
     private func adoptNext() {
@@ -740,6 +767,16 @@ struct Deck: View {
             if signingIn {
                 Text("Navidrome").font(.headline)
                 VStack(spacing:8) {
+                    if !SavedAccounts.all.isEmpty {
+                        Menu("Saved accounts") {
+                            ForEach(SavedAccounts.all,id:\.scope) { account in
+                                Button(account.user+" · "+account.address) {
+                                    address = account.address; user = account.user; password = account.password
+                                    connectServer()
+                                }
+                            }
+                        }
+                    }
                     if !SavedHosts.list.isEmpty {
                         Menu("Recent servers") {
                             ForEach(SavedHosts.list,id:\.self) { host in
@@ -905,10 +942,11 @@ struct Deck: View {
                 Slider(value:Binding(get:{player.seconds},set:{player.seek($0)}),in:0...max(1,player.duration))
                 Text(String(format:"%d:%02d   /   %d:%02d",Int(player.seconds)/60,Int(player.seconds)%60,Int(player.duration)/60,Int(player.duration)%60)).monospacedDigit()
                 }
-            } else if page.radioFolder == .favorites && page.rows.isEmpty {
-                Spacer()
-                Label("Add to favorites",systemImage:"heart").font(.subheadline)
-                Spacer()
+            } else if page.action == "emptyPlaylist" || page.action == "emptyLists" {
+                PlaylistHint(noLists:page.action == "emptyLists")
+                    .frame(maxWidth:.infinity,maxHeight:.infinity)
+            } else if (page.radioFolder == .favorites || page.action == "emptyFavorites") && page.rows.isEmpty {
+                FavoriteHint().frame(maxWidth:.infinity,maxHeight:.infinity)
             } else {
                 HStack(spacing:2) {
                 ScrollViewReader { reader in
@@ -1284,7 +1322,11 @@ struct Deck: View {
                 default: rows = r.randomSongs?.song ?? []
                 }
                 guard !rows.isEmpty else {
-                    player.issue = method == "getPlaylist" ? "Browse any track, album or artist and add them to the playlist" : "No results found."
+                    if method == "getStarred2" {
+                        pages.append(Page(title:NSLocalizedString(title,comment:""),rows:[],action:"emptyFavorites"))
+                    } else if method == "getPlaylist" || method == "getPlaylists" {
+                        pages.append(Page(title:title,rows:[],action:method == "getPlaylist" ? "emptyPlaylist":"emptyLists"))
+                    } else { player.issue = "No results found." }
                     return
                 }
                 if method == "getRandomSongs" { player.setShuffle(true); player.start(rows,0,server); now() }

@@ -63,7 +63,7 @@ enum CollectionScope: Identifiable {
     @Published var batchName: String?
     @Published var batchDone = 0
     @Published var batchTotal = 0
-    init() { network.start(queue:DispatchQueue(label:"OpenPod.network")) }
+    init() { network.pathUpdateHandler = { _ in Routes.shared.invalidate() }; network.start(queue:DispatchQueue(label:"OpenPod.network")) }
     var wifi:Bool { network.currentPath.usesInterfaceType(.wifi) && !network.currentPath.isExpensive }
     func directory(_ s:Server,_ cache:Bool) -> URL {
         (cache ? URL.cachesDirectory : URL.applicationSupportDirectory).appending(path:"OpenPod/"+s.scope)
@@ -107,18 +107,19 @@ enum CollectionScope: Identifiable {
         if s.isDemo { return s.url("stream",["id":song.id,"format":"raw"]) }
         let rate = wifi ? Options.number("wifiRate",320) : Options.number("mobileRate",160)
         // Keep native timing and byte-range seeking when no conversion is needed.
-        let native = ["mp3","m4a","aac","alac","flac","wav"].contains(song.suffix?.lowercased() ?? "")
+        let native = ["aiff","aif","mp3","m4a","aac","alac","flac","wav"].contains(song.suffix?.lowercased() ?? "")
         if rate == 0 || (native && (song.bitRate ?? 0) > 0 && (song.bitRate ?? 0) <= rate) { return s.url("stream",["id":song.id,"format":"raw"]) }
         let cached = file(s,song,true)
         if Options.enabled("cacheAudio"), FileManager.default.fileExists(atPath:cached.path) { return cached }
-        return s.url("stream",["id":song.id,"format":"mp3","maxBitRate":String(rate)])
+        return s.url("stream",["id":song.id,"format":Options.enabled("preferAAC") ? "aac":"mp3","maxBitRate":String(rate)])
     }
     // A live transcode may respond to a range request with the entire song again.
     // Give AVFoundation one seekable file for that item. Direct streams stay progressive.
     func playbackItem(_ server:Server,_ song:Record) async throws -> AVPlayerItem {
+        if !stream(server,song).isFileURL { try await Routes.shared.resolve(server) }
         let url = stream(server,song)
         guard URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.contains(where:{
-            $0.name == "format" && $0.value == "mp3"
+            $0.name == "format" && ["aac","mp3"].contains($0.value ?? "")
         }) == true else { return AVPlayerItem(url:url) }
         let (file,response) = try await server.sessionForRequests.download(from:url)
         defer { try? FileManager.default.removeItem(at:file) }
@@ -127,7 +128,7 @@ enum CollectionScope: Identifiable {
               let type = response.mimeType, type.hasPrefix("audio/") || type == "application/octet-stream" else {
             throw ConnectionIssue("Server did not return an audio file.")
         }
-        let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp3")
+        let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + (response.mimeType?.contains("aac") == true ? ".aac" : response.mimeType?.contains("mp4") == true ? ".m4a" : ".mp3"))
         try FileManager.default.moveItem(at:file,to:local)
         return TemporaryItem(url:local)
     }
@@ -296,14 +297,14 @@ struct TransferInfo: Codable {
         jobs.append(Job(task:task,info:info))
         return jobs.count-1
     }
-    func enqueue(_ server:Server,_ song:Record) throws {
+    func enqueue(_ server:Server,_ song:Record,wifiOnly:Bool = false) throws {
         guard !Options.enabled("localPlayback"), !Media.shared.saved(server,song) else { return }
         let info = TransferInfo(scope:server.scope,song:song,filename:Media.shared.file(server,song,false).lastPathComponent)
         if jobs.contains(where:{$0.info.target == info.target && $0.failure == nil}) { return }
         let description = String(decoding:try JSONEncoder().encode(info),as:UTF8.self)
         jobs.removeAll { $0.info.target == info.target }
         var request = URLRequest(url:server.isDemo ? server.url("stream",["id":song.id,"format":"raw"]) : server.url("download",["id":song.id]))
-        request.allowsCellularAccess = Options.number("wifiOnly",1) == 0
+        request.allowsCellularAccess = !wifiOnly && Options.number("wifiOnly",1) == 0
         request.allowsExpensiveNetworkAccess = request.allowsCellularAccess
         let task = session.downloadTask(with:request)
         task.taskDescription = description

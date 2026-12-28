@@ -304,3 +304,13 @@
 "Flat" = "纯色";
 "Glow" = "柔光";
 "Reset appearance" = "重置外观";
+
+"This playlist is empty" = "此播放列表为空";
+
+"No playlists yet" = "暂无播放列表";
+
+"Press and hold a song in your library, then choose" = "长按资料库中的歌曲，然后选择";
+
+"No favorites yet" = "暂无收藏";
+
+"Tap the heart beside a song or station to save it here." = "轻点歌曲或电台旁边的心形图标。";

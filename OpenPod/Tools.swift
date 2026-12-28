@@ -234,7 +234,7 @@ struct PlaylistEditor:View {
             TextField("Playlist name",text:$name)
             if ready && songs.isEmpty {
                 Section {
-                    Text("Browse any track, album or artist and add them to the playlist").foregroundStyle(.secondary)
+                    PlaylistHint()
                 }
             } else {
                 Section("Drag to reorder or remove songs") {

@@ -138,14 +138,14 @@ struct Server: Codable {
     }
     var scope:String { SHA256.hash(data:Data((address+"\n"+user).utf8)).map { String(format:"%02x",$0) }.joined() }
     var library:String { UserDefaults.standard.string(forKey:"folder."+scope) ?? "" }
-    func url(_ method: String, _ args: [String:String] = [:]) -> URL {
+    func url(_ method: String, _ args: [String:String] = [:], at endpoint:String? = nil) -> URL {
         var args = args
         if ["search3","getArtists","getAlbumList2","getRandomSongs","getStarred2"].contains(method), !library.isEmpty {
             args["musicFolderId"] = library
         }
         let salt = UUID().uuidString.replacingOccurrences(of: "-", with: "")
         let token = Insecure.MD5.hash(data: Data((password + salt).utf8)).map { String(format:"%02x",$0) }.joined()
-        var c = URLComponents(string: address)!
+        var c = URLComponents(string: endpoint ?? Routes.shared.current(self))!
         c.path = c.path + (c.path.hasSuffix("/") ? "" : "/") + "rest/" + method + ".view"
         c.queryItems = (args.merging(["u":user,"s":salt,"t":token,"v":"1.16.1","c":"Open Pod","f":"json"]) { _,new in new }).map { URLQueryItem(name:$0.key,value:$0.value) }
         c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of:"+",with:"%2B")
@@ -161,7 +161,15 @@ struct Server: Codable {
 
     func get(_ method: String, _ args: [String:String] = [:]) async throws -> Reply {
         if isDemo { return try await local.request(self,method,args) }
-        return try await read(method,args)
+        let routes = Routes.shared
+        guard routes.list(self).count > 1 else { return try await read(method,args) }
+        let chosen = try await routes.resolve(self)
+        do { return try await read(method,args) }
+        catch {
+            guard method.hasPrefix("get") || ["ping","search3"].contains(method), !Task.isCancelled else { throw error }
+            try await routes.resolve(self,force:true,excluding:chosen)
+            return try await read(method,args)
+        }
     }
     func read(_ method:String,_ args:[String:String]) async throws -> Reply {
         var request = URLRequest(url:url(method,args))
@@ -181,6 +189,8 @@ struct Server: Codable {
             return
         }
         var request = URLRequest(url:url(method,args))
+        try await Routes.shared.resolve(self)
+        request.url = url(method,args)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded",forHTTPHeaderField:"Content-Type")
         var form = URLComponents()

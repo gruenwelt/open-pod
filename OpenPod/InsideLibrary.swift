@@ -529,7 +529,7 @@ struct InsideLibrary: View {
                     }.padding(.horizontal,8).frame(maxWidth:.infinity).frame(height:44).background(chrome)
                     if loading { ProgressView().padding() }
                     else if radioFolder == .favorites && visibleStations.isEmpty && query.isEmpty {
-                        Label("Add to favorites",systemImage:"heart").padding()
+                        FavoriteHint().padding()
                     } else if radioMatches.isEmpty || (radioFolder != .root && visibleStations.isEmpty) {
                         Text(NSLocalizedString(message.isEmpty ? (stations.isEmpty ? "No radio stations configured on Navidrome." : "No matching stations") : message,comment:"")).padding()
                         Button("Refresh") { refresh += 1 }.buttonStyle(.bordered).controlSize(.large)
@@ -584,10 +584,19 @@ struct InsideLibrary: View {
                     }
                     Spacer(minLength:0)
                 }.frame(width:g.size.width,height:g.size.height).background(paper).border(edge)
+            } else if server != nil && !loading && tracks.isEmpty && message.isEmpty && selection == "Favorites" {
+                FavoriteHint().frame(width:g.size.width,height:g.size.height).background(paper).border(edge)
+            } else if server != nil && !loading && tracks.isEmpty && message.isEmpty && selection.hasPrefix("list:") {
+                VStack(spacing:4) {
+                    PlaylistHint()
+                    Button { choose("Navidrome") } label: {
+                        Label("Navidrome",systemImage:"music.note.house.fill").padding(.horizontal).frame(minHeight:44).background(chrome,in:Capsule()).overlay(Capsule().stroke(edge))
+                    }
+                }.frame(width:g.size.width,height:g.size.height).background(paper).border(edge)
             } else if server == nil || (!loading && tracks.isEmpty && selection != "Queue") {
                 VStack(spacing:14) {
                     Image(systemName:"music.note.list").font(.system(size:34)).foregroundStyle(.secondary)
-                    Text(NSLocalizedString(server == nil ? "Connect your Navidrome library" : !message.isEmpty ? message : selection.hasPrefix("list:") ? "Browse any track, album or artist and add them to the playlist" : "No songs here yet",comment:"")).font(.headline)
+                    Text(NSLocalizedString(server == nil ? "Connect your Navidrome library" : !message.isEmpty ? message : "No songs here yet",comment:"")).font(.headline)
                     Button {
                         if server == nil { connect() } else { refresh += 1 }
                     } label: {

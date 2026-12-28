@@ -18,6 +18,9 @@ struct Preferences: View {
     @AppStorage("continuous") var continuous = false
     @AppStorage("gapless") var gapless = false
     @AppStorage("scrobble") var scrobble = false
+    @AppStorage("keepCache") var permanent = false
+    @AppStorage("minPlay") var minimum = 0
+    @AppStorage("preferAAC") var preferAAC = false
     @AppStorage("ahead") var ahead = 2
     @AppStorage("threshold") var threshold = 50
     @AppStorage("cacheAudio") var cache = false
@@ -89,7 +92,10 @@ struct Preferences: View {
                             Label("Offline library",systemImage:"airplane")
                         }
                         Toggle("Cache songs on Wi-Fi",isOn:$cache)
-                        if cache { Stepper("Upcoming songs: \(ahead)",value:$ahead,in:0...6) }
+                        if cache { Stepper("Upcoming songs: \(ahead)",value:$ahead,in:0...12)
+                            Toggle("Keep as permanent downloads",isOn:$permanent)
+                            if permanent { Text("Downloads original files over Wi-Fi. Permanent files have no cache limit.").font(.footnote) }
+                        }
                         if s.isDemo {
                             Button("Save demo for offline listening") {
                                 run {
@@ -159,7 +165,10 @@ struct Preferences: View {
         }
     }
     func serverSection(_ server:Server) -> some View {
+
         Section("Server") {
+            if !server.isDemo { NavigationLink { AccountList(server:server) } label: { Label("Saved accounts",systemImage:"person.2") } }
+            if !server.isDemo { NavigationLink { ServerAddresses(server:server) } label: { Label("Server addresses",systemImage:"network") } }
             LabeledContent { Text(server.address).font(.footnote).textSelection(.enabled) } label: { Label("Address",systemImage:"link") }
             LabeledContent { Text(server.user) } label: { Label("Account",systemImage:"person") }
             Button { run {
@@ -311,6 +320,7 @@ struct Preferences: View {
         Group {
             Section("Audio") {
                 LabeledContent { Text(media.wifi ? "Wi-Fi":"Cellular / other") } label: { Label("Network profile",systemImage:"wifi") }
+                Toggle("Prefer AAC when transcoding",isOn:$preferAAC)
                 quality("Wi-Fi","wifi",$wifi); quality("Cellular / other","antenna.radiowaves.left.and.right",$mobile)
                 Text("Original preserves lossless files when supported by the phone. Downloads take priority over streaming.").font(.footnote)
                 Toggle(isOn:$normalize) { Label("ReplayGain normalization",systemImage:"slider.horizontal.3") }.onChange(of:normalize) { _,_ in player.adjustGain() }
@@ -324,7 +334,12 @@ struct Preferences: View {
                 if s?.isDemo != true {
                     if scrobble { Stepper("Report after \(threshold)% or 4 minutes",value:$threshold,in:10...90,step:10) }
                     Toggle(isOn:$scrobble) { Label("Sync play history",systemImage:"clock.arrow.circlepath") }
-                    Text("Send a play to Navidrome after half a song or four minutes, whichever comes first.").font(.footnote)
+                    if scrobble { Stepper("Minimum listening: \(minimum) s",value:$minimum,in:0...120,step:5) }
+                    if let s { Toggle("Report now playing",isOn:Binding(get:{ Options.enabled("nowPlaying."+s.scope) },set:{ value in
+                        player.objectWillChange.send()
+                        Options.store.set(value,forKey:"nowPlaying."+s.scope)
+                    }))
+                    Text("Sends a separate now-playing notification to this server when playback starts.").font(.footnote) }
                 }
                 Picker(selection:Binding(get:{player.repeatOne ? 2 : player.repeatQueue ? 1:0},set:{ mode in
                     player.repeatOne = mode == 2; player.repeatQueue = mode == 1; player.prepareNext()
