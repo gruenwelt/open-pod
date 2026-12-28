@@ -24,7 +24,7 @@
             GENERATE_INFOPLIST_FILE = YES;
             INFOPLIST_FILE = Widget/Info.plist;
             INFOPLIST_KEY_CFBundleDisplayName = "Open Pod";
-            MARKETING_VERSION = 1.4;
+            MARKETING_VERSION = 1.5;
             PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID).widget";
             PRODUCT_NAME = PodWidget;
             SKIP_INSTALL = YES;
@@ -38,7 +38,7 @@
             GENERATE_INFOPLIST_FILE = YES;
             INFOPLIST_FILE = Widget/Info.plist;
             INFOPLIST_KEY_CFBundleDisplayName = "Open Pod";
-            MARKETING_VERSION = 1.4;
+            MARKETING_VERSION = 1.5;
             PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID).widget";
             PRODUCT_NAME = PodWidget;
             SKIP_INSTALL = YES;
@@ -210,6 +210,7 @@
 				POD_CARPLAY = NO;
                 POD_PLIST_NO = Info.plist;
                 POD_PLIST_YES = CarPlay/Info.plist;
+                POD_ENTITLEMENTS_NO = Preferences.entitlements;
                 POD_ENTITLEMENTS_YES = CarPlay/CarPlay.entitlements;
                 CODE_SIGN_ENTITLEMENTS = "$(POD_ENTITLEMENTS_$(POD_CARPLAY))";
                 INFOPLIST_FILE = "$(POD_PLIST_$(POD_CARPLAY))";
@@ -219,7 +220,7 @@
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "$(POD_AUTO_SCENE_$(POD_CARPLAY))";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID)";
 
 				PRODUCT_NAME = "$(POD_NAME)";
@@ -239,6 +240,7 @@
 				POD_CARPLAY = NO;
                 POD_PLIST_NO = Info.plist;
                 POD_PLIST_YES = CarPlay/Info.plist;
+                POD_ENTITLEMENTS_NO = Preferences.entitlements;
                 POD_ENTITLEMENTS_YES = CarPlay/CarPlay.entitlements;
                 CODE_SIGN_ENTITLEMENTS = "$(POD_ENTITLEMENTS_$(POD_CARPLAY))";
                 INFOPLIST_FILE = "$(POD_PLIST_$(POD_CARPLAY))";
@@ -248,7 +250,7 @@
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "$(POD_AUTO_SCENE_$(POD_CARPLAY))";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID)";
 
 				PRODUCT_NAME = "$(POD_NAME)";

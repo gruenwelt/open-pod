@@ -111,6 +111,8 @@ struct Preferences: View {
                     Section("Server") { Button { dismiss(); connect() } label: { Label("Connect to Navidrome",systemImage:"server.rack") } }
                 }
                 Section("Listening") {
+                    NavigationLink { ListeningProfiles(player:player) } label: { Label("Listening profiles",systemImage:"slider.horizontal.3") }
+                    NavigationLink { PodDiagnostics(server:s,player:player) } label: { Label("Diagnostics",systemImage:"stethoscope") }
                     NavigationLink { List { playback }.navigationTitle("Playback").keepNavigationBarVisible() } label: { Label("Audio & playback",systemImage:"waveform") }
                 }
                 style
