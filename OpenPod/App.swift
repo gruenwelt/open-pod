@@ -767,7 +767,38 @@ struct Page {
         return Page(title:folder.title,rows:folders+entries,action:"radio",stations:stations,radioFolder:folder)
     }
 }
+// Read the cover's own window, even while a CarPlay scene is connected.
+private struct CoverOrientation: UIViewControllerRepresentable {
+    @Binding var topOnRight: Bool
+    final class Reader: UIViewController {
+        var changed: ((Bool) -> Void)?
+        func readOrientation() {
+            guard let orientation = view.window?.windowScene?.effectiveGeometry.interfaceOrientation,
+                  orientation.isLandscape else { return }
+            changed?(orientation == .landscapeLeft)
+        }
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            readOrientation()
+        }
+        override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+            super.viewWillTransition(to: size, with: coordinator)
+            coordinator.animate(alongsideTransition: { [weak self] _ in self?.readOrientation() },
+                                completion: { [weak self] _ in self?.readOrientation() })
+        }
+    }
+    func makeUIViewController(context: Context) -> Reader {
+        let reader = Reader()
+        reader.changed = { value in
+            DispatchQueue.main.async { if topOnRight != value { topOnRight = value } }
+        }
+        return reader
+    }
+    func updateUIViewController(_ controller: Reader, context: Context) {}
+}
+
 struct Deck: View {
+    @State private var coverTopOnRight = false
     @AppStorage("localPlayback") private var offline = false
     @AppStorage("lyricsOnCover") private var showLyrics = false
     @AppStorage("showInfo") private var showInfo = true
@@ -852,19 +883,23 @@ struct Deck: View {
                                 showNowPlaying:now).id(prefsRevision)
                                 .padding(geo.safeAreaInsets)
                         } else {
-                            let landscape = geo.size.width > geo.size.height
-                            let layout = landscape ? AnyLayout(HStackLayout(spacing:24)) : AnyLayout(VStackLayout(spacing:13))
-                            let scale = landscape ? min(geo.size.width/610,geo.size.height/328) : min(geo.size.width/344,geo.size.height/500)
-                            // Rotating the Duo cover to landscape flips the LCD and wheel's
-                            // orientation (text and menus), never their placement.
-                            let flip = landscape ? Angle.degrees(-90) : .degrees(0)
-                            layout {
-                                screen(width:234,height:188)
-                                    .rotationEffect(flip)
-                                wheel.frame(width:272,height:272).colorInvertIfDark(dark && wheelTint == 0)
-                                    .rotationEffect(flip)
-                            }.offset(y:1).scaleEffect(scale)
-                                .frame(width:geo.size.width,height:geo.size.height)
+                            let size = geo.size
+                            let wide = size.width > size.height
+                            let scale = min(min(size.width,size.height)/344, max(size.width,size.height)/500)
+                            // Preserve the portrait stack's physical centers, gap and optical offset.
+                            let lcd: CGFloat = 188, dial: CGFloat = 272, gap: CGFloat = 13
+                            let displayCenter = 1 - (dial + gap)/2
+                            let wheelCenter = 1 + (lcd + gap)/2
+                            let direction: CGFloat = coverTopOnRight ? -1 : 1
+                            ZStack {
+                                screen(width:wide ? lcd : 234,height:wide ? 234 : lcd)
+                                    .offset(x:wide ? displayCenter * direction : 0,y:wide ? 0 : displayCenter)
+                                wheel.frame(width:dial,height:dial).colorInvertIfDark(dark && wheelTint == 0)
+                                    .offset(x:wide ? wheelCenter * direction : 0,y:wide ? 0 : wheelCenter)
+                            }
+                                .scaleEffect(scale)
+                                .frame(width:size.width,height:size.height)
+                                .background(CoverOrientation(topOnRight:$coverTopOnRight).allowsHitTesting(false))
                                 .disabled(busy).buttonStyle(.plain)
                         }
                     }.ignoresSafeArea()
