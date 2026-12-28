@@ -277,7 +277,7 @@ struct Preferences: View {
     }
     func radioButtons(_ items:[Reply.Radio],_ server:Server) -> some View {
         ForEach(items) { station in
-            Button { run { try player.station(station,server); dismiss() } } label:{
+            Button { run { try player.station(station,server,list:items); dismiss() } } label:{
                 VStack(alignment:.leading) { Text(station.displayName); if !station.tagLine.isEmpty { Text(station.tagLine).font(.caption) } }
             }
         }
@@ -313,7 +313,7 @@ struct Preferences: View {
                     .swipeActions { Button("Remove",role:.destructive) { run { try media.remove(server,song) } } }
             }
             Text("Long-press a library song to download its original file, or long-press an album or artist to download all of its songs or add them to a playlist. Downloads stay on this phone until removed.").font(.footnote)
-        }.onAppear { files = media.downloads(server) }.onChange(of:media.revision) { _,_ in files = media.downloads(server) }
+        }.onAppear { files = media.downloads(server) }.onChange(of:media.downloadsRevision) { _,_ in files = media.downloads(server) }
     }
     func quality(_ title:String,_ icon:String,_ binding:Binding<Int>) -> some View {
         Picker(selection:binding) {

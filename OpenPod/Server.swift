@@ -44,7 +44,7 @@ struct Reply: Decodable {
     struct Queue: Decodable { var entry:[Record]?; var current:String?; var position:Double? }
     struct Bookmark: Decodable { let entry:Record; let position:Double }
     struct Marks: Decodable { var bookmark:[Bookmark]? }
-    struct Radio: Decodable, Identifiable { let id,name,streamUrl:String }
+    struct Radio: Codable, Identifiable { let id,name,streamUrl:String }
     struct Stations: Decodable { var internetRadioStation:[Radio]? }
     struct Bio: Decodable { var biography,largeImageUrl:String?; var similarArtist:[Record]? }
     struct Line: Decodable { let value:String; var start:Double? }

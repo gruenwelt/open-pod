@@ -60,11 +60,21 @@ enum CollectionScope: Identifiable {
     private let network = NWPathMonitor()
     @Published var working = Set<String>()
     @Published var revision = 0
+    @Published var downloadsRevision = 0
     @Published var batchName: String?
     @Published var batchDone = 0
     @Published var batchTotal = 0
     init() { network.pathUpdateHandler = { _ in Routes.shared.invalidate() }; network.start(queue:DispatchQueue(label:"OpenPod.network")) }
-    var wifi:Bool { network.currentPath.usesInterfaceType(.wifi) && !network.currentPath.isExpensive }
+    enum Connection { case wifi, cellular, offline, unknown }
+    /// Cellular and personal hotspots report an expensive path. VPNs such as
+    /// Tailscale can hide the underlying Wi-Fi interface, so use the cost flag
+    /// rather than the interface type.
+    var connection:Connection {
+        let path = network.currentPath
+        guard path.status == .satisfied else { return path.status == .unsatisfied ? .offline : .unknown }
+        return !path.isExpensive && !path.usesInterfaceType(.cellular) ? .wifi : .cellular
+    }
+    var wifi:Bool { connection == .wifi }
     func directory(_ s:Server,_ cache:Bool) -> URL {
         (cache ? URL.cachesDirectory : URL.applicationSupportDirectory).appending(path:"OpenPod/"+s.scope)
     }
@@ -89,6 +99,7 @@ enum CollectionScope: Identifiable {
         try FileManager.default.removeItem(at:file(s,song,false))
         try? FileManager.default.removeItem(at:base(s,song.id,false).appendingPathExtension("json"))
         revision += 1
+        downloadsRevision += 1
     }
     func offlineSongs(_ s:Server) -> [Record] {
         var songs = downloads(s)
@@ -111,26 +122,18 @@ enum CollectionScope: Identifiable {
         if rate == 0 || (native && (song.bitRate ?? 0) > 0 && (song.bitRate ?? 0) <= rate) { return s.url("stream",["id":song.id,"format":"raw"]) }
         let cached = file(s,song,true)
         if Options.enabled("cacheAudio"), FileManager.default.fileExists(atPath:cached.path) { return cached }
-        return s.url("stream",["id":song.id,"format":Options.enabled("preferAAC") ? "aac":"mp3","maxBitRate":String(rate)])
+        return s.url("stream",["id":song.id,"format":Options.enabled("preferAAC") ? "aac":"mp3","maxBitRate":String(rate),"estimateContentLength":"true"])
     }
-    // A live transcode may respond to a range request with the entire song again.
-    // Give AVFoundation one seekable file for that item. Direct streams stay progressive.
+    /// Transcodes ask the server for a Content-Length and byte ranges
+    /// (`estimateContentLength`), so AVPlayer can start playing while the song
+    /// is still downloading and still seek inside it.
     func playbackItem(_ server:Server,_ song:Record) async throws -> AVPlayerItem {
-        if !stream(server,song).isFileURL { try await Routes.shared.resolve(server) }
-        let url = stream(server,song)
-        guard URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.contains(where:{
-            $0.name == "format" && ["aac","mp3"].contains($0.value ?? "")
-        }) == true else { return AVPlayerItem(url:url) }
-        let (file,response) = try await server.sessionForRequests.download(from:url)
-        defer { try? FileManager.default.removeItem(at:file) }
-        try Task.checkCancellation()
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
-              let type = response.mimeType, type.hasPrefix("audio/") || type == "application/octet-stream" else {
-            throw ConnectionIssue("Server did not return an audio file.")
+        var url = stream(server,song)
+        if !url.isFileURL {
+            try await Routes.shared.resolve(server)
+            url = stream(server,song)
         }
-        let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + (response.mimeType?.contains("aac") == true ? ".aac" : response.mimeType?.contains("mp4") == true ? ".m4a" : ".mp3"))
-        try FileManager.default.moveItem(at:file,to:local)
-        return TemporaryItem(url:local)
+        return AVPlayerItem(url:url)
     }
 
     func save(_ s:Server,_ song:Record,cache:Bool = false) async throws {
@@ -138,8 +141,8 @@ enum CollectionScope: Identifiable {
         let target = file(s,song,cache)
         guard !FileManager.default.fileExists(atPath:target.path),working.insert(target.path).inserted else { return }
         defer { working.remove(target.path) }
-        if Options.number("wifiOnly",1) == 1 && !wifi { throw ConnectionIssue("Connect to Wi-Fi or change Downloads settings.") }
-        var request = URLRequest(url:cache ? s.url("stream",["id":song.id,"format":"mp3","maxBitRate":"320"]) : s.url("download",["id":song.id]))
+        if Options.number("wifiOnly",1) == 1 && connection == .cellular { throw ConnectionIssue("Connect to Wi-Fi or change Downloads settings.") }
+        var request = URLRequest(url:cache ? s.url("stream",["id":song.id,"format":"mp3","maxBitRate":"320","estimateContentLength":"true"]) : s.url("download",["id":song.id]))
         request.allowsCellularAccess = Options.number("wifiOnly",1) == 0
         if s.isDemo { request.url = s.url("stream",["id":song.id,"format":"raw"]) }
         if cache { request.allowsCellularAccess = false; request.allowsExpensiveNetworkAccess = false }
@@ -157,6 +160,7 @@ enum CollectionScope: Identifiable {
         catch { try? FileManager.default.removeItem(at:target); throw error }
         if cache { trim(s) }
         revision += 1
+        if !cache { downloadsRevision += 1 }
     }
     func songs(_ s:Server, for scope:CollectionScope) async throws -> [Record] {
         switch scope {
@@ -244,17 +248,6 @@ enum CollectionScope: Identifiable {
     }
 }
 
-private final class TemporaryItem: AVPlayerItem, @unchecked Sendable {
-    private var temporaryURL: URL?
-    init(url:URL) {
-        temporaryURL = url
-        super.init(asset:AVURLAsset(url:url),automaticallyLoadedAssetKeys:nil)
-    }
-    deinit {
-        if let temporaryURL { try? FileManager.default.removeItem(at:temporaryURL) }
-    }
-}
-
 struct TransferInfo: Codable {
     let scope:String
     let song:Record
@@ -297,8 +290,16 @@ struct TransferInfo: Codable {
         jobs.append(Job(task:task,info:info))
         return jobs.count-1
     }
+    func job(for server:Server,_ song:Record) -> Job? {
+        jobs.first { $0.info.scope == server.scope && $0.info.song.id == song.id }
+    }
     func enqueue(_ server:Server,_ song:Record,wifiOnly:Bool = false) throws {
-        guard !Options.enabled("localPlayback"), !Media.shared.saved(server,song) else { return }
+        guard !Options.enabled("localPlayback") else { throw ConnectionIssue("Offline mode is on. Go online to download.") }
+        guard !Media.shared.saved(server,song) else { return }
+        if Options.number("wifiOnly",1) == 1 && Media.shared.connection == .cellular {
+            throw ConnectionIssue("Connect to Wi-Fi or change Downloads settings to download on cellular.")
+        }
+        if Media.shared.connection == .offline { throw ConnectionIssue("No internet connection.") }
         let info = TransferInfo(scope:server.scope,song:song,filename:Media.shared.file(server,song,false).lastPathComponent)
         if jobs.contains(where:{$0.info.target == info.target && $0.failure == nil}) { return }
         let description = String(decoding:try JSONEncoder().encode(info),as:UTF8.self)
@@ -326,9 +327,14 @@ struct TransferInfo: Codable {
         guard let i = locate(task) else { return }
         let info = jobs[i].info
         do {
-            guard !Options.enabled("localPlayback"), (task.response as? HTTPURLResponse)?.statusCode == 200,
-                  let type = task.response?.mimeType, type.hasPrefix("audio/") || ["application/octet-stream","application/ogg"].contains(type),
-                  (try location.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0) > 0 else { throw ConnectionIssue("No audio received.") }
+            guard !Options.enabled("localPlayback") else { throw ConnectionIssue("Offline mode is on. Go online to download.") }
+            let status = (task.response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else { throw ConnectionIssue(status == 401 || status == 403 ? "Sign in again to download this song." : "Server returned HTTP \(status).") }
+            let type = task.response?.mimeType ?? ""
+            guard type.hasPrefix("audio/") || ["application/octet-stream","binary/octet-stream","application/ogg"].contains(type) else {
+                throw ConnectionIssue("Server did not return an audio file.")
+            }
+            guard (try location.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0) > 0 else { throw ConnectionIssue("No audio received.") }
             var dir = info.folder
             try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
             var values = URLResourceValues()
@@ -339,11 +345,24 @@ struct TransferInfo: Codable {
             catch { try? FileManager.default.removeItem(at:info.target); throw error }
             jobs.remove(at:i)
             Media.shared.revision += 1
+            Media.shared.downloadsRevision += 1
         } catch { jobs[i].failure = error.localizedDescription }
     }
     func urlSession(_ session:URLSession,task:URLSessionTask,didCompleteWithError error:Error?) {
         guard let error,let download = task as? URLSessionDownloadTask,let i = locate(download) else { return }
-        jobs[i].failure = error.localizedDescription
+        jobs[i].failure = Self.message(for:error)
+    }
+    private static func message(for error:Error) -> String {
+        guard let failure = error as? URLError else { return error.localizedDescription }
+        switch failure.code {
+        case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive:
+            return Options.number("wifiOnly",1) == 1 && Media.shared.connection == .cellular
+                ? "Connect to Wi-Fi or change Downloads settings to download on cellular."
+                : "Download interrupted. Check your connection and try again."
+        case .networkConnectionLost: return "Download interrupted. Tap Retry to continue."
+        case .timedOut: return "The server took too long to respond. Tap Retry."
+        default: return failure.localizedDescription
+        }
     }
     func urlSessionDidFinishEvents(forBackgroundURLSession session:URLSession) {
         completion?()

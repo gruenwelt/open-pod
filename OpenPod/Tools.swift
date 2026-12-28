@@ -7,7 +7,9 @@ struct TrackTools:View {
     let song:Record
     var showsDone = false
     var onRating:(String,Int) -> Void = { _,_ in }
+    var onLibraryChange: () -> Void = {}
     @ObservedObject var media = Media.shared
+    @ObservedObject var transfers = Transfers.shared
     @ViewState private var playlist:CollectionScope?
     @ViewState var bio:Reply.Bio?
     @ViewState var related = [Record]()
@@ -80,10 +82,23 @@ struct TrackTools:View {
                     }
                 }
                 Button { playlist = .song(song) } label: { Label("Add to playlist",systemImage:"text.badge.plus") }
-                Button { perform { try Transfers.shared.enqueue(s,song) } } label: {
-                    if media.saved(s,song) { Label("Downloaded",systemImage:"checkmark.circle") }
-                    else { Label("Download original",systemImage:"arrow.down.circle") }
-                }.disabled(media.saved(s,song))
+                if media.saved(s,song) {
+                    Label("Downloaded",systemImage:"checkmark.circle")
+                } else if let job = transfer, job.failure == nil {
+                    HStack(spacing:10) {
+                        ProgressView(value:job.fraction)
+                        Text(job.fraction.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? NSLocalizedString("Starting…",comment:""))
+                            .font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(minWidth:58,alignment:.trailing)
+                    }.accessibilityElement(children:.combine).accessibilityLabel("Downloading original")
+                    Button("Cancel download") { transfers.discard(job) }
+                } else {
+                    Button { perform { try Transfers.shared.enqueue(s,song) } } label: {
+                        Label(transfer?.failure == nil ? "Download original":"Retry download",systemImage:"arrow.down.circle")
+                    }
+                    if let failure = transfer?.failure {
+                        Text(failure).font(.caption).foregroundStyle(.red)
+                    }
+                }
                 if let id=song.albumId { collectionMenu(.album(id:id,name:song.album ?? "Album"),"square.stack") }
                 if let id=song.artistId { collectionMenu(.artist(id:id,name:song.artist ?? "Artist"),"music.mic") }
             }
@@ -124,7 +139,7 @@ struct TrackTools:View {
                 }
             }
         }.navigationTitle("Track tools").navigationBarTitleDisplayMode(.inline)
-            .sheet(item:$playlist) { scope in AddToPlaylistView(server:s,collection:scope) }
+            .sheet(item:$playlist) { scope in AddToPlaylistView(server:s,collection:scope) { _,_ in onLibraryChange() } }
             .toolbar {
                 if showsDone { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } } }
             }
@@ -136,6 +151,7 @@ struct TrackTools:View {
             .disabled(pending).overlay { if pending { ProgressView() } }
             .alert("Open Pod",isPresented:Binding(get:{!notice.isEmpty},set:{ if !$0 { notice = "" } })) { Button("OK") {} } message:{Text(NSLocalizedString(notice,comment:""))}
     }
+    private var transfer: Transfers.Job? { transfers.job(for:s,song) }
     private func tune(_ seed:MixSeed) {
         perform {
             let tracks = try await s.mix(seed,history:[song.id])

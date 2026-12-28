@@ -52,7 +52,7 @@ extension Player {
         switch action {
         case .toggle where track != nil: toggle(); return
         case .next,.previous:
-            guard !radio,!queue.isEmpty else { throw PlaybackProblem.empty }
+            guard radio ? canStepStation : !queue.isEmpty else { throw PlaybackProblem.empty }
             skip(action == .next ? 1 : -1)
             return
         default: break

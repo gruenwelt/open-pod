@@ -88,7 +88,9 @@ struct InsideLibrary: View {
     private var dark:Bool { scheme == .dark }
     private var paper:Color { Color(.systemBackground) }
     @ObservedObject var media = Media.shared
+    @ObservedObject private var transfers = Transfers.shared
     @ObservedObject private var radioFavorites = RadioFavorites.shared
+    @ViewState private var loadedSelection = ""
     @ViewState private var toolSong:Record?
     @ViewState private var playlistRequest:CollectionScope?
     @AppStorage("defaultSort") var defaultSort = ""
@@ -156,10 +158,10 @@ struct InsideLibrary: View {
         .onChange(of:player.playRevision) { _,_ in
             if selection == "Recently Played" { tracks = Server.orderedSongs(Array(player.sessionPlays.values) + tracks,played:true) }
         }
-        .sheet(item:$toolSong,onDismiss:{ refresh += 1 }) { song in
+        .sheet(item:$toolSong) { song in
             if let server { NavigationStack { TrackTools(player:player,s:server,song:song,showsDone:true,onRating:{ id,score in
                 for i in tracks.indices where tracks[i].id == id { tracks[i].userRating = score }
-            }) } }
+            },onLibraryChange:{ refreshPlaylists() }) } }
         }
         .sheet(item:$playlistRequest) { request in
             if let server {
@@ -177,13 +179,27 @@ struct InsideLibrary: View {
                 if !loading && selection == "Navidrome" { refresh += 1 }
             }
         }
-        .onChange(of:media.revision) { _,_ in if selection == "Downloads" { refresh += 1 } }
+        .onChange(of:media.downloadsRevision) { _,_ in
+            if selection == "Downloads", let server { tracks = media.downloads(server) }
+        }
         .task(id:refresh) { await load() }
     }
 
+    func refreshPlaylists() {
+        guard let server else { return }
+        Task {
+            guard let lists = try? await server.get("getPlaylists").playlists?.playlist else { return }
+            playlists = lists
+        }
+    }
     func download(_ scope:CollectionScope) {
         guard let server else { return }
-        Task { do { _ = try await media.download(server,scope) } catch { player.issue = error.localizedDescription } }
+        Task {
+            do {
+                if case .song(let song) = scope { try Transfers.shared.enqueue(server,song) }
+                else { _ = try await media.download(server,scope) }
+            } catch { player.issue = error.localizedDescription }
+        }
     }
     func heart(_ song:Record) {
         guard let server, changing.insert(song.id).inserted else { return }
@@ -520,7 +536,7 @@ struct InsideLibrary: View {
     }
     func tune(_ station:Reply.Radio) {
         guard let server else { return }
-        do { try player.station(station,server) }
+        do { try player.station(station,server,list:visibleStations) }
         catch { player.issue = error.localizedDescription }
     }
     var workspace: some View {
@@ -743,6 +759,10 @@ struct InsideLibrary: View {
                 Group {
                     if let batch = media.batchName {
                         Text("Downloading \(batch) · \(media.batchDone)/\(media.batchTotal)")
+                    } else if let job = transfers.jobs.first(where:{ $0.info.scope == server?.scope && $0.failure == nil }) {
+                        if let fraction = job.fraction {
+                            Text("Downloading \(job.info.song.label) · \(fraction.formatted(.percent.precision(.fractionLength(0))))")
+                        } else { Text("Downloading \(job.info.song.label)") }
                     } else if selection == "Radio" {
                         let count = radioFolder == .root ? radioMatches.count : visibleStations.count
                         Text(String(count) + " " + NSLocalizedString(count == 1 ? "Radio station" : "Radio stations",comment:""))
@@ -760,31 +780,35 @@ struct InsideLibrary: View {
 
     func load() async {
         guard let server else { return }
-        tracks = []; message = ""; loading = true
+        let target = selection
+        // Keep the current rows visible during a refresh of the same selection.
+        if loadedSelection != target { tracks = []; message = "" }
+        loading = true
         do {
             var items = [Record]()
-            if selection == "Radio" {
-                stations = []
+            if target == "Radio" {
+                if loadedSelection != target { stations = [] }
                 radioFavorites.use(server)
                 let loaded = try await server.radioStations()
                 try Task.checkCancellation()
+                guard selection == target else { return }
                 stations = loaded
-            } else if selection == "Downloads" { items = media.downloads(server) }
-            else if selection == "Navidrome" {
+            } else if target == "Downloads" { items = media.downloads(server) }
+            else if target == "Navidrome" {
                 let lists = try? await server.get("getPlaylists")
                 try Task.checkCancellation()
                 playlists = lists?.playlists?.playlist ?? []
                 items = try await server.allSongs()
-            } else if selection == "Recently Played" {
+            } else if target == "Recently Played" {
                 items = try await server.recentSongs(played:true)
                 items = Server.orderedSongs(Array(player.sessionPlays.values) + items,played:true)
-            } else if selection == "Recently Added" {
+            } else if target == "Recently Added" {
                 items = try await server.recentSongs(played:false)
-            } else if selection == "Favorites" {
+            } else if target == "Favorites" {
                 items = try await server.get("getStarred2").starred2?.song ?? []
-            } else if selection.hasPrefix("list:") {
-                items = try await server.get("getPlaylist",["id":String(selection.dropFirst(5))]).playlist?.entry ?? []
-            } else if selection != "Queue" {
+            } else if target.hasPrefix("list:") {
+                items = try await server.get("getPlaylist",["id":String(target.dropFirst(5))]).playlist?.entry ?? []
+            } else if target != "Queue" {
                 let type = "frequent"
                 let albums = try await server.get("getAlbumList2",["type":type,"size":"25"]).albumList2?.album ?? []
                 for item in albums {
@@ -795,7 +819,10 @@ struct InsideLibrary: View {
                 }
             }
             try Task.checkCancellation()
+            guard selection == target else { return }
             tracks = items
+            loadedSelection = target
+            message = ""
         } catch {
             if Task.isCancelled { return }
             message = error.localizedDescription

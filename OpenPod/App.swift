@@ -296,6 +296,14 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         }
     }
     func station(_ station:Reply.Radio,_ s:Server) throws {
+        try tuneStation(station,on:s,list:[])
+    }
+    /// Plays a station and remembers the browsed order so Next and Previous
+    /// move through the same list.
+    func station(_ station:Reply.Radio,_ s:Server,list:[Reply.Radio]) throws {
+        try tuneStation(station,on:s,list:list)
+    }
+    private func tuneStation(_ station:Reply.Radio,on s:Server,list:[Reply.Radio]) throws {
         let raw = station.streamUrl.trimmingCharacters(in:.whitespacesAndNewlines)
         guard let url = URL(string:raw), let scheme = url.scheme?.lowercased(),
               scheme == "https" || scheme == "http", let host = url.host, !host.isEmpty else {
@@ -305,12 +313,65 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         checkpoint()
         reset(keepHistory: true)
         radio = true; server = s; track = Record(id:station.id,title:station.displayName)
+        stationList = list
+        stationPosition = list.firstIndex { $0.id == station.id } ?? 0
+        if list.isEmpty { lookupStations(startingAt:station.id) }
         let item = AVPlayerItem(url:url)
         audio.insert(item,after:nil)
         watch(item)
         audio.play(); playing = true
         didSelectItem.send()
         startRadioMetadata(url, id: station.id)
+    }
+    private var stationList = [Reply.Radio]()
+    private var stationPosition = 0
+    private var stationLookup: Task<Void,Never>?
+    var canStepStation: Bool { radio && server != nil }
+    /// The remembered station order used by Next/Previous and CarPlay Up Next.
+    var radioLineup: [Reply.Radio] { radio ? stationList : [] }
+    /// Upcoming songs after the current queue position, in playback order.
+    var upNextSongs: [Record] { CarQueue.upcoming(queue: queue, index: index) }
+    private func lookupStations(startingAt id:String) {
+        stationLookup?.cancel()
+        stationLookup = nil
+        guard let s = server else { return }
+        stationLookup = Task { [weak self] in
+            let loaded = try? await s.radioStations()
+            guard !Task.isCancelled, let self, self.radio, self.server?.scope == s.scope,
+                  let loaded, !loaded.isEmpty, self.stationList.isEmpty, self.track?.id == id else { return }
+            RadioFavorites.shared.use(s)
+            self.stationList = RadioFavorites.shared.sorted(loaded)
+            self.stationPosition = self.stationList.firstIndex { $0.id == id } ?? 0
+            self.stationLookup = nil
+            self.updateLockScreen()
+        }
+    }
+    private func skipStation(_ delta:Int) {
+        guard radio, let s = server else { return }
+        guard !stationList.isEmpty else {
+            guard stationLookup == nil else { return }
+            let current = track?.id ?? ""
+            stationLookup = Task { [weak self] in
+                let loaded = try? await s.radioStations()
+                guard !Task.isCancelled, let self, self.radio, self.server?.scope == s.scope,
+                      let loaded, !loaded.isEmpty, self.track?.id == current else { return }
+                RadioFavorites.shared.use(s)
+                self.stationList = RadioFavorites.shared.sorted(loaded)
+                self.stationPosition = self.stationList.firstIndex { $0.id == current } ?? 0
+                self.stationLookup = nil
+                self.stepStation(delta)
+            }
+            return
+        }
+        stepStation(delta)
+    }
+    private func stepStation(_ delta:Int) {
+        guard radio, let s = server, stationList.count > 1, stationList.indices.contains(stationPosition) else { return }
+        let count = stationList.count
+        let next = ((stationPosition + delta) % count + count) % count
+        guard next != stationPosition else { return }
+        do { try tuneStation(stationList[next],on:s,list:stationList) }
+        catch { issue = error.localizedDescription }
     }
     private func startRadioMetadata(_ url: URL, id: String) {
         stopRadioMetadata()
@@ -334,7 +395,41 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         radioMetadataTask?.cancel()
         radioMetadataTask = nil
     }
-    @Published var track: Record?
+    @Published var track: Record? {
+        didSet {
+            if track?.id != oldValue?.id || track?.coverArt != oldValue?.coverArt { loadArtwork() }
+        }
+    }
+    @Published private(set) var artwork: UIImage?
+    private var artworkKey = ""
+    private var artworkTask: Task<Void,Never>?
+    private func loadArtwork() {
+        artworkTask?.cancel()
+        artworkTask = nil
+        guard let song = track, let source = server, !radio else {
+            artworkKey = ""
+            if artwork != nil { artwork = nil }
+            updateLockScreen()
+            return
+        }
+        let key = source.scope + "|" + song.id + "|" + (song.coverArt ?? "")
+        guard key != artworkKey else { return }
+        artworkKey = key
+        if let cached = ArtworkLoader.shared.cached(song,on:source,size:600) {
+            artwork = cached
+            updateLockScreen()
+            return
+        }
+        artwork = nil
+        updateLockScreen()
+        artworkTask = Task { [weak self] in
+            let local = Media.shared.saved(source,song) ? Media.shared.file(source,song,false) : nil
+            let image = await ArtworkLoader.shared.image(for:song,on:source,size:600,local:local)
+            guard !Task.isCancelled, let self, self.artworkKey == key else { return }
+            self.artwork = image
+            self.updateLockScreen()
+        }
+    }
     @Published var playing = false { didSet { if !playing { endFade() }; updateLockScreen() } }
     @Published var seconds = 0.0
     @Published var issue = ""
@@ -550,6 +645,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         didSelectItem.send()
     }
     func skip(_ delta: Int) {
+        if radio { skipStation(delta); return }
         guard !queue.isEmpty else { return }
         if delta == 1, let next = upcoming, audio.items().dropFirst().first === next, next.status == .readyToPlay {
             audio.advanceToNextItem()
@@ -578,6 +674,15 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
             return
         }
         index = max(0,index + delta)
+        load()
+    }
+    /// Jumps directly to an item in the current music queue (CarPlay Up Next).
+    func jump(to position: Int) {
+        guard !radio, queue.indices.contains(position) else { return }
+        loadingItem?.cancel(); loadingItem = nil
+        pendingSeek = 0
+        stopScrub()
+        index = position
         load()
     }
     func seek(_ value: Double) {
@@ -624,6 +729,8 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     func reset(keepHistory: Bool = false) {
         endFade(); audio.defaultRate = 1
         stopStation()
+        stationList = []; stationPosition = 0
+        stationLookup?.cancel(); stationLookup = nil
         stopUpload()
         primed = nil
         warming?.cancel()
@@ -699,7 +806,13 @@ struct Deck: View {
     @ObservedObject private var radioFavorites = RadioFavorites.shared
     @ViewState private var angle: Double?
     @ViewState private var volumeUntil: Date?
-    @ViewState private var artwork: URL?
+    /// Derived from the current track so radio and offline playback can never
+    /// leave the previous song's cover on screen. `.id` on the image view
+    /// forces AsyncImage to drop its cached content when the URL changes.
+    private var artwork: URL? {
+        guard !offline, !player.radio, let server, let cover = player.track?.coverArt, !cover.isEmpty else { return nil }
+        return server.url("getCoverArt",["id":cover,"size":String(Options.number("art",600))])
+    }
     var page: Page { pages.last! }
     var ink:Color { dark ? Color(red:0.81,green:0.87,blue:1) : Color(red:0.19,green:0.17,blue:0.36) }
     @ViewState private var source = "Library"
@@ -742,9 +855,14 @@ struct Deck: View {
                             let landscape = geo.size.width > geo.size.height
                             let layout = landscape ? AnyLayout(HStackLayout(spacing:24)) : AnyLayout(VStackLayout(spacing:13))
                             let scale = landscape ? min(geo.size.width/610,geo.size.height/328) : min(geo.size.width/344,geo.size.height/500)
+                            // Rotating the Duo cover to landscape flips the LCD and wheel's
+                            // orientation (text and menus), never their placement.
+                            let flip = landscape ? Angle.degrees(-90) : .degrees(0)
                             layout {
                                 screen(width:234,height:188)
+                                    .rotationEffect(flip)
                                 wheel.frame(width:272,height:272).colorInvertIfDark(dark && wheelTint == 0)
+                                    .rotationEffect(flip)
                             }.offset(y:1).scaleEffect(scale)
                                 .frame(width:geo.size.width,height:geo.size.height)
                                 .disabled(busy).buttonStyle(.plain)
@@ -782,7 +900,7 @@ struct Deck: View {
         .onChange(of: offline) { _,_ in
             PlaybackEvents.shared.add(offline ? "Offline mode" : "Online mode")
             if offline { Transfers.shared.stopAll() }
-            player.reset(); preferences = false; artwork = nil; pages = [pages[0]]
+            player.reset(); preferences = false; pages = [pages[0]]
         }
         .onChange(of: appearance) { _, value in PodTheme.applyToWindows(value) }
         .sheet(isPresented:$showAirPlay) {
@@ -816,10 +934,7 @@ struct Deck: View {
         } message: { request in
             Text(request.dialogTitle + "\n" + request.message)
         }
-        .sheet(isPresented:$preferences,onDismiss:{
-            prefsRevision += 1
-            artwork = offline ? nil : player.track?.coverArt.flatMap { server?.url("getCoverArt",["id":$0,"size":String(Options.number("art",600))]) }
-        }) {
+        .sheet(isPresented:$preferences,onDismiss:{ prefsRevision += 1 }) {
             Preferences(player:player,s:server,connect:{ signingIn = true },disconnect:{ openItem("Disconnect") },showDemo:{ if player.playing { player.toggle() }; demoTour = true })
         }
         .onChange(of:signingIn) { _,open in
@@ -834,9 +949,6 @@ struct Deck: View {
         .onReceive(Timer.publish(every:0.5,on:.main,in:.common).autoconnect()) { _ in
             player.recordStart()
             player.syncTime()
-        }
-        .onChange(of:player.track?.id) { _,_ in
-            artwork = offline ? nil : player.track?.coverArt.flatMap { server?.url("getCoverArt",["id":$0,"size":String(Options.number("art",600))]) }
         }
         .onAppear { player.librarySource = server; radioFavorites.use(server) }
         .onChange(of:radioFavorites.ids) { _,_ in refreshRadioPages() }
@@ -932,7 +1044,6 @@ struct Deck: View {
                 player.reset()
                 Transfers.shared.stopAll(); server?.endDemo()
                 query = ""
-                artwork = nil
                 password = ""; prefsRevision += 1; player.librarySource = s; server = s; signingIn = false; pages = [pages[0]]
             } catch { loginError = error.localizedDescription + " (\((error as NSError).code))" }
         }
@@ -997,11 +1108,25 @@ struct Deck: View {
             }.frame(height:header).padding(.horizontal,4)
             Rectangle().frame(height:1)
             if page.action == "playing", let song = player.track {
-                if showLyrics,!player.radio,let server {
+                if player.radio {
+                    // The local radio monogram; radio has no cover art.
+                    Image(uiImage:StationTile.image(title:song.label,seed:song.id,size:600))
+                        .resizable()
+                        .scaledToFit()
+                        .id(song.id)
+                        .frame(maxWidth:.infinity,maxHeight:.infinity)
+                } else if showLyrics, let server {
                     CoverLyrics(player:player,server:server,song:song,artwork:artwork).frame(maxWidth:.infinity,maxHeight:.infinity)
-                } else {
-                AsyncImage(url:artwork) { image in image.resizable().scaledToFit() } placeholder:{ Image(systemName:player.radio && expanded ? "antenna.radiowaves.left.and.right" : "music.note").font(expanded ? .system(size:62) : .largeTitle) }
+                } else if let artwork {
+                    AsyncImage(url:artwork) { image in image.resizable().scaledToFit() } placeholder:{
+                        Image(systemName:"music.note").font(expanded ? .system(size:62) : .largeTitle)
+                    }
+                    .id(artwork)
                     .frame(maxWidth:.infinity,maxHeight:.infinity)
+                } else {
+                    Image(systemName:"music.note")
+                        .font(expanded ? .system(size:62) : .largeTitle)
+                        .frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
                 if showStars,!player.radio {
                     Text(String(repeating:"★",count:min(5,max(0,song.userRating ?? 0)))+String(repeating:"☆",count:5-min(5,max(0,song.userRating ?? 0)))).font(.caption)
@@ -1216,7 +1341,7 @@ struct Deck: View {
                 return
             }
             guard let server,let station=page.stations.first(where:{$0.id==row.id}) else { return }
-            do { try player.station(station,server); now() }
+            do { try player.station(station,server,list:page.stations); now() }
             catch { player.issue = error.localizedDescription }
         case "menu": openItem(row.label)
         case "artists": fetch("getArtist",row.label,["id":row.id])
@@ -1312,7 +1437,7 @@ struct Deck: View {
         case "Track tools":
             if player.radio { preferences = true } else { toolsFor = player.track }
         case "Disconnect":
-            player.reset(); Transfers.shared.stopAll(); server?.endDemo(); artwork = nil; prefsRevision += 1; player.librarySource = nil; self.server = nil; query = ""; pages = [pages[0]]; source = "Library"
+            player.reset(); Transfers.shared.stopAll(); server?.endDemo(); prefsRevision += 1; player.librarySource = nil; self.server = nil; query = ""; pages = [pages[0]]; source = "Library"
             do { try Vault.clear(); SavedHosts.clear() }
             catch { player.issue = "Disconnected, but Keychain couldn’t remove the saved login (\((error as NSError).code)). It may return on restart." }
         case "Now playing":
