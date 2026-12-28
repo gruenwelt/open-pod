@@ -21,6 +21,7 @@ struct Preferences: View {
     @AppStorage("keepCache") var permanent = false
     @AppStorage("minPlay") var minimum = 0
     @AppStorage("preferAAC") var preferAAC = false
+    @AppStorage("behind") var behind = 0
     @AppStorage("ahead") var ahead = 2
     @AppStorage("threshold") var threshold = 50
     @AppStorage("cacheAudio") var cache = false
@@ -93,6 +94,7 @@ struct Preferences: View {
                         }
                         Toggle("Cache songs on Wi-Fi",isOn:$cache)
                         if cache { Stepper("Upcoming songs: \(ahead)",value:$ahead,in:0...12)
+                            Stepper("Previous songs: \(behind)",value:$behind,in:0...6)
                             Toggle("Keep as permanent downloads",isOn:$permanent)
                             if permanent { Text("Downloads original files over Wi-Fi. Permanent files have no cache limit.").font(.footnote) }
                         }
@@ -117,6 +119,7 @@ struct Preferences: View {
                     Section("Server") { Button { dismiss(); connect() } label: { Label("Connect to Navidrome",systemImage:"server.rack") } }
                 }
                 Section("Listening") {
+                    NavigationLink { SoundSettings(player:player) } label: { Label("Sound & transitions",systemImage:"slider.vertical.3") }
                     NavigationLink { ListeningProfiles(player:player) } label: { Label("Listening profiles",systemImage:"slider.horizontal.3") }
                     NavigationLink { PodDiagnostics(server:s,player:player) } label: { Label("Diagnostics",systemImage:"stethoscope") }
                     NavigationLink { List { playback }.navigationTitle("Playback").keepNavigationBarVisible() } label: { Label("Audio & playback",systemImage:"waveform") }

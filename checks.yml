@@ -14,6 +14,7 @@ targets:
     sources: [OpenPod]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: de.open-pod.player.onboardingtest
+      SWIFT_OBJC_BRIDGING_HEADER: OpenPod/PodAudio.h
       INFOPLIST_FILE: Info.plist
       INFOPLIST_KEY_CFBundleDisplayName: Pod QA
       INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

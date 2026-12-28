@@ -208,6 +208,8 @@
 
 				GENERATE_INFOPLIST_FILE = YES;
 				POD_CARPLAY = NO;
+                SWIFT_OBJC_BRIDGING_HEADER = OpenPod/PodAudio.h;
+                CLANG_ENABLE_OBJC_ARC = YES;
                 POD_PLIST_NO = Info.plist;
                 POD_PLIST_YES = CarPlay/Info.plist;
                 POD_ENTITLEMENTS_NO = Preferences.entitlements;
@@ -238,6 +240,8 @@
 
 				GENERATE_INFOPLIST_FILE = YES;
 				POD_CARPLAY = NO;
+                SWIFT_OBJC_BRIDGING_HEADER = OpenPod/PodAudio.h;
+                CLANG_ENABLE_OBJC_ARC = YES;
                 POD_PLIST_NO = Info.plist;
                 POD_PLIST_YES = CarPlay/Info.plist;
                 POD_ENTITLEMENTS_NO = Preferences.entitlements;

@@ -6,7 +6,7 @@ import Combine
 
 enum Options {
     static let store = UserDefaults.standard
-    static func number(_ key:String,_ fallback:Int) -> Int { store.object(forKey:key) as? Int ?? fallback }
+    static func number(_ key:String,_ fallback:Int) -> Int { store.object(forKey:key) == nil ? fallback : store.integer(forKey:key) }
     static func enabled(_ key:String) -> Bool { store.bool(forKey:key) }
     static var strength:Double { store.object(forKey:"hapticsEnabled") as? Bool == false ? 0 : Double(number("strength",100))/100 }
 }

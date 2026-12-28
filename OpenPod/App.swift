@@ -80,7 +80,56 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
 @MainActor final class Player: ObservableObject {
     static let shared = Player()
     var librarySource:Server?
-    let audio = AVQueuePlayer()
+    private(set) var audio = AVQueuePlayer()
+    private var primed:AVQueuePlayer?
+    private var outgoing:AVQueuePlayer?
+    private var ramp:Task<Void,Never>?
+    private var fadeLevel:Float = 1
+    func applySpeed() {
+        let speed:Float = radio ? 1 : SoundControl.speed
+        audio.defaultRate = speed
+        if playing && audio.rate > 0 { audio.rate = speed }
+        updateLockScreen()
+    }
+    private func endFade() {
+        ramp?.cancel()
+        ramp = nil
+        outgoing?.pause()
+        outgoing = nil
+        fadeLevel = 1
+        adjustGain()
+    }
+    private func transitionIfReady(_ t:Double) {
+        let length = Double(Options.number("fadeTime",0))
+        guard length > 0, !radio,!repeatOne,playing, audio.rate > 0, duration > length*2,
+              duration-t <= length,duration-t > 0.1,let next = primed,
+              next.currentItem?.status == .readyToPlay,let item = next.currentItem,
+              queue.indices.contains(index+1) else { return }
+        let interval = (duration-t)/Double(audio.rate)
+        endFade()
+        let old = audio
+        let gain = old.volume
+        if let observer { old.removeTimeObserver(observer); self.observer = nil }
+        transition = nil; end = nil; status = nil
+        outgoing = old
+        primed = nil
+        audio = next
+        index += 1
+        fadeLevel = 0
+        activate(item)
+        next.play()
+        didSelectItem.send()
+        ramp = Task { [weak self] in
+            for n in 1...40 {
+                do { try await Task.sleep(for:.seconds(interval/40)) } catch { return }
+                guard let self,!Task.isCancelled,self.outgoing === old else { return }
+                self.fadeLevel = Float(n)/40
+                old.volume = gain*(1-self.fadeLevel)
+                self.adjustGain()
+            }
+            self?.endFade()
+        }
+    }
     // One event per selection, including replays, independent of title or artwork edits.
     let didSelectItem = PassthroughSubject<Void, Never>()
     private var interruptions: AnyCancellable?
@@ -175,18 +224,19 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     }
     func adjustGain() {
         let factor = Options.enabled("normalize") ? pow(10.0,(track?.replayGain?.trackGain ?? 0)/20) : 1
-        audio.volume = min(1,outputVolume * Float(factor))
+        audio.volume = fadeLevel * min(1,outputVolume * Float(factor))
     }
     private var loadingItem: Task<Void,Never>?
     private var preparingNext: Task<Void,Never>?
     private var finished = false
     private var warming:Task<Void,Never>?
     func prepareNext() {
+        primed = nil
         warming?.cancel()
         if let server, !radio, Options.enabled("cacheAudio"), Media.shared.wifi,
            !Options.enabled("localPlayback") {
             let count = Options.number("ahead",2)
-            let pending = Array(queue.dropFirst(index).prefix(count+1))
+            let pending = Array(queue.dropFirst(index).prefix(count+1)) + Array(queue.prefix(index).suffix(Options.number("behind",0)).reversed())
             warming = Task {
                 try? await Task.sleep(for:.seconds(2))
                 for song in pending {
@@ -200,12 +250,21 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         preparingNext?.cancel()
         if let upcoming, audio.currentItem !== upcoming { audio.remove(upcoming) }
         upcoming = nil
-        guard Options.enabled("gapless"), !radio, !repeatOne, let server,queue.indices.contains(index+1),let current = audio.currentItem else { return }
+        guard (Options.enabled("gapless") || Options.number("fadeTime",0)>0), !radio, !repeatOne, let server,queue.indices.contains(index+1),let current = audio.currentItem else { return }
         let song = queue[index+1]
         preparingNext = Task { [weak self] in
             guard let item = try? await Media.shared.playbackItem(server,song),
                   !Task.isCancelled, let self, self.audio.currentItem === current,
                   self.audio.canInsert(item,after:current) else { return }
+            await SoundControl.apply(item)
+            guard !Task.isCancelled,self.audio.currentItem === current else { return }
+            if Options.number("fadeTime",0)>0 {
+                let next = AVQueuePlayer(items:[item])
+                next.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+                next.volume = 0
+                self.primed = next
+                return
+            }
             self.upcoming = item
             self.audio.insert(item,after:current)
         }
@@ -275,7 +334,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         radioMetadataTask = nil
     }
     @Published var track: Record?
-    @Published var playing = false { didSet { updateLockScreen() } }
+    @Published var playing = false { didSet { if !playing { endFade() }; updateLockScreen() } }
     @Published var seconds = 0.0
     @Published var issue = ""
     @Published var queue = [Record]()
@@ -393,6 +452,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         }
     }
     func load(retry:Bool = false) {
+        endFade(); primed = nil
         recovered = retry
         guard let server, queue.indices.contains(index) else { return }
         #if os(iOS)
@@ -415,6 +475,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         loadingItem = Task { [weak self] in
             do {
                 let item = try await Media.shared.playbackItem(server,song)
+                await SoundControl.apply(item)
                 guard !Task.isCancelled, let self else { return }
                 self.loadingItem = nil
                 self.audio.insert(item,after:nil)
@@ -436,9 +497,11 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
                 Task { @MainActor in
                     guard let self, let item = self.audio.currentItem, item !== self.upcoming else { return }
                     self.progress(item.currentTime().seconds)
+                    self.transitionIfReady(item.currentTime().seconds)
                 }
             }
         }
+        audio.defaultRate = SoundControl.speed
         watch(item)
         extendQueue()
         updateLockScreen()
@@ -507,6 +570,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     }
     func seek(_ value: Double) {
         guard !radio, value.isFinite else { return }
+        endFade()
         seconds = max(0,min(duration > 0 ? duration : value,value))
         if loadingItem != nil { pendingSeek = seconds; return }
         if finished && audio.currentItem == nil {
@@ -546,8 +610,10 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         playing.toggle()
     }
     func reset(keepHistory: Bool = false) {
+        endFade(); audio.defaultRate = 1
         stopStation()
         stopUpload()
+        primed = nil
         warming?.cancel()
         generation = UUID()
         if loadingItem != nil { pendingSeek = 0 }
