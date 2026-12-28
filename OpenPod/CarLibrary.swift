@@ -746,7 +746,7 @@ private struct AlbumAction {
         return item
     }
 
-    private func searchTopText(_ top: CarSearchTop) -> (text: String, detail: String?, image: UIImage, target: CarSearchTarget, record: Record?) {
+    private func searchTopText(_ top: CarSearchTop) -> (text: String, detail: String?, image: UIImage?, target: CarSearchTarget, record: Record?) {
         switch top {
         case .album(let album):
             return ("Top Result · \(album.label)", CarFormat.joined(["Album", album.artist]),
@@ -757,7 +757,7 @@ private struct AlbumAction {
         case .station(let station):
             let detail = station.tagLine.isEmpty ? NSLocalizedString("Station", comment: "") : station.tagLine
             return ("Top Result · \(station.displayName)", detail,
-                    StationTile.image(for: station, size: 200).carThumbnail(120), .station(id: station.id), nil)
+                    nil, .station(id: station.id), nil)
         case .artist(let artist):
             return ("Top Result · \(artist.label)", NSLocalizedString("Artist", comment: ""),
                     UIImage(systemName: "music.mic") ?? UIImage(), .artist(artist), nil)
@@ -801,7 +801,7 @@ private struct AlbumAction {
             for station in results.stations where rows.count < limit {
                 let detail = station.tagLine.isEmpty ? NSLocalizedString("Station", comment: "") : station.tagLine
                 rows.append(searchPayloadItem(text: "Station · \(station.displayName)", detail: detail,
-                                              image: StationTile.image(for: station, size: 200).carThumbnail(120),
+                                              image: nil,
                                               target: .station(id: station.id)))
             }
         } else if results.searching {
@@ -875,7 +875,7 @@ private struct AlbumAction {
             let items = results.stations.prefix(rowLimit).map { station in
                 let detail = station.tagLine.isEmpty ? NSLocalizedString("Station", comment: "") : station.tagLine
                 return fullSearchItem(text: station.displayName, detail: detail,
-                                      image: StationTile.image(for: station, size: 200).carThumbnail(120),
+                                      image: nil,
                                       target: .station(id: station.id))
             }
             sections.append(section(Array(items), header: NSLocalizedString("Stations", comment: "")))
@@ -1272,36 +1272,7 @@ private struct AlbumAction {
         return section(albums.prefix(6).map { albumRow($0, server: server) }, header: header)
     }
 
-    @available(iOS 26.0, *)
-    private func stationShelfModern(_ stations: [Reply.Radio], server: Server, header: String) -> CPListSection {
-        let limit = min(stations.count, Int(CPMaximumNumberOfGridImages))
-        let shown = Array(stations.prefix(limit))
-        var elements = [CPListImageRowItemCondensedElement]()
-        for station in shown {
-            let current = player.radio && player.track?.id == station.id
-            let image = StationTile.image(for: station, size: 300)
-            let subtitle = current ? NSLocalizedString("LIVE", comment: "") : (station.tagLine.isEmpty ? nil : station.tagLine)
-            elements.append(CPListImageRowItemCondensedElement(image: image, imageShape: .roundedRectangle,
-                                                               title: station.displayName,
-                                                               subtitle: subtitle,
-                                                               accessorySymbolName: current ? currentRowSymbol() : nil))
-        }
-        let row = CPListImageRowItem(text: nil, condensedElements: elements, allowsMultipleLines: false)
-        row.listImageRowHandler = { [weak self] _, index, completion in
-            Task { @MainActor in
-                guard let self, self.live, shown.indices.contains(index) else { completion(); return }
-                let lineup = self.fullRadioLineup()
-                self.playStation(shown[index], in: lineup.isEmpty ? shown : lineup, on: server)
-                completion()
-            }
-        }
-        return section([row], header: header)
-    }
-
     private func stationShelf(_ stations: [Reply.Radio], server: Server, header: String) -> CPListSection {
-        if #available(iOS 26.0, *) {
-            return stationShelfModern(stations, server: server, header: header)
-        }
         let full = fullRadioLineup()
         let order = full.isEmpty ? stations : full
         let rows = stations.prefix(6).map { stationRow($0, lineup: order, server: server) }
@@ -1428,14 +1399,13 @@ private struct AlbumAction {
     }
 
     func stationRow(_ station: Reply.Radio, lineup: [Reply.Radio], server: Server) -> CPListItem {
-        let image = StationTile.image(for: station, size: 200).carThumbnail(120)
         let current = player.radio && player.track?.id == station.id
         var detail: String? = station.tagLine.isEmpty ? nil : station.tagLine
         if current {
             detail = NSLocalizedString("LIVE", comment: "")
             if let now = player.radioNowPlaying, !now.isEmpty { detail = "LIVE · " + now }
         }
-        let item = CPListItem(text: station.displayName, detailText: detail, image: image)
+        let item = CPListItem(text: station.displayName, detailText: detail)
         item.accessoryType = .none
         if current {
             item.setAccessoryImage(UIImage(systemName: currentRowSymbol()))
@@ -2475,11 +2445,8 @@ private struct AlbumAction {
     private func radioUpNextSections() -> [CPListSection] {
         var sections = [CPListSection]()
         if let track = player.track {
-            let station = snapshot.stations.first { $0.id == track.id }
-            let image = station.map { StationTile.image(for: $0, size: 200).carThumbnail(120) }
-                ?? StationTile.image(title: track.label, seed: track.id, size: 200).carThumbnail(120)
             let detail = (player.radioNowPlaying?.isEmpty == false ? player.radioNowPlaying : NSLocalizedString("LIVE", comment: ""))
-            let item = CPListItem(text: track.label, detailText: detail, image: image)
+            let item = CPListItem(text: track.label, detailText: detail)
             item.isEnabled = false
             item.accessoryType = .none
             sections.append(section([item], header: NSLocalizedString("Now Playing", comment: "")))

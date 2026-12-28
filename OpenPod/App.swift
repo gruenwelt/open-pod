@@ -433,6 +433,21 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     @Published var playing = false { didSet { if !playing { endFade() }; updateLockScreen() } }
     @Published var seconds = 0.0
     @Published var issue = ""
+    @Published var issueTitle = ""
+    @Published var issueIcon = ""
+
+    /// Shows an empty or actionable state as a panel. `issue` carries the body text.
+    func reportIssue(_ message: String, title: String = "Open Pod", icon: String = "") {
+        issueTitle = title
+        issueIcon = icon
+        issue = message
+    }
+
+    func clearIssue() {
+        issue = ""
+        issueTitle = ""
+        issueIcon = ""
+    }
     @Published var queue = [Record]()
     @Published private(set) var shuffle = false
     private var originalPositions = [Int]()
@@ -892,7 +907,7 @@ struct Deck: View {
                             let wheelCenter = 1 + (lcd + gap)/2
                             let direction: CGFloat = coverTopOnRight ? -1 : 1
                             ZStack {
-                                screen(width:wide ? lcd : 234,height:wide ? 234 : lcd)
+                                screen(width:wide ? lcd : 234,height:wide ? 234 : lcd,showClock:!wide)
                                     .offset(x:wide ? displayCenter * direction : 0,y:wide ? 0 : displayCenter)
                                 wheel.frame(width:dial,height:dial).colorInvertIfDark(dark && wheelTint == 0)
                                     .offset(x:wide ? wheelCenter * direction : 0,y:wide ? 0 : wheelCenter)
@@ -1041,9 +1056,12 @@ struct Deck: View {
                     Button("Search") { searching = false; searchLibrary() }.buttonStyle(PanelButton(primary:true))
                 }
             } else {
-                Text("Open Pod").font(.headline)
+                if !player.issueIcon.isEmpty {
+                    Image(systemName:player.issueIcon).font(.system(size:44)).foregroundStyle(.secondary)
+                }
+                Text(player.issueTitle.isEmpty ? "Open Pod" : player.issueTitle).font(.headline)
                 Text(NSLocalizedString(player.issue,comment:"")).font(.subheadline).foregroundStyle(.secondary)
-                Button("OK") { player.issue = "" }.buttonStyle(PanelButton())
+                Button("OK") { player.clearIssue() }.buttonStyle(PanelButton())
             }
         }
         .multilineTextAlignment(.center).textFieldStyle(.roundedBorder)
@@ -1102,24 +1120,26 @@ struct Deck: View {
         .disabled(busy).buttonStyle(.plain)
     }
 
-    private func screen(width:CGFloat,height:CGFloat,expanded:Bool = false) -> some View {
+    private func screen(width:CGFloat,height:CGFloat,expanded:Bool = false,showClock:Bool = true) -> some View {
         let header:CGFloat = expanded ? 32 : 23
         let contentHeight = height - 12 - header - 1
         let row:CGFloat = expanded ? max(25,contentHeight/8) : 25
-        return display(expanded:expanded,header:header,rowHeight:row,scrolls:!expanded || CGFloat(page.rows.count)*row > contentHeight + 0.5)
+        return display(expanded:expanded,showClock:showClock,header:header,rowHeight:row,scrolls:!expanded || CGFloat(page.rows.count)*row > contentHeight + 0.5)
             .padding(6).frame(width:width,height:height)
             .background(dark ? (lcd == 1 ? Color(red:0.11,green:0.18,blue:0.14) : lcd == 2 ? Color(white:0.13) : Color(red:0.07,green:0.11,blue:0.22)) : lcd == 1 ? Color(red:0.85,green:0.87,blue:0.74) : lcd == 2 ? Color(white:0.89) : Color(red:0.84,green:0.88,blue:1))
             .clipShape(RoundedRectangle(cornerRadius:expanded ? 13 : 8))
             .overlay(RoundedRectangle(cornerRadius:expanded ? 13 : 8).strokeBorder(Color(white:0.46),lineWidth:2.6))
     }
 
-    @ViewBuilder private func display(expanded:Bool,header:CGFloat,rowHeight:CGFloat,scrolls:Bool) -> some View {
+    @ViewBuilder private func display(expanded:Bool,showClock:Bool,header:CGFloat,rowHeight:CGFloat,scrolls:Bool) -> some View {
         VStack(spacing:0) {
             HStack(spacing:1) {
-                TimelineView(.everyMinute) { clock in
-                    Text(clock.date,style:.time).font(.system(size:11,weight:.bold)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                }.frame(width:51,alignment:.leading)
+                if showClock {
+                    TimelineView(.everyMinute) { clock in
+                        Text(clock.date,style:.time).font(.system(size:11,weight:.bold)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }.frame(width:51,alignment:.leading)
+                }
                 HStack(spacing:4) {
                     if page.title == "Open Pod" {
                         Image("WheelLogo").resizable().scaledToFit()
@@ -1144,11 +1164,9 @@ struct Deck: View {
             Rectangle().frame(height:1)
             if page.action == "playing", let song = player.track {
                 if player.radio {
-                    // The local radio monogram; radio has no cover art.
-                    Image(uiImage:StationTile.image(title:song.label,seed:song.id,size:600))
-                        .resizable()
-                        .scaledToFit()
-                        .id(song.id)
+                    Image(systemName:"music.note")
+                        .font(expanded ? .system(size:62) : .largeTitle)
+                        .accessibilityHidden(true)
                         .frame(maxWidth:.infinity,maxHeight:.infinity)
                 } else if showLyrics, let server {
                     CoverLyrics(player:player,server:server,song:song,artwork:artwork).frame(maxWidth:.infinity,maxHeight:.infinity)

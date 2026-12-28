@@ -86,12 +86,8 @@ import AVFoundation
             info[MPMediaItemPropertyPlaybackDuration] = player.duration
             info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = player.seconds
         }
-        // Radio shows a locally rendered station monogram; music shows its cover.
-        // A station never reuses a previously playing song's artwork.
-        let artworkImage: UIImage? = player.radio
-            ? StationTile.image(title: song.label, seed: song.id, size: 600)
-            : player.artwork
-        if let image = artworkImage {
+        // Live radio publishes text only, even after playing an album.
+        if !player.radio, let image = player.artwork {
             info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize:image.size) { _ in image }
         }
         center.nowPlayingInfo = info
