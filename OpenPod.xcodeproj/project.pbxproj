@@ -20,12 +20,12 @@
         B00000000000000000000012 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
             APPLICATION_EXTENSION_API_ONLY = YES;
             CODE_SIGN_STYLE = Automatic;
-            CURRENT_PROJECT_VERSION = 12;
+            CURRENT_PROJECT_VERSION = 3;
             GENERATE_INFOPLIST_FILE = YES;
             INFOPLIST_FILE = Widget/Info.plist;
             INFOPLIST_KEY_CFBundleDisplayName = "Open Pod";
-            MARKETING_VERSION = 1.8;
-            PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID).widget";
+            MARKETING_VERSION = 1.0;
+            PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID).playbackcontrols";
             PRODUCT_NAME = PodWidget;
             SKIP_INSTALL = YES;
             SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET";
@@ -34,12 +34,12 @@
         B00000000000000000000013 = {isa = XCBuildConfiguration; name = Release; buildSettings = {
             APPLICATION_EXTENSION_API_ONLY = YES;
             CODE_SIGN_STYLE = Automatic;
-            CURRENT_PROJECT_VERSION = 12;
+            CURRENT_PROJECT_VERSION = 3;
             GENERATE_INFOPLIST_FILE = YES;
             INFOPLIST_FILE = Widget/Info.plist;
             INFOPLIST_KEY_CFBundleDisplayName = "Open Pod";
-            MARKETING_VERSION = 1.8;
-            PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID).widget";
+            MARKETING_VERSION = 1.0;
+            PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID).playbackcontrols";
             PRODUCT_NAME = PodWidget;
             SKIP_INSTALL = YES;
             SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET";
@@ -204,10 +204,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 3;
 
 				GENERATE_INFOPLIST_FILE = YES;
-				POD_CARPLAY = NO;
+				POD_CARPLAY = YES;
                 SWIFT_OBJC_BRIDGING_HEADER = OpenPod/PodAudio.h;
                 CLANG_ENABLE_OBJC_ARC = YES;
                 POD_PLIST_NO = Info.plist;
@@ -222,7 +222,7 @@
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "$(POD_AUTO_SCENE_$(POD_CARPLAY))";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 1.8;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID)";
 
 				PRODUCT_NAME = "$(POD_NAME)";
@@ -236,10 +236,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 3;
 
 				GENERATE_INFOPLIST_FILE = YES;
-				POD_CARPLAY = NO;
+				POD_CARPLAY = YES;
                 SWIFT_OBJC_BRIDGING_HEADER = OpenPod/PodAudio.h;
                 CLANG_ENABLE_OBJC_ARC = YES;
                 POD_PLIST_NO = Info.plist;
@@ -254,7 +254,7 @@
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "$(POD_AUTO_SCENE_$(POD_CARPLAY))";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 1.8;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(POD_ID)";
 
 				PRODUCT_NAME = "$(POD_NAME)";

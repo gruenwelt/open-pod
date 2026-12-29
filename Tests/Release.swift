@@ -8,21 +8,18 @@ import XCTest
         add(photo)
     }
     func testTour() {
-        app.launchArguments=["-welcomeComplete","NO","-appearance","Light","-AppleLanguages","(en)"]
+        app.launchArguments=["-practiceWheel","-welcomeComplete","YES","-appearance","Light","-AppleLanguages","(en)"]
         app.launch()
-        XCUIDevice.shared.orientation = .portrait
-        let center = app.buttons["PracticeSelect"]
-        guard center.waitForExistence(timeout:25) else { snap("NoPracticeWheel"); XCTFail("No wheel"); return }
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout:6))
+        sleep(5)
         snap("Tour")
-        center.tap()
-        XCTAssertTrue(app.staticTexts["Volume"].waitForExistence(timeout:3))
-        app.buttons["Next"].tap()
-        XCTAssertTrue(app.staticTexts["City Lights"].exists)
-        app.buttons["Previous"].tap()
-        XCTAssertTrue(app.staticTexts["Golden Hour"].exists)
-        app.buttons["Play or pause"].tap()
-        app.buttons["Menu"].tap()
-        XCTAssertTrue(app.staticTexts["Sea Glass"].exists)
+        XCTAssertFalse(app.buttons["Demo unavailable. Try again."].exists)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        snap("TourLandscape")
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.staticTexts["Demo complete"].waitForExistence(timeout:45))
+        snap("WheelEnd")
         let done=app.buttons["FinishGuide"]
         if done.exists {done.tap()} else {app.buttons["Skip"].tap()}
         XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout:4) || app.buttons["Browse"].exists)
@@ -50,8 +47,34 @@ import XCTest
         } else { snap("NoFilters"); XCTFail("Missing Artist header") }
         XCUIDevice.shared.orientation = .portrait
     }
-    func testStore(){
-        app.launchArguments=["-welcomeComplete","YES","-appearance","Light","-AppleLanguages","(en)"]
+    func testVisualizerSettings(){
+        app.launchArguments=["-welcomeComplete","YES","-appearance","Dark","-AppleLanguages","(en)"]
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        guard app.buttons["Settings"].waitForExistence(timeout:12) else {snap("NoSettings"); XCTFail();return}
+        app.buttons["Settings"].tap()
+        let settings=app.staticTexts["Library & gestures"]
+        guard settings.waitForExistence(timeout:5) else {snap("Settings"); XCTFail();return}
+        settings.tap()
+        let radio=app.switches["Radio visualizer"]
+        let song=app.switches["Song visualizer instead of artwork"]
+        guard radio.waitForExistence(timeout:5),song.exists else {snap("Options");XCTFail();return}
+        let initial=radio.value as? String
+        let track=song.value as? String
+        radio.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+        XCTAssertNotEqual(initial, radio.value as? String)
+        XCTAssertEqual(track,song.value as? String)
+        snap("Options")
+        radio.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+        song.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+        XCTAssertNotEqual(track,song.value as? String)
+        XCTAssertEqual(initial,radio.value as? String)
+        song.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+    }
+    func testStore(){ playback(meter:true) }
+    func testStaticRadio(){ playback(meter:false) }
+    private func playback(meter:Bool){
+        app.launchArguments=["-welcomeComplete","YES","-radioMeter",meter ? "YES":"NO","-songMeter",meter ? "YES":"NO","-appearance",meter ? "Dark":"Light","-AppleLanguages","(en)"]
         app.launch()
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout:7))
@@ -71,7 +94,15 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.staticTexts["Now playing"].waitForExistence(timeout:6))
         sleep(1)
-        snap("Song")
+        snap(meter ? "SongMeter":"SongArt")
+        if !meter {
+            app.buttons["Next"].tap()
+            sleep(1)
+            snap("NextArt")
+            app.buttons["Next"].tap()
+            sleep(1)
+            snap("ThirdArt")
+        }
         XCUIDevice.shared.orientation = .landscapeLeft
         app.buttons["Radio"].tap()
         let station=app.buttons.matching(NSPredicate(format:"label CONTAINS 'Open Pod Radio' AND NOT label CONTAINS 'favorite'")).firstMatch
@@ -82,7 +113,7 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.staticTexts["Live radio"].waitForExistence(timeout:8))
         sleep(2)
-        snap("LiveMeter")
+        snap(meter ? "LiveMeter":"StaticRadio")
         app.buttons["Play or pause"].tap()
         sleep(1)
         snap("PausedMeter")

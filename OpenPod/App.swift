@@ -819,6 +819,8 @@ private struct CoverOrientation: UIViewControllerRepresentable {
 struct Deck: View {
     @State private var coverTopOnRight = false
     @AppStorage("localPlayback") private var offline = false
+    @AppStorage("radioMeter") var radioMeter = false
+    @AppStorage("songMeter") var songMeter = false
     @AppStorage("lyricsOnCover") private var showLyrics = false
     @AppStorage("showInfo") private var showInfo = true
     @AppStorage("showStars") private var showStars = false
@@ -830,7 +832,7 @@ struct Deck: View {
     @Environment(\.colorScheme) private var scheme
     private var dark:Bool { scheme == .dark }
     @ViewState private var preferences = false
-    @ViewState private var demoTour = false
+    @ViewState private var demoTour = ProcessInfo.processInfo.arguments.contains("-practiceWheel")
     @ViewState private var showAirPlay = false
     @ViewState private var prefsRevision = 0
     @ViewState private var toolsFor:Record?
@@ -869,7 +871,7 @@ struct Deck: View {
     var body: some View {
         ZStack {
             PlayerFinish(index:skin).ignoresSafeArea().allowsHitTesting(false)
-            if offline, let server {
+            if offline, !demoTour, let server {
                 OfflineShelf(player:player,server:server)
             } else if !welcomed || demoTour {
                 GeometryReader { geo in
@@ -1011,7 +1013,7 @@ struct Deck: View {
     var modalVisible: Bool { signingIn || searching || !player.issue.isEmpty }
 
     var panel: some View {
-        VStack(spacing:13) {
+        VStack(spacing:signingIn || searching ? 13 : 9) {
             if signingIn {
                 Text("Navidrome").font(.headline)
                 VStack(spacing:8) {
@@ -1060,12 +1062,14 @@ struct Deck: View {
                     Button("Search") { searching = false; searchLibrary() }.buttonStyle(PanelButton(primary:true))
                 }
             } else {
-                if !player.issueIcon.isEmpty {
-                    Image(systemName:player.issueIcon).font(.system(size:44)).foregroundStyle(.secondary)
+                HStack(spacing:8) {
+                    if !player.issueIcon.isEmpty {
+                        Image(systemName:player.issueIcon).font(.title3).foregroundStyle(.primary).accessibilityHidden(true)
+                    }
+                    Text(NSLocalizedString(player.issueTitle.isEmpty ? "Open Pod" : player.issueTitle,comment:"")).font(.headline)
                 }
-                Text(NSLocalizedString(player.issueTitle.isEmpty ? "Open Pod" : player.issueTitle,comment:"")).font(.headline)
                 Text(NSLocalizedString(player.issue,comment:"")).font(.subheadline).fixedSize(horizontal:false,vertical:true)
-                Button("OK") { player.clearIssue() }.buttonStyle(PanelButton())
+                Button("OK") { player.clearIssue() }.buttonStyle(PanelButton(primary:true))
             }
         }
         .multilineTextAlignment(.center).textFieldStyle(.roundedBorder)
@@ -1169,14 +1173,13 @@ struct Deck: View {
             if page.action == "playing", let song = player.track {
                 if !player.radio, showLyrics, let server {
                     CoverLyrics(player:player,server:server,song:song,artwork:artwork).frame(maxWidth:.infinity,maxHeight:.infinity)
-                } else if !player.radio, let artwork {
-                    AsyncImage(url:artwork) { image in image.resizable().scaledToFit() } placeholder:{
-                        PlaybackMeter(player:player)
-                    }
-                    .id(artwork)
-                    .frame(maxWidth:.infinity,maxHeight:.infinity)
-                } else {
+                } else if player.radio ? radioMeter : songMeter {
                     PlaybackMeter(player:player)
+                } else if !player.radio, let image = player.artwork {
+                    Image(uiImage:image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius:7))
+                        .padding(.vertical,4).frame(maxWidth:.infinity,maxHeight:.infinity)
+                } else {
+                    Image(systemName:"music.note").font(.system(size:54)).frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
                 if showStars,!player.radio {
                     Text(String(repeating:"★",count:min(5,max(0,song.userRating ?? 0)))+String(repeating:"☆",count:5-min(5,max(0,song.userRating ?? 0)))).font(.caption)

@@ -1,5 +1,5 @@
 import SwiftUI
-
+import WebKit
 
 enum DuoLayout {
     // Use full display proportions so neither safe areas nor the keyboard
@@ -19,117 +19,159 @@ enum DuoLayout {
     }
 }
 
-/// An isolated practice wheel. Never changes the live queue, volume or server.
+/// The offline tour uses only bundled scripts, images and sample recordings.
 struct DemoTour: View {
     let phone: Bool
     let finish: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var angle: Double?
-    @State private var index = 0
-    @State private var selected = false
-    @State private var playing = false
-    @State private var level = 5
-    @State private var hint = "Turn the wheel to browse. Press the center to select."
-    @State private var pulse = false
-    private let songs = ["Golden Hour","City Lights","Sea Glass"]
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @ViewState private var complete = false
+    @ViewState private var failed = false
+    @ViewState private var retry = 0
+    @ViewState private var ready = false
+    @ViewState private var emphasis = false
 
-    private func move(_ step:Int) {
-        if selected {
-            level = min(10,max(0,level+step))
-            hint = "Volume"
-        } else {
-            index = min(songs.count-1,max(0,index+step))
-            hint = "Press the center to select."
-        }
-    }
-
-    private func skip(_ delta:Int) {
-        index = (index + delta + songs.count) % songs.count
-        selected = true
-        hint = "Hold Previous or Next to seek."
-    }
-
-    private var display:some View {
-        VStack(spacing:9) {
-            Text("Your music. One wheel.").font(.title3.bold())
-            VStack(spacing:0) {
-                if selected {
-                    Label(songs[index],systemImage:playing ? "play.fill":"pause.fill").font(.headline)
-                    Label("Volume",systemImage:"speaker.wave.2.fill").font(.caption).padding(.top,10)
-                    ProgressView(value:Double(level),total:10).padding(.horizontal,24)
-                } else {
-                    ForEach(songs.indices,id:\.self) { i in
-                        Text(songs[i]).font(.subheadline.bold()).padding(.horizontal,10)
-                            .frame(maxWidth:.infinity,minHeight:30,alignment:.leading)
-                            .foregroundStyle(index == i ? Color.white : Color.indigo)
-                            .background(index == i ? Color.indigo : Color.clear)
-                    }
+    private func header() -> some View {
+        let highlight = complete && !failed
+        return HStack {
+            Image("WheelLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width:24,height:31)
+                .foregroundStyle(.primary)
+                .accessibilityHidden(true)
+            Text("Open Pod").bold().lineLimit(1).minimumScaleFactor(0.8)
+            Spacer()
+            Button(action:finish) {
+                HStack(spacing:6) {
+                    if highlight { Image(systemName:"checkmark").accessibilityHidden(true) }
+                    Text(highlight ? LocalizedStringKey("Done") : LocalizedStringKey("Skip"))
+                        .fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.8).frame(minWidth:44)
                 }
-            }.frame(maxWidth:.infinity,minHeight:98).foregroundStyle(.indigo)
-                .background(Color(red:0.84,green:0.88,blue:1),in:RoundedRectangle(cornerRadius:10))
-                .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(.gray,lineWidth:2))
-            Text(LocalizedStringKey(hint)).font(.subheadline).multilineTextAlignment(.center)
-                .frame(minHeight:42).accessibilityIdentifier("WheelHint")
-        }.frame(maxWidth:330)
-    }
-
-    private var dial:some View {
-        ZStack {
-            WheelFace()
-            Circle().trim(from:0.04,to:0.27).stroke(.indigo,lineWidth:4)
-                .frame(width:190,height:190).rotationEffect(.degrees(pulse ? 165 : -35))
-                .opacity(angle == nil ? 0.75 : 0)
-                .allowsHitTesting(false)
-                .onAppear { if !reduceMotion { withAnimation(.easeInOut(duration:2).repeatForever(autoreverses:true)) { pulse = true } } }
-            Button { selected = false; hint = "Turn the wheel to browse. Press the center to select." } label: { WheelMark(kind:.menu) }
-                .offset(y:-121).accessibilityLabel("Menu")
-            Button { skip(-1) } label: { WheelMark(kind:.previous) }.offset(x:-121).accessibilityLabel("Previous")
-            Button { skip(1) } label: { WheelMark(kind:.next) }.offset(x:121).accessibilityLabel("Next")
-            Button { selected = true; playing.toggle(); hint = "Play or pause" } label: { WheelMark(kind:.playPause) }
-                .offset(y:121).accessibilityLabel("Play or pause")
-            Button {
-                selected = true
-                playing = true
-                hint = "Turn for volume. Press Menu to go back."
-            } label: {
-                Circle().fill(.linearGradient(colors:[.white,Color(white:0.82)],startPoint:.top,endPoint:.bottom))
-                    .overlay(Circle().stroke(.gray.opacity(0.7))).frame(width:72,height:72)
-            }.accessibilityLabel("Select").accessibilityIdentifier("PracticeSelect")
-        }.frame(width:272,height:272).buttonStyle(.plain)
-        .simultaneousGesture(DragGesture(minimumDistance:6).onChanged { v in
-            let x = v.location.x-136, y = v.location.y-136
-            guard hypot(x,y)>55 else { angle = nil; return }
-            let a = Double(atan2(y,x))
-            guard let last = angle else { angle = a; return }
-            let change = atan2(sin(a-last),cos(a-last))
-            if abs(change)>0.26 { move(change > 0 ? 1 : -1); angle = a }
-        }.onEnded { _ in angle = nil })
-        .accessibilityElement(children:.contain)
-        .accessibilityAdjustableAction { move($0 == .increment ? 1 : -1) }
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityIdentifier("FinishGuide")
+            .tint(highlight ? Color(red:0.06,green:0.45,blue:0.26) : .accentColor)
+            .overlay {
+                if highlight {
+                    Capsule().stroke(.green,lineWidth:2.5).padding(-5)
+                        .scaleEffect(emphasis ? 1.10 : 1)
+                        .allowsHitTesting(false)
+                }
+            }
+            .task(id:highlight) {
+                emphasis = false
+                guard highlight else { return }
+                if voiceOver {
+                    UIAccessibility.post(notification:.announcement,argument:NSLocalizedString("Demo complete",comment:""))
+                }
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration:0.55).repeatCount(5,autoreverses:true)) { emphasis = true }
+            }
+        }
+        .padding(.horizontal,36)
+        .padding(.top,10)
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let wide = geo.size.width > geo.size.height
-            let layout = wide ? AnyLayout(HStackLayout(spacing:14)) : AnyLayout(VStackLayout(spacing:12))
-            let side = min(272,max(150,wide ? min(geo.size.width*0.43,geo.size.height-82) : geo.size.height-295))
-            ScrollView {
-                VStack(spacing:10) {
-                    HStack {
-                        Image("WheelLogo").resizable().scaledToFit().frame(width:22,height:27)
-                        Text("Open Pod").bold()
-                        Spacer()
-                        Button("Done",action:finish).buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-                            .frame(minHeight:44).accessibilityIdentifier("FinishGuide")
+        VStack(spacing:6) {
+            header()
+            if failed {
+                Spacer()
+                Button("Demo unavailable. Try again.") {
+                    complete = false
+                    failed = false
+                    ready = false
+                    retry += 1
+                }
+                Spacer()
+            } else {
+                PlayerPreview(phone:phone, dark:true,
+                              complete:$complete, failed:$failed, ready:$ready)
+                    .id(retry)
+                    .allowsHitTesting(false)
+                    .overlay { if !ready { ProgressView() } }
+                    .task(id:retry) {
+                        try? await Task.sleep(for:.seconds(35))
+                        if !Task.isCancelled && !ready { failed = true }
                     }
-                    layout {
-                        display
-                        dial.scaleEffect(side/272).frame(width:side,height:side)
-                    }
-                    Text("Demo privacy notice").font(.caption2).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center).frame(maxWidth:540)
-                }.padding(.horizontal,16).padding(.vertical,8).frame(maxWidth:.infinity,minHeight:geo.size.height)
-            }.scrollBounceBehavior(.basedOnSize)
+                if complete {
+                    Label("Demo complete",systemImage:"checkmark.circle.fill")
+                        .font(.headline).foregroundStyle(.green).padding(.vertical,8)
+                }
+            }
         }
+        .frame(maxWidth:.infinity,maxHeight:.infinity)
+        .background(Color(.systemBackground))
+    }
+}
+
+private struct PlayerPreview: UIViewRepresentable {
+    let phone, dark: Bool
+    @Binding var complete: Bool
+    @Binding var failed: Bool
+    @Binding var ready: Bool
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        var state: PlayerPreview
+        init(_ state:PlayerPreview) { self.state = state }
+        func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage) {
+            guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
+                  let event = message.body as? String else { return }
+            if event == "coverFinished" { state.complete = true }
+            if event == "unavailable" { state.failed = true }
+        }
+        func webView(_ view:WKWebView, decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void) {
+            let url = action.request.url
+            decisionHandler(url?.isFileURL == true && url?.lastPathComponent == "tour.html" ? .allow : .cancel)
+        }
+        func webView(_ view:WKWebView,didFinish navigation:WKNavigation!) {
+            state.sync(view)
+            view.evaluateJavaScript("typeof window.setDuoDisplay === 'function' && window.openPodGuideVersion === 2") { result,_ in
+                if result as? Bool == true { self.state.ready = true } else { self.state.failed = true }
+            }
+        }
+        func webViewWebContentProcessDidTerminate(_ view:WKWebView) { state.failed = true }
+        func webView(_ view:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error) { state.failed=true }
+        func webView(_ view:WKWebView,didFail navigation:WKNavigation!,withError error:Error) { state.failed=true }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context:Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        let literal = String(decoding: (try? JSONEncoder().encode(language)) ?? Data(), as: UTF8.self)
+        config.userContentController.addUserScript(WKUserScript(source:"window.tourLanguage = \(literal);", injectionTime:.atDocumentStart, forMainFrameOnly:true))
+        config.allowsInlineMediaPlayback = true
+        config.userContentController.add(context.coordinator,name:"tour")
+        let view = WKWebView(frame:.zero,configuration:config)
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.scrollView.backgroundColor = .clear
+        view.navigationDelegate = context.coordinator
+        view.scrollView.isScrollEnabled = false
+        if let folder = Bundle.main.url(forResource:"Tour",withExtension:"bundle") {
+            view.loadFileURL(folder.appendingPathComponent("tour.html"),allowingReadAccessTo:folder)
+        } else {
+            DispatchQueue.main.async { failed = true }
+        }
+        return view
+    }
+    func sync(_ view:WKWebView) {
+        view.callAsyncJavaScript(
+            "window.setDuoDisplay?.(false, dark, 'intro', phone)",
+            arguments:["dark":dark,"phone":phone],
+            in:nil, in:.page, completionHandler:nil
+        )
+    }
+    func updateUIView(_ view:WKWebView,context:Context) {
+        context.coordinator.state=self
+        if !view.isLoading { sync(view) }
+    }
+    static func dismantleUIView(_ view:WKWebView,coordinator:Coordinator) {
+        view.configuration.userContentController.removeScriptMessageHandler(forName:"tour")
+        view.stopLoading()
+        view.evaluateJavaScript("window.stopTour?.()")
     }
 }

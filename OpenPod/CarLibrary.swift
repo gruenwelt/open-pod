@@ -77,8 +77,8 @@ private struct AlbumAction {
     let detail: String?
 }
 
-/// CarPlay browser. Public templates only: a tab bar with Home, Recents,
-/// Search and Library, system lists/details, and the shared Now Playing
+/// CarPlay browser. Public templates only: a tab bar with Home, Library
+/// and Radio, system lists/details, and the shared Now Playing
 /// template. Playback still goes through the same Player as the phone UI.
 @MainActor final class CarBrowser: NSObject, CPTabBarTemplateDelegate, @preconcurrency CPNowPlayingTemplateObserver, CPSearchTemplateDelegate {
     let interface: CPInterfaceController

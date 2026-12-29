@@ -4,17 +4,19 @@ A SwiftUI player for Navidrome on iPhone. Use the click wheel in portrait, then 
 
 [Website and demo](https://open-pod.de/#demo) · [Guide](Guide.md) · [Privacy](https://open-pod.de/privacy.html) · [Support](https://open-pod.de/support.html)
 
+On CarPlay, open Home for recent songs and stations, Library for downloads and playlists, or Radio to tune in. Use Siri to play favorites. In Settings → Library & gestures, choose whether to show a visualizer for radio or songs. Open Pod is free of ads.
+
 ## Privacy
 
 The app has no advertising or analytics SDK. The demo uses a public sample login with no administrative permissions. Switching to your server cancels demo requests. Your login is stored in the iOS Keychain. Hosting services may keep connection and error logs. Read the [privacy policy](https://open-pod.de/privacy.html) for the scope of the five-minute cleanup.
 
 ## Build
 
-Open `OpenPod.xcodeproj` in Xcode and run the OpenPod scheme on an iPhone simulator. The project targets iOS 17 and later and uses Apple frameworks without package dependencies. For a device build, select your signing team. Use your own registered bundle identifier for a fork.
+Open `OpenPod.xcodeproj` in Xcode and run the OpenPod scheme on an iPhone simulator. The project targets iOS 17 and later and uses Apple frameworks without package dependencies. For a device build, select your signing team. CarPlay Audio needs an approved identifier. Set POD_CARPLAY to NO to build a fork without the entitlement. Use your own registered bundle identifier for a fork.
 
 ## Listen
 
-The first launch offers a guided preview with three bundled recordings. It works offline. Skip it at any time or replay it from Settings → Support → Show demo. The preview does not use your personal library or credentials.
+The first launch offers a guided offline click wheel demo. Tap Skip or Done to finish or replay it from Settings → Support → Show demo. The preview does not use your personal library or credentials.
 
 After the tour, the native player uses a public demo login unless you have a saved server or explicitly disconnected. Try **Radio → Open Pod Radio** to hear the live stream. The demo server is read-only. Search terms, playlists, ratings and favorites stay on your device. Temporary demo edits reset when the session ends.
 

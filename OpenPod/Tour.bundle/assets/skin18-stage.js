@@ -60,11 +60,10 @@
   if(!manual)pick(0,0);
   if(!dialog.querySelector('fieldset'))controls(dialog.querySelector('.finish-list'));
   show();dialog.showModal()
- },guide(t){
+ },guide(){
   if(manual)return;
-  const on=!motion.matches&&t>=2&&t<12;
-  demo.classList.toggle('painted',on);
-  if(on){const k=t<5?0:t<8?1:2;apply(demo,[4,41,42][k],[0,11,12][k])}
+  demo.classList.add('painted');
+  apply(demo,6,11);
  }};
  if(stage){
   controls(stage.querySelector('.finish-list'));show();

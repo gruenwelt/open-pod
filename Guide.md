@@ -4,13 +4,13 @@ On a regular iPhone, use the click wheel in portrait and rotate to landscape for
 
 On iPhone Duo, the wheel stays on the cover in either orientation. Unfold to see the library. Open **Settings** from the wheel menu or tap the gear in the library.
 
-On first launch, watch the click wheel select a song and open Track tools. Unfold iPhone Duo when prompted to continue on the inside display, or tap **Skip** to go straight to the native player.
+On first launch, watch the click wheel move through the sample library, select a song and adjust volume. The tour keeps the Arcade skin and red wheel on both devices. Tap **Skip** at any time or **Done** at the end. Replay it in Settings → Support → Show demo.
 
 New installs start with the shared demo library. Choose **Settings → Change server** to enter your own server address, username and password. Your saved login takes priority on future launches. **Disconnect** leaves the player signed out.
 
-The inside tour demonstrates the player, library, radio and Settings. Use the arrows to revisit or skip a step, pause to look around, or tap the gear below the player to jump to Settings. The settings shown are examples. They leave your preferences and server untouched.
+Under **Settings → Library & gestures → Now playing**, enable the visualizer separately for radio or songs. By default radio shows a note and songs display their cover when available. Lyrics take priority. Bars use measured levels where available and a repeating pattern otherwise. Reduce Motion stops the animation.
 
-When the tour finishes, **Done** turns green with a checkmark. Tap it to leave or try the player with the public demo library. The guided preview resets when you close it. Demo changes stay on your device. Open Pod Radio streams the three original samples from the demo server. Switching to a personal server ends the demo session. To watch again, choose **Settings → Support → Show demo**.
+On CarPlay, Home shows recent music and radio. Use Library for your collection, favorites and downloads. Select Radio for stations. Available controls vary with the car and iOS. Use Settings → Siri & widgets for voice commands and Home Screen controls.
 
 Under **Settings → Theme → Appearance**, choose System (the default), Light or Dark. **Settings → About → Rate Open Pod** opens the review page on App Store installations. Version, privacy and license details are at the bottom of Settings.
 

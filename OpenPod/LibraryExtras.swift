@@ -3,6 +3,8 @@ import SwiftUI
 struct LibraryOptions: View {
     @AppStorage("leftGesture") var left = "Play next"
     @AppStorage("rightGesture") var right = "Playlist"
+    @AppStorage("radioMeter") var radioMeter = false
+    @AppStorage("songMeter") var songMeter = false
     @AppStorage("lyricsOnCover") var cover = false
     @AppStorage("showInfo") var info = true
     @AppStorage("showStars") var stars = false
@@ -27,6 +29,8 @@ struct LibraryOptions: View {
                 Toggle("Most played",isOn:$popular)
             }
             Section("Now playing") {
+                Toggle("Radio visualizer",isOn:$radioMeter)
+                Toggle("Song visualizer instead of artwork",isOn:$songMeter)
                 Toggle("Show song details",isOn:$info)
                 Toggle("Show rating stars",isOn:$stars)
                 Toggle("Show server lyrics instead of artwork",isOn:$cover)

@@ -1,7 +1,5 @@
 # Open Pod artwork
 
-The [Icon Composer project](../OpenPod/AppIcon.icon) contains the Home Screen source. The two PNG exports here show the default and dark appearances. The [in-app template](../OpenPod/Assets.xcassets/WheelLogo.imageset/Duo.svg) uses the system foreground color.
+The Light and Dark SVGs in Source define the two icon appearances. The 1024 px exports are in the [app icon catalog](../OpenPod/Assets.xcassets/AppIcon.appiconset). The app toolbar uses a monochrome template of the same Duo shape for contrast. The website uses the full icon in its header, footer and shortcuts.
 
-[Website/Logo.svg](Website/Logo.svg) is the folded Duo mark for the header and footer. It inherits the website accent color. The two top buttons and the side button share a 2-unit stroke and a 0.8-unit gap from the frame.
-
-[Website/assets/sound.svg](Website/assets/sound.svg) is the two-ring favicon. The Website folder also contains its platform exports, manifest, pinned tab, Windows tile configuration, social preview and the screenshots featured on the homepage. These files are outside the iPhone app target.
+The demo covers in the asset catalog apply only to the Open Pod sample tracks. Personal libraries keep their own artwork.

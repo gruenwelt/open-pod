@@ -16,6 +16,9 @@ Open Pod is an open-source music player for your Navidrome server. Scroll throug
 
 Turn your iPhone sideways or unfold your iPhone Duo. The same song keeps playing. Browse artists and albums side by side, sort the track list, or tap a heart to save a favorite.
 
+• Open Home, Library or Radio on CarPlay.
+• Ask Siri to shuffle music or play favorites.
+• Switch on separate visualizers for music and radio.
 • Find your next song by artist, album, genre or title.
 • Browse internet radio by country and save favorite stations.
 • Make playlists, shuffle the queue and set a sleep timer.
@@ -31,7 +34,7 @@ Explore the guide offline. Play the three sample songs and Open Pod Radio with t
 
 ## Keywords
 
-music,streaming,self-hosted,offline,playlist,lyrics,album,library,retro,server,subsonic
+radio,carplay,siri,no ads,music,streaming,offline,playlist,lyrics,album,library,retro,subsonic
 
 ## Store links
 

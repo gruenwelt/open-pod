@@ -11,6 +11,18 @@ import XCTest
         app.launchArguments=["-welcomeComplete","YES","-appearance",look,"-AppleLanguages","(en)","-playerFinish","0"]
         app.launch()
     }
+    func testSiri(){
+        start("Dark")
+        XCUIDevice.shared.orientation = .portrait
+        guard app.buttons["Settings"].waitForExistence(timeout:12) else {XCTFail();return}
+        app.buttons["Settings"].tap()
+        let siri=app.staticTexts["Siri & widgets"]
+        guard siri.waitForExistence(timeout:6) else {snap("Settings");XCTFail();return}
+        if !siri.isHittable { app.swipeUp() }
+        siri.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label CONTAINS 'Shuffle music in'")).firstMatch.waitForExistence(timeout:5))
+        snap("Siri")
+    }
     func testCover(){
         for look in ["Light","Dark"] {
             start(look)

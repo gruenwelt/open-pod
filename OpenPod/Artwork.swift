@@ -19,6 +19,10 @@ import CryptoKit
         return folder.appendingPathComponent(name)
     }
     func cached(_ song:Record,on server:Server,size:Int = 600) -> UIImage? {
+        if server.isDemo, (song.coverArt ?? "").isEmpty,
+           let name = ["Golden Hour":"GoldenHour","City Lights":"CityLights","Sea Glass":"SeaGlass"][song.label] {
+            return UIImage(named:name)
+        }
         let key = identifier(song,server,size)
         if let image = images.object(forKey:key as NSString) { return image }
         guard let data = try? Data(contentsOf:file(key)), let image = UIImage(data:data) else { return nil }
