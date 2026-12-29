@@ -2,7 +2,7 @@
 
 ## Subtitle
 
-Your library, one click wheel
+Music, Radio, one click wheel
 
 ## Promotional text
 
@@ -14,7 +14,7 @@ Your music. One wheel.
 
 Open Pod is an open-source music player for your Navidrome server. Scroll through albums with a turn of your thumb, feel each step through the wheel, and press the center to play.
 
-Turn your iPhone sideways or unfold your iPhone Duo. The same song keeps playing. Browse artists and albums side by side, sort the track list, or tap a heart to save a favorite.
+Turn your iPhone sideways or unfold your iPhone Duo to uncover your library. Browse artists and albums side by side, sort the track list, or tap a heart to save a favorite.
 
 • Open Home, Library or Radio on CarPlay.
 • Ask Siri to shuffle music or play favorites.
