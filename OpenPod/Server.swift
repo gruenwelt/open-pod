@@ -138,10 +138,9 @@ struct ConnectionIssue: LocalizedError {
 struct Server: Codable {
     let address, user, password: String
 
-    // Public, non-admin account restricted to the Open Pod sample library.
-    // The website, App Review and personal accounts have separate logins.
-    static let demoAddress = "https://open-pod.de/demo-music"
-    static var demo: Server { try! Server(demoAddress,"demo","OpenPod-Demo-2026") }
+    // A reserved identity for bundled content. Old demo accounts also use the local catalog.
+    static let demoAddress = "https://offline.invalid"
+    static var demo: Server { try! Server(demoAddress,"demo","local-sample") }
     private enum CodingKeys:String,CodingKey { case address,user,password,usesAPIKey }
     var usesAPIKey:Bool?
     private let local = DemoLibrary()
@@ -154,7 +153,7 @@ struct Server: Codable {
             UserDefaults.standard.removeObject(forKey:prefix+scope)
         }
     }
-    var isDemo: Bool { address.lowercased() == Self.demoAddress }
+    var isDemo: Bool { address.lowercased() == Self.demoAddress || address.lowercased() == "https://open-pod.de/demo-music" }
 
     init(_ address: String, _ user: String, _ password: String, apiKey:Bool = false) throws {
         let raw = address.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -190,6 +189,11 @@ struct Server: Codable {
     var scope:String { SHA256.hash(data:Data((address+"\n"+user).utf8)).map { String(format:"%02x",$0) }.joined() }
     var library:String { UserDefaults.standard.string(forKey:"folder."+scope) ?? "" }
     func url(_ method: String, _ args: [String:String] = [:], at endpoint:String? = nil) -> URL {
+        if isDemo {
+            if method == "getCoverArt" { return DemoLibrary.art }
+            if method == "stream" || method == "download" { return DemoLibrary.audio(args["id"] ?? "") }
+            return URL(string:"about:blank")!
+        }
         var args = args
         if ["search3","getArtists","getAlbumList2","getRandomSongs","getStarred2"].contains(method), !library.isEmpty {
             args["musicFolderId"] = library
@@ -244,16 +248,12 @@ struct Server: Codable {
         }
     }
     func read(_ method:String,_ args:[String:String]) async throws -> Reply {
+        if isDemo { return try await local.request(self,method,args) }
         var request = URLRequest(url:url(method,args))
         request.timeoutInterval = 20
         let (data,response) = try await sessionForRequests.data(for:request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard isDemo else { return try Self.decode(data,code) }
-        // The original sample recordings still use the joined spelling in their tags.
-        let catalog = String(decoding:data,as:UTF8.self)
-            .replacingOccurrences(of:"\"openPod Studio\"",with:"\"Open Pod Studio\"")
-            .replacingOccurrences(of:"\"openPod Sessions\"",with:"\"Open Pod Sessions\"")
-        return try Self.decode(Data(catalog.utf8),code)
+        return try Self.decode(data,code)
     }
     func post(_ method:String,_ args:[String:String],_ key:String,_ ids:[String]) async throws {
         if isDemo {

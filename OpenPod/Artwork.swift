@@ -21,6 +21,7 @@ import CryptoKit
     func cached(_ song:Record,on server:Server,size:Int = 600) -> UIImage? {
         if let key = song.coverArt,key.hasPrefix("stationLogo."+server.scope+"."),
            let data = UserDefaults.standard.data(forKey:key) { return UIImage(data:data) }
+        if server.isDemo, song.coverArt == "demo-radio" { return UIImage(contentsOfFile:DemoLibrary.art.path) }
         if server.isDemo, (song.coverArt ?? "").isEmpty,
            let name = ["Golden Hour":"GoldenHour","City Lights":"CityLights","Sea Glass":"SeaGlass"][song.label] {
             return UIImage(named:name)

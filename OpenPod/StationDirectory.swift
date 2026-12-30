@@ -65,15 +65,15 @@ enum RadioFolder: Equatable, Identifiable {
         if let ids = prefs.stringArray(forKey:"recentRadio."+scope) { return ids }
         return prefs.string(forKey:"lastRadio."+scope).map { [$0] } ?? []
     }
-    static func folders(_ stations:[Reply.Radio],recent:[String] = []) -> [Self] {
+    static func folders(_ stations:[Reply.Radio],recent:[String] = [],showAll:Bool = false) -> [Self] {
         let show = stations.contains { recent.contains($0.id) }
-        return (show ? [Self.recent, .favorites] : [.favorites]) + Reply.Radio.countries(stations).map(Self.country)
+        return (show ? [Self.recent, .favorites] : [.favorites]) + (showAll ? [] : Reply.Radio.countries(stations).map(Self.country))
     }
 
-    func stations(in all:[Reply.Radio], favorites:Set<String>,recent:[String] = []) -> [Reply.Radio] {
+    func stations(in all:[Reply.Radio], favorites:Set<String>,recent:[String] = [],showAll:Bool = false) -> [Reply.Radio] {
         switch self {
         case .recent: return recent.compactMap { id in all.first { $0.id == id } }
-        case .root: return all.filter { $0.info.code == nil }
+        case .root: return showAll ? all : all.filter { $0.info.code == nil }
         case .favorites: return all.filter { favorites.contains($0.id) }
         case .country(let code): return all.filter { $0.info.code == code }
         }

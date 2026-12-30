@@ -10,3 +10,7 @@ PodChecks.xcodeproj/
 *.xcarchive/
 *.p8
 *.mobileprovision
+
+# macOS metadata on network volumes
+._*
+.AppleDouble/

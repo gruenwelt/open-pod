@@ -316,8 +316,26 @@
 "Radio visualizer" = "Radiovisualisatie";
 "Song visualizer instead of artwork" = "Visualisatie in plaats van albumhoes";
 "Choose your library" = "Kies je bibliotheek";
-"Connect to demo server" = "Verbind met demoserver";
-"Use my Navidrome server" = "Mijn Navidrome-server gebruiken";
+"Virtual demo server" = "Virtuele demoserver";
+"Connect your own server" = "Eigen server verbinden";
 "No thanks" = "Nee, bedankt";
 "You can connect later in Settings." = "Je kunt later verbinden via Instellingen.";
-"Demo privacy notice" = "De rondleiding is offline. De optionele demo gebruikt open-pod.de voor muziek en radio. De host kan verzoeken en IP-adressen vastleggen.";
+"Offline demo details" = "Ontdek drie nummers en een gesimuleerde radiozender. Alles speelt af vanuit de app zonder internet.";
+
+"Library layout" = "Bibliotheekindeling";
+
+"Classic" = "Klassiek";
+
+"Classic Reimagined" = "Klassiek vernieuwd";
+"Contemporary" = "Modern";
+"Random Albums" = "Willekeurige albums";
+"Favourite Songs" = "Favoriete nummers";
+"Favourite Radio" = "Favoriete zenders";
+"Download All Recently Added" = "Alle recent toegevoegde nummers downloaden";
+"Library views" = "Bibliotheekweergaven";
+"Radio grouping" = "Zenders groeperen";
+"By country" = "Per land";
+"Show all" = "Alles tonen";
+"List" = "Lijst";
+"Icons" = "Symbolen";
+"Radio discovery" = "Radiozenders ontdekken";

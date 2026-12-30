@@ -51,7 +51,7 @@ struct RadioDiscovery:View {
                         NavigationLink {
                             List {
                                 RadioSongDetails(song:song,server:server,player:player,canSave:false,close:{dismiss()})
-                                if !song.shazam, player.radio, player.playing, player.track?.label == song.station,
+                                if !server.isDemo, !song.shazam, player.radio, player.playing, player.track?.label == song.station,
                                    RadioSong.broadcast(player.radioNowPlaying,station:song.station)?.caption == song.caption {
                                     NavigationLink("Verify with Shazam") {
                                         RadioDiscovery(panel:.identify,player:player,server:server,verifying:song)
@@ -65,7 +65,7 @@ struct RadioDiscovery:View {
                             }
                         }.swipeActions { Button("Delete",role:.destructive) { library.remove(song) } }
                     }
-                    NavigationLink("Radio sync") { RadioSyncSettings() }
+                    if !server.isDemo { NavigationLink("Radio sync") { RadioSyncSettings() } }
                 } else {
                     if player.radio,let station = player.track { NavigationLink("Create Siri Shortcut") { ShortcutHelp(kind:"Station",name:station.label) } }
                     if let match {
@@ -77,7 +77,7 @@ struct RadioDiscovery:View {
                             ProgressView()
                             Text("Identifying with Shazam…").accessibilityIdentifier("RadioListening")
                         }
-                    } else if current {
+                    } else if server.isDemo { EmptyView() } else if current {
                         Button(broadcast == nil ? "Identify with Shazam" : "Verify with Shazam") { beginRecognition() }
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("RadioIdentify")
@@ -106,7 +106,7 @@ struct RadioDiscovery:View {
         .task(id:run) { if run > 0 { await identify() } }
     }
     private func beginRecognition() {
-        guard !working else { return }
+        guard !server.isDemo, !working else { return }
         message = ""
         working = true
         run += 1

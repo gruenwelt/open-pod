@@ -3,6 +3,53 @@ import AVFoundation
 @testable import OpenPod
 
 final class StorageChecks:XCTestCase {
+    @MainActor func testVirtualServer() async throws {
+        let demo = Server.demo
+        let songs = try await demo.allSongs()
+        XCTAssertEqual(songs.count,3)
+        for song in songs {
+            let url = Media.shared.stream(demo,song)
+            XCTAssertTrue(url.isFileURL)
+            let playable = try await AVURLAsset(url:url).load(.isPlayable)
+            XCTAssertTrue(playable)
+        }
+        let stations = try await demo.radioStations()
+        let station = try XCTUnwrap(stations.first)
+        XCTAssertEqual(URL(string:station.streamUrl)?.scheme,"openpod-demo")
+        XCTAssertNotNil(ArtworkLoader.shared.cached(station.record,on:demo))
+        XCTAssertEqual(demo.url("ping").scheme,"about")
+        let search = try await demo.get("search3",["query":"Glass"])
+        XCTAssertEqual(search.searchResult3?.song?.map(\.label),["Sea Glass"])
+    }
+    func testLayoutMigration() {
+        let defaults = UserDefaults.standard
+        let key = "contemporaryLibrary"
+        let old = defaults.object(forKey:key)
+        defer { defaults.set(old,forKey:key) }
+        defaults.set(true,forKey:key)
+        XCTAssertEqual(LibraryLayout.initial,.reimagined)
+        defaults.set(false,forKey:key)
+        XCTAssertEqual(LibraryLayout.initial,.classic)
+    }
+    func testDiscoveryRows() {
+        let songs = (0..<652).map { Record(id:String($0),artist:"Artist "+String($0%12),album:"Album",albumId:String($0/10)) }
+        let seed = UUID()
+        let rows = LibraryLayout.discovery(songs,seed:seed)
+        XCTAssertEqual(rows.artists.count,12)
+        XCTAssertEqual(Set(rows.albums.compactMap(\.albumId)).count,24)
+        XCTAssertEqual(rows.albums.map(\.id),LibraryLayout.discovery(songs,seed:seed).albums.map(\.id))
+        XCTAssertNotEqual(rows.albums.map(\.id),LibraryLayout.discovery(songs,seed:UUID()).albums.map(\.id))
+        XCTAssertTrue(LibraryLayout.discovery([],seed:seed).artists.isEmpty)
+    }
+    func testRecentTracksKeepSongsFromSameAlbum() {
+        let songs = (1...26).map { day in
+            Record(id:String(day),album:"Album",created:String(format:"2026-01-%02dT12:00:00Z",day))
+        }
+        let history = ["1","2","99"].map { Record(id:$0,played:"2026-02-01T10:00:00Z") }
+        let rows = LibraryLayout.recentTracks(songs,history:history)
+        XCTAssertEqual(Set(rows.played.map(\.id)),["1","2"])
+        XCTAssertEqual(rows.added.map(\.id), (3...26).reversed().map(String.init))
+    }
     func testShortcutLookup() throws {
         let stations = ["Barba Radio", "Barba Radio Deutschpop"]
         XCTAssertEqual(try ShortcutLookup.match(stations,"barba radio") { $0 }, stations[0])
@@ -30,8 +77,8 @@ final class StorageChecks:XCTestCase {
     }
 
     @MainActor func testDeliveryAndBackup() async throws {
-        let s = Server.demo, m = Media.shared, p = Options.store
-        let tracks = try await s.allSongs()
+        let s = try Server("https://fixture.invalid",UUID().uuidString,"fixture"), m = Media.shared, p = Options.store
+        let tracks = try await Server.demo.allSongs()
         let song = try XCTUnwrap(tracks.first { !m.saved(s,$0) && !FileManager.default.fileExists(atPath:m.file(s,$0,true).path) })
         let keys = ["cacheAudio","waitForCache","localPlayback"]
         let previous = keys.map { p.object(forKey:$0) }
@@ -46,6 +93,8 @@ final class StorageChecks:XCTestCase {
         XCTAssertEqual(m.stream(s,song).scheme,"https")
         p.set(true,forKey:"cacheAudio")
         p.set(true,forKey:"waitForCache")
+        try FileManager.default.createDirectory(at:temp.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try FileManager.default.copyItem(at:DemoLibrary.audio(song.id),to:temp)
         let item = try await m.playbackItem(s,song)
         XCTAssertEqual((item.asset as? AVURLAsset)?.url,temp)
         let playable = try await item.asset.load(.isPlayable)
@@ -60,8 +109,9 @@ final class StorageChecks:XCTestCase {
         XCTAssertTrue(m.keptSongs(s).contains { $0.id == song.id })
         XCTAssertFalse(m.saved(s,song))
         try m.unkeep(s,song)
-        try await m.save(s,song)
         let original = m.file(s,song,false)
+        try FileManager.default.copyItem(at:temp,to:original)
+        try JSONEncoder().encode(song).write(to:original.deletingPathExtension().appendingPathExtension("json"))
         XCTAssertEqual(m.stream(s,song),original)
         XCTAssertTrue(try Data(contentsOf:original) == Data(contentsOf:temp))
         let doc = try PersonalDocument(server:s,player:Player.shared)
@@ -101,5 +151,115 @@ final class CloudChecks:XCTestCase {
             }
             XCTFail("No cross-device arrival within 90 seconds")
         }
+    }
+}
+
+extension StorageChecks {
+    func testSongColumns() {
+        for names in [["Song","Artist"],["Song","Time","Artist","Album"],["Song","Time","Artist","Album","Genre"]] {
+            for width:CGFloat in [180,360,760] {
+                let model=SongColumns(names:names,width:width)
+                let sizes=model.widths(Data())
+                for i in 0..<(names.count-1) {
+                    for delta:CGFloat in [-900,15,900] {
+                        let moved=model.moved(sizes,at:i,by:delta)
+                        XCTAssertEqual(moved.reduce(0,+),width,accuracy:0.001)
+                        let restored=model.widths(model.encode(moved))
+                        for j in names.indices {
+                            XCTAssertGreaterThanOrEqual(moved[j]+0.001,model.minimum[j])
+                            XCTAssertEqual(restored[j],moved[j],accuracy:0.001)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension StorageChecks {
+    func testRadioGrouping() {
+        let stations = ["DE_One","US_Two","Three"].map { Reply.Radio(id:$0,name:$0,streamUrl:"") }
+        let folders = RadioFolder.folders(stations)
+        XCTAssertTrue(folders.contains(.country("DE")))
+        XCTAssertTrue(folders.contains(.country("US")))
+        XCTAssertEqual(RadioFolder.root.stations(in:stations,favorites:[]).map(\.id),["Three"])
+        XCTAssertEqual(RadioFolder.folders(stations,recent:["Three"],showAll:true),[.recent,.favorites])
+        XCTAssertEqual(RadioFolder.root.stations(in:stations,favorites:[],showAll:true).map(\.id),stations.map(\.id))
+        XCTAssertEqual(RadioFolder.favorites.stations(in:stations,favorites:["DE_One"],showAll:true).map(\.id),["DE_One"])
+    }
+}
+
+extension StorageChecks {
+    func testRadioDirectory() throws {
+        let request=BrowserStation.request(name:"a & b",country:"DE",tag:"pop",offset:0)
+        let url=try XCTUnwrap(request.url)
+        XCTAssertEqual(url.host,"all.api.radio-browser.info")
+        XCTAssertNil(request.value(forHTTPHeaderField:"Authorization"))
+        let fields=try XCTUnwrap(URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems)
+        XCTAssertEqual(fields.first { $0.name=="name" }?.value,"a & b")
+        XCTAssertEqual(fields.first { $0.name=="countrycode" }?.value,"DE")
+        let data=Data(#"{"stationuuid":"123","name":"Example","url":"https://example.org/live","url_resolved":"https://example.org/2","countrycode":"DE","homepage":"https://example.org"}"#.utf8)
+        let item=try JSONDecoder().decode(BrowserStation.self,from:data)
+        XCTAssertEqual(item.draft?.name,"DE_Example")
+        XCTAssertTrue(item.exists(in:["https://example.org/2"]))
+        XCTAssertFalse(item.exists(in:[]))
+        XCTAssertNil(BrowserStation.web("file:///example"))
+        XCTAssertNil(BrowserStation.web("https://user:pass@example.org"))
+    }
+}
+
+extension StorageChecks {
+    @MainActor func testStationPreview() async throws {
+        let player=Player.shared
+        let queue=player.queue.map(\.id)
+        let track=player.track?.id
+        let revision=player.historyRevision
+        let preview=StationPreview()
+        defer { preview.stop() }
+        let url=DemoLibrary.audio(DemoLibrary.tracks[0].id)
+        preview.play(id:"first",urls:[url],player:player)
+        for _ in 0..<40 where preview.buffering { try await Task.sleep(for:.milliseconds(100)) }
+        XCTAssertEqual(preview.current,"first")
+        XCTAssertFalse(preview.buffering)
+        XCTAssertNil(preview.error)
+        preview.play(id:"second",urls:[url],player:player)
+        XCTAssertEqual(preview.current,"second")
+        preview.stop()
+        XCTAssertNil(preview.current)
+        XCTAssertFalse(preview.buffering)
+        XCTAssertEqual(player.queue.map(\.id),queue)
+        XCTAssertEqual(player.track?.id,track)
+        XCTAssertEqual(player.historyRevision,revision)
+    }
+}
+
+extension StorageChecks {
+    func testDirectoryFilters() throws {
+        var filters=StationFilters()
+        filters.countryName="Germany"; filters.region="Bavaria"; filters.language="german"
+        filters.exactCountry=true; filters.exactName=true; filters.exactRegion=true
+        filters.exactLanguage=true; filters.exactTag=true
+        filters.tags="pop, jazz, "; filters.codec="AAC+"; filters.minimum="96"; filters.maximum="320"
+        filters.https="true"; filters.extended="false"; filters.geo="true"
+        filters.latitude="48,1";filters.longitude="11.5";filters.distance="12.5"
+        filters.order="clicktrend";filters.reverse=false;filters.hideBroken=false
+        XCTAssertNil(filters.validation)
+        let request=BrowserStation.request(name:"Demo",country:"US",tag:"music",offset:40,filters:filters)
+        let url=try XCTUnwrap(request.url)
+        XCTAssertTrue(url.absoluteString.contains("AAC%2B"))
+        let pairs=try XCTUnwrap(URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems)
+        let values=Dictionary(uniqueKeysWithValues:pairs.map { ($0.name,$0.value ?? "") })
+        XCTAssertNil(values["countrycode"])
+        for key in ["nameExact","countryExact","languageExact","tagExact","stateExact","has_geo_info","is_https"] { XCTAssertEqual(values[key],"true") }
+        XCTAssertEqual(values["tagList"],"pop,jazz")
+        XCTAssertEqual(values["geo_distance"],"12500.0")
+        XCTAssertEqual(values["order"],"clicktrend")
+        XCTAssertEqual(values["offset"],"40")
+        XCTAssertEqual(values["hidebroken"],"false")
+        filters.latitude="91"; XCTAssertNotNil(filters.validation)
+        filters.latitude="50";filters.maximum="64";XCTAssertNotNil(filters.validation)
+        filters=StationFilters()
+        XCTAssertNil(filters.parameters["geo_lat"])
+        XCTAssertNil(filters.parameters["is_https"])
     }
 }

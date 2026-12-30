@@ -316,8 +316,26 @@
 "Radio visualizer" = "Radiovisualisering";
 "Song visualizer instead of artwork" = "Visualisering i stället för omslag";
 "Choose your library" = "Välj bibliotek";
-"Connect to demo server" = "Anslut till demoservern";
-"Use my Navidrome server" = "Använd min Navidrome-server";
+"Virtual demo server" = "Virtuell demoserver";
+"Connect your own server" = "Anslut din egen server";
 "No thanks" = "Nej tack";
 "You can connect later in Settings." = "Du kan ansluta senare i Inställningar.";
-"Demo privacy notice" = "Guiden fungerar offline. Den valfria demon använder open-pod.de för musik och radio. Värden kan logga förfrågningar och IP-adresser.";
+"Offline demo details" = "Utforska tre låtar och en simulerad radiostation direkt i appen utan internet.";
+
+"Library layout" = "Bibliotekslayout";
+
+"Classic" = "Klassisk";
+
+"Classic Reimagined" = "Klassiskt i ny tappning";
+"Contemporary" = "Modern";
+"Random Albums" = "Slumpmässiga album";
+"Favourite Songs" = "Favoritlåtar";
+"Favourite Radio" = "Favoritstationer";
+"Download All Recently Added" = "Hämta alla nyligen tillagda låtar";
+"Library views" = "Biblioteksvyer";
+"Radio grouping" = "Gruppera stationer";
+"By country" = "Efter land";
+"Show all" = "Visa alla";
+"List" = "Lista";
+"Icons" = "Symboler";
+"Radio discovery" = "Hitta radiostationer";

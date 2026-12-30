@@ -316,8 +316,26 @@
 "Radio visualizer" = "ラジオのビジュアライザ";
 "Song visualizer instead of artwork" = "アートワークの代わりにビジュアライザを表示";
 "Choose your library" = "ライブラリを選択";
-"Connect to demo server" = "デモサーバに接続";
-"Use my Navidrome server" = "自分のNavidromeサーバを使う";
+"Virtual demo server" = "仮想デモサーバー";
+"Connect your own server" = "自分のサーバーに接続";
 "No thanks" = "今はしない";
 "You can connect later in Settings." = "あとで設定から接続できます。";
-"Demo privacy notice" = "ガイドはオフラインです。任意のデモでは音楽とラジオに open-pod.de を使います。ホストがリクエストとIPアドレスを記録する場合があります。";
+"Offline demo details" = "3曲と模擬ラジオ局をインターネット接続なしでアプリ内で再生できます。";
+
+"Library layout" = "ライブラリのレイアウト";
+
+"Classic" = "クラシック";
+
+"Classic Reimagined" = "新しいクラシック";
+"Contemporary" = "モダン";
+"Random Albums" = "ランダムアルバム";
+"Favourite Songs" = "お気に入りの曲";
+"Favourite Radio" = "お気に入りのラジオ";
+"Download All Recently Added" = "最近追加した曲をすべてダウンロード";
+"Library views" = "ライブラリ表示";
+"Radio grouping" = "ラジオの分類";
+"By country" = "国別";
+"Show all" = "すべて表示";
+"List" = "リスト";
+"Icons" = "アイコン";
+"Radio discovery" = "ラジオ局を探す";

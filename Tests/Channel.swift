@@ -29,7 +29,7 @@ import XCTest
         XCTAssertTrue(metadata.waitForExistence(timeout:14))
         sleep(3)
         snap("Live")
-        XCTAssertTrue(app.staticTexts["Live radio"].exists)
+        XCTAssertTrue(app.staticTexts["Demo"].firstMatch.exists)
         app.buttons["Play or pause"].tap()
     }
 }

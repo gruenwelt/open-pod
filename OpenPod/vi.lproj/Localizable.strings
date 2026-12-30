@@ -316,8 +316,26 @@
 "Radio visualizer" = "Hiệu ứng đài phát thanh";
 "Song visualizer instead of artwork" = "Hiệu ứng thay cho ảnh bìa";
 "Choose your library" = "Chọn thư viện";
-"Connect to demo server" = "Kết nối máy chủ dùng thử";
-"Use my Navidrome server" = "Dùng máy chủ Navidrome của tôi";
+"Virtual demo server" = "Máy chủ demo ảo";
+"Connect your own server" = "Kết nối máy chủ của bạn";
 "No thanks" = "Không, cảm ơn";
 "You can connect later in Settings." = "Bạn có thể kết nối sau trong Cài đặt.";
-"Demo privacy notice" = "Phần hướng dẫn chạy ngoại tuyến. Bản dùng thử tùy chọn dùng open-pod.de cho nhạc và radio. Máy chủ có thể ghi lại yêu cầu và địa chỉ IP.";
+"Offline demo details" = "Khám phá ba bài hát và một đài phát thanh mô phỏng ngay trong ứng dụng mà không cần mạng.";
+
+"Library layout" = "Bố cục thư viện";
+
+"Classic" = "Cổ điển";
+
+"Classic Reimagined" = "Cổ điển cách tân";
+"Contemporary" = "Hiện đại";
+"Random Albums" = "Album ngẫu nhiên";
+"Favourite Songs" = "Bài hát yêu thích";
+"Favourite Radio" = "Đài yêu thích";
+"Download All Recently Added" = "Tải tất cả bài hát mới thêm";
+"Library views" = "Giao diện thư viện";
+"Radio grouping" = "Nhóm đài";
+"By country" = "Theo quốc gia";
+"Show all" = "Hiện tất cả";
+"List" = "Danh sách";
+"Icons" = "Biểu tượng";
+"Radio discovery" = "Khám phá đài phát thanh";

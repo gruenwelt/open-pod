@@ -316,8 +316,26 @@
 "Radio visualizer" = "Visualizador de rádio";
 "Song visualizer instead of artwork" = "Visualizador em vez da capa";
 "Choose your library" = "Escolha sua biblioteca";
-"Connect to demo server" = "Conectar ao servidor de demonstração";
-"Use my Navidrome server" = "Usar meu servidor Navidrome";
+"Virtual demo server" = "Servidor de demonstração virtual";
+"Connect your own server" = "Conecte seu servidor";
 "No thanks" = "Não, obrigado";
 "You can connect later in Settings." = "Você pode se conectar depois em Ajustes.";
-"Demo privacy notice" = "O guia funciona offline. A demonstração opcional usa open-pod.de para música e rádio. O provedor pode registrar solicitações e endereços IP.";
+"Offline demo details" = "Explore três músicas e uma estação de rádio simulada. Tudo toca no app sem internet.";
+
+"Library layout" = "Layout da biblioteca";
+
+"Classic" = "Clássico";
+
+"Classic Reimagined" = "Clássico reinventado";
+"Contemporary" = "Moderno";
+"Random Albums" = "Álbuns aleatórios";
+"Favourite Songs" = "Músicas favoritas";
+"Favourite Radio" = "Rádios favoritas";
+"Download All Recently Added" = "Baixar todas as músicas recém-adicionadas";
+"Library views" = "Visualização da biblioteca";
+"Radio grouping" = "Agrupar rádios";
+"By country" = "Por país";
+"Show all" = "Mostrar todas";
+"List" = "Lista";
+"Icons" = "Ícones";
+"Radio discovery" = "Descobrir estações";

@@ -5,7 +5,12 @@ import CoreHaptics
 import StoreKit
 
 
-struct Preferences: View {
+struct Preferences: View, Equatable {
+    // The parent publishes playback position continuously. This sheet only needs
+    // a new parent value when its player or account changes.
+    nonisolated static func == (lhs:Preferences,rhs:Preferences) -> Bool {
+        lhs.player === rhs.player && lhs.s?.catalogue === rhs.s?.catalogue
+    }
     @AppStorage("appearance") private var appearance = PodTheme.system
     let player:Player
     @State private var playbackRevision = 0
@@ -22,11 +27,14 @@ struct Preferences: View {
         ]).receive(on:DispatchQueue.main).eraseToAnyPublisher()
     }
     let s:Server?
+    @AppStorage("radioBrowserEnabled") private var radioBrowserEnabled=false
+    @AppStorage("showAllRadio") private var showAllRadio = false
+    @AppStorage("radioIcons") private var radioIcons = false
+    @AppStorage("songIcons") private var songIcons = false
+    @AppStorage("libraryLayout") private var layout = LibraryLayout.initial
     let connectDemo, connect, disconnect, showDemo: () -> Void
     @Environment(\.dismiss) var dismiss
-    private let transfers = Transfers.shared
-    @State private var jobs = [Transfers.Job]()
-    @ObservedObject var media = Media.shared
+    private let media = Media.shared
     @AppStorage("wifiRate") var wifi = 320
     @AppStorage("mobileRate") var mobile = 160
     @AppStorage("albumGain") var albumGain = false
@@ -77,12 +85,12 @@ struct Preferences: View {
                     if s.isDemo {
                         Section {
                             Button { dismiss(); connect() } label: {
-                                Label("Change server",systemImage:"arrow.triangle.2.circlepath")
+                                Label("Connect your own server",systemImage:"server.rack")
                             }
                         } header: {
                             Text("Demo")
                         } footer: {
-                            Text("Demo privacy notice")
+                            Text("Offline demo details")
                         }
                     }
                     if player.track == nil,let data = Options.store.data(forKey:"resume."+s.scope),
@@ -106,61 +114,73 @@ struct Preferences: View {
                             } label: { Label("Bookmark current position",systemImage:"bookmark") }
                         }
                     }
-                    Section {
-                        deliveryPicker
-                        if cache {
-                            if !permanent || waitForCache { Picker("Cache quality",selection:$cacheRate) {
-                                ForEach([32,48,64,80,96,112,128,160,192,224,256,320],id:\.self) { Text("\($0) kbps MP3").tag($0) }
-                            }
-                            }
-                            Stepper("Save ahead: \(ahead)",value:$ahead,in:0...12)
-                            Stepper("Save behind: \(behind)",value:$behind,in:0...6)
-                            if !waitForCache { Toggle("Keep as permanent downloads",isOn:$permanent) }
-                            if permanent && !waitForCache { Text("Downloads original files over Wi-Fi. Permanent files have no cache limit.").font(.footnote) }
-                        }
-                        if s.isDemo {
-                            Button("Save demo for offline listening") {
-                                run {
-                                    for song in try await s.allSongs() { try transfers.enqueue(s,song) }
-                                    note = "Check Downloads for progress."
-                                }
-                            }.disabled(!media.working.isEmpty)
-                        }
-                    } header: { Text("On this iPhone") }
                     Section("Library") {
                         if !s.isDemo { NavigationLink { ExploreLibrary(server:s,player:player) } label: { Label("Explore",systemImage:"magnifyingglass") } }
                         if !s.isDemo { NavigationLink { SharedLinks(server:s) } label: { Label("Shared links",systemImage:"link") } }
-                    NavigationLink { LibraryOptions() } label: { Label("Library & gestures",systemImage:"hand.draw") }
-                    NavigationLink { SiriPreferences(server:s) } label: { Label("Siri & Shortcuts",systemImage:"mic.fill") }
-                    NavigationLink { PlaybackActionsView(player:player) } label: { Label("Widgets",systemImage:"square.grid.2x2") }
+                        NavigationLink { LibraryOptions() } label: { Label("Library & gestures",systemImage:"hand.draw") }
+                        NavigationLink { SiriPreferences(server:s) } label: { Label("Siri & Shortcuts",systemImage:"mic.fill") }
+                        NavigationLink { PlaybackActionsView(player:player) } label: { Label("Widgets",systemImage:"square.grid.2x2") }
+                        if !s.isDemo {
                         NavigationLink { List { serverSection(s) }.task(id:s.scope) { await loadServer(s) }.navigationTitle("Server & library").keepNavigationBarVisible() } label:{ Label("Server & library",systemImage:"server.rack") }
                         NavigationLink { List { libraryTools(s) }.navigationTitle("Sync & playlists").keepNavigationBarVisible() } label:{ Label("Sync & playlists",systemImage:"arrow.triangle.2.circlepath") }
-                        NavigationLink { List { downloads(s) }
-                            .onReceive(transfers.$jobs) { jobs = $0.filter { $0.info.scope == s.scope } }
+                        NavigationLink { List {
+                            downloads(s)
+                        }
 
                             .navigationTitle("Downloads").keepNavigationBarVisible() } label:{ Label("Downloads",systemImage:"arrow.down.circle") }
+                        }
                     }
                 } else {
                     Section {
                         Button { dismiss(); connect() } label: { Label("Connect to Navidrome",systemImage:"server.rack") }
-                        Button(action:connectDemo) { Label("Connect to demo server",systemImage:"music.note.list") }
-                    } header: { Text("Server") } footer: { Text("Demo privacy notice") }
+                        Button(action:connectDemo) { Label("Virtual demo server",systemImage:"music.note.list") }
+                    } header: { Text("Server") } footer: { Text("Offline demo details") }
                 }
                 Section("Listening") {
                     NavigationLink { SoundSettings(player:player) } label: { Label("Sound & transitions",systemImage:"slider.vertical.3") }
-                    NavigationLink { RadioSyncSettings() } label: { Label("Radio sync",systemImage:"icloud") }
+                    if s?.isDemo == false { NavigationLink { RadioSyncSettings() } label: { Label("Radio sync",systemImage:"icloud") } }
                     NavigationLink { ListeningProfiles(player:player) } label: { Label("Listening profiles",systemImage:"slider.horizontal.3") }
                     NavigationLink { List { playback }.navigationTitle("Audio & playback").keepNavigationBarVisible() } label: { Label("Audio & playback",systemImage:"waveform") }
                 }
                 style
+                Section("Library views") {
+                    Picker(selection:$showAllRadio) {
+                        Text("By country").tag(false)
+                        Text("Show all").tag(true)
+                    } label: { Label("Radio grouping",systemImage:"globe") }
+                    Picker(selection:$radioIcons) {
+                        Label("List",systemImage:"list.bullet").tag(false)
+                        Label("Icons",systemImage:"square.grid.2x2").tag(true)
+                    } label: { Label("Radio",systemImage:"antenna.radiowaves.left.and.right") }
+                    Picker(selection:$songIcons) {
+                        Label("List",systemImage:"list.bullet").tag(false)
+                        Label("Icons",systemImage:"square.grid.2x2").tag(true)
+                    } label: { Label("Songs",systemImage:"music.note.list") }
+                }
+                if let s,!s.isDemo {
+                    Section {
+                        Toggle(isOn:$radioBrowserEnabled) { Label("Radio Browser",systemImage:"globe") }
+                        if radioBrowserEnabled && !offline {
+                            NavigationLink { DiscoverStations(server:s,player:player) } label:{ Label("Discover stations",systemImage:"magnifyingglass") }
+                        }
+                    } header: {
+                        Text("Radio discovery")
+                    } footer: {
+                        Text("Optional. Searches send your search terms, filters and IP address to the Radio Browser API. Your Navidrome login and library stay private.")
+                    }
+                }
                 Section("Theme") {
                     ThemePicker()
+                    Picker(selection:$layout) {
+                        Text("Classic").tag(LibraryLayout.classic)
+                        Text("Classic Reimagined").tag(LibraryLayout.reimagined)
+                        Text("Contemporary").tag(LibraryLayout.contemporary)
+                    } label: { Label("Library layout",systemImage:"rectangle.split.3x1") }.accessibilityIdentifier("LibraryLayout")
                     NavigationLink { SkinPicker() } label: { Label("Skins",systemImage:"paintpalette") }
                     Link(destination:URL(string:UIApplication.openSettingsURLString)!) {
                         Label("Language",systemImage:"globe")
                     }
                 }
-                aboutSection
                 Section("Support") {
                     NavigationLink { PodDiagnostics(server:s,player:player) } label: { Label("Diagnostics",systemImage:"stethoscope") }
                     if let s { NavigationLink { PersonalExport(server:s,player:player) } label: { Label("Export my data",systemImage:"square.and.arrow.up") } }
@@ -172,6 +192,7 @@ struct Preferences: View {
                         feedback("Something else","bubble.left","Feedback","What would you like to share?")
                     } label:{ Label("Leave feedback",systemImage:"bubble.left.and.bubble.right") }
                 }.tint(.primary)
+                aboutSection
             }.listStyle(.insetGrouped).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -187,7 +208,11 @@ struct Preferences: View {
                 .preferredColorScheme(appearance.scheme)
         }
         .presentationContentInteraction(.scrolls)
-        .onReceive(settingsChanges) { playbackRevision &+= 1 }
+        .task {
+            for await _ in settingsChanges.debounce(for:.milliseconds(80),scheduler:DispatchQueue.main).values {
+                playbackRevision &+= 1
+            }
+        }
     }
     private func loadServer(_ server:Server) async {
         folder = server.library
@@ -207,7 +232,7 @@ struct Preferences: View {
             LabeledContent { Text(server.address).font(.footnote).textSelection(.enabled) } label: { Label("Address",systemImage:"link") }
             LabeledContent { Text(server.user) } label: { Label("Account",systemImage:"person") }
             ServerTests(server:server)
-            Button { dismiss(); connect() } label: { Label("Change server",systemImage:"arrow.triangle.2.circlepath") }
+            Button { dismiss(); connect() } label: { Label("Connect your own server",systemImage:"server.rack") }
             Button(role:.destructive) { dismiss(); disconnect() } label: { Label("Disconnect",systemImage:"rectangle.portrait.and.arrow.right") }
             Text(info.isEmpty ? NSLocalizedString("Checking connection…",comment:"") : info).font(.footnote)
             Picker(selection:$folder) {
@@ -282,26 +307,26 @@ struct Preferences: View {
         }
     }
     @ViewBuilder func downloads(_ server:Server) -> some View {
+        Section { RecentDownloadsButton(server:server) }
         Section {
             Toggle("Offline mode",isOn:$offline).onChange(of:offline) { _,enabled in
                 if enabled { player.reset(); dismiss() }
             }
         } footer: { Text("Play only music on this device. Switching offline stops playback and cancels pending downloads.") }
-        Section("Download manager") {
-            if jobs.isEmpty { Label("No pending downloads",systemImage:"checkmark.circle") }
-            ForEach(jobs) { job in
-                VStack(alignment:.leading,spacing:8) {
-                    Text(job.info.song.label).font(.headline)
-                    if let failure = job.failure {
-                        Text(failure).font(.caption)
-                        Button("Retry") { run { try transfers.enqueue(server,job.info.song) } }
-                    } else {
-                        ProgressView(value:job.fraction)
-                    }
-                    Button(job.failure == nil ? "Cancel" : "Dismiss",role:.destructive) { transfers.discard(job) }
-                }.buttonStyle(.borderless)
+        Section {
+            deliveryPicker
+            if cache {
+                if !permanent || waitForCache { Picker("Cache quality",selection:$cacheRate) {
+                    ForEach([32,48,64,80,96,112,128,160,192,224,256,320],id:\.self) { Text("\($0) kbps MP3").tag($0) }
+                }
+                }
+                Stepper("Save ahead: \(ahead)",value:$ahead,in:0...12)
+                Stepper("Save behind: \(behind)",value:$behind,in:0...6)
+                if !waitForCache { Toggle("Keep as permanent downloads",isOn:$permanent) }
+                if permanent && !waitForCache { Text("Downloads original files over Wi-Fi. Permanent files have no cache limit.").font(.footnote) }
             }
-        }
+        } header: { Text("On this iPhone") }
+        SettingsTransferRows(server:server,note:$note)
         Section("Storage") {
             Toggle(isOn:Binding(get:{wifiOnly == 1},set:{wifiOnly = $0 ? 1:0})) { Label("Wi-Fi only downloads",systemImage:"wifi") }
             if cache {
@@ -337,21 +362,23 @@ struct Preferences: View {
     var playback:some View {
         Group {
             Section("Audio") {
+                if s?.isDemo == false {
                 LabeledContent { Text(media.wifi ? "Wi-Fi":"Cellular / other") } label: { Label("Network profile",systemImage:"wifi") }
                 Toggle("Prefer AAC when transcoding",isOn:$preferAAC)
                 quality("Wi-Fi","wifi",$wifi); quality("Cellular / other","antenna.radiowaves.left.and.right",$mobile)
                 Text("Applies to network streams. Downloads take priority. FLAC requires server support. The demo plays original audio.").font(.footnote)
                 Toggle(isOn:$normalize) { Label("ReplayGain normalization",systemImage:"slider.horizontal.3") }.onChange(of:normalize) { _,_ in player.adjustGain() }
                 if normalize { Toggle("Prefer album gain",isOn:$albumGain).onChange(of:albumGain) { _,_ in player.adjustGain() } }
+                }
                 Toggle(isOn:$gapless) { Label("Gapless playback",systemImage:"arrow.right.to.line") }.onChange(of:gapless) { _,_ in player.prepareNext() }
                 Text("Prepares the next track in the player for a smooth transition. This does not save an offline copy.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Playback") {
+                if s?.isDemo == false {
                 Toggle("Continuous playback",isOn:$continuous).onChange(of:continuous) { _,on in
                     if on { player.extendQueue() } else if player.station == nil { player.stopStation() }
                 }
                 Text("Adds music from your server when you reach the last song. Repeat takes priority.").font(.footnote)
-                if s?.isDemo != true {
                     if scrobble { Stepper("Report after \(threshold)% or 4 minutes",value:$threshold,in:10...90,step:10) }
                     Toggle(isOn:$scrobble) { Label("Sync play history",systemImage:"clock.arrow.circlepath") }
                     if scrobble { Stepper("Minimum listening: \(minimum) s",value:$minimum,in:0...120,step:5) }
@@ -578,6 +605,140 @@ struct SiriPreferences:View {
     func examples(_ title:String,_ phrases:[String]) -> some View {
         DisclosureGroup(title) {
             ForEach(phrases,id:\.self) { phrase in Text("“"+phrase+" in Open Pod”") }
+        }
+    }
+}
+
+struct SongDownloadButton:View {
+    let server:Server
+    let song:Record
+    var selected = false
+    @ObservedObject private var transfers = Transfers.shared
+    @ObservedObject private var media = Media.shared
+    @State private var failure:String?
+    var body:some View {
+        let saved = media.saved(server,song) || media.isKept(server,song)
+        let job = transfers.job(for:server,song)
+        let pending = job != nil && job?.failure == nil
+        let title = saved ? "Downloaded" : pending ? "Downloading original" : job == nil ? "Download original":"Retry download"
+        Button {
+            do { try transfers.enqueue(server,song) }
+            catch { failure = error.localizedDescription }
+        } label:{
+            Group {
+                if pending {
+                    if let progress = job?.fraction {
+                        ZStack {
+                            Circle().stroke(.secondary.opacity(0.3),lineWidth:2)
+                            Circle().trim(from:0,to:progress).stroke(lineWidth:2).rotationEffect(.degrees(-90))
+                        }.frame(width:17,height:17)
+                    } else { ProgressView().controlSize(.small) }
+                } else {
+                    Image(systemName:saved ? "checkmark.circle.fill" : job == nil ? "arrow.down.circle" : "arrow.clockwise.circle")
+                        .font(.system(size:17))
+                }
+            }.frame(width:44,height:44).contentShape(Rectangle())
+                .foregroundStyle(selected ? Color.white : saved ? Color.green : Color.secondary)
+        }.buttonStyle(.plain).disabled(saved || pending)
+            .accessibilityLabel(NSLocalizedString(title,comment:"") + ", " + song.label)
+            .accessibilityIdentifier("SongDownload")
+            .alert("Downloads",isPresented:Binding(get:{ failure != nil },set:{ if !$0 { failure=nil } })) {
+                Button("OK") { failure=nil }
+            } message: { Text(failure ?? "") }
+    }
+}
+
+struct RecentDownloadsButton:View {
+    let server:Server
+    @State private var pending = [Record]()
+    @State private var running = false
+    @State private var message:String?
+    @AppStorage("localPlayback") private var offline = false
+    @AppStorage("hideExplicit") private var clean = false
+    var body:some View {
+        Button {
+            running=true
+            Task {
+                defer { running=false }
+                do {
+                    let cache = server.catalogue
+                    let songs: [Record]
+                    if await cache.snapshot(server) != nil {
+                        songs = try await cache.rows("Recently Added",server:server,plays:[])
+                    } else {
+                        let library = try await server.allSongs()
+                        let dated = Server.orderedSongs(library,played:false)
+                        if dated.isEmpty && !library.isEmpty { songs = try await server.recentSongs(played:false) }
+                        else { songs = dated }
+                    }
+                    let queued = Set(Transfers.shared.jobs.filter { $0.info.scope == server.scope && $0.failure == nil }.map { $0.info.song.id })
+                    let media = Media.shared, source = server, hide = clean
+                    let candidates = await Task.detached(priority:.utility) {
+                        var seen = queued
+                        return songs.filter { song in
+                            (!hide || song.explicitStatus?.lowercased() != "explicit") &&
+                            seen.insert(song.id).inserted && !media.saved(source,song) && !media.isKept(source,song)
+                        }
+                    }.value
+                    if candidates.isEmpty { message = NSLocalizedString("No songs found to download.",comment:"") }
+                    else { pending = candidates }
+                } catch { message = error.localizedDescription }
+            }
+        } label:{
+            HStack {
+                Label("Download All Recently Added",systemImage:"arrow.down.circle")
+                if running { ProgressView().controlSize(.small) }
+            }
+        }.disabled(offline || running)
+        .alert("Download All Recently Added",isPresented:Binding(get:{ !pending.isEmpty },set:{ if !$0 { pending=[] } }),presenting:pending) { songs in
+            Button("Cancel",role:.cancel) {}
+            Button("Download original") {
+                running = true
+                Task {
+                    defer { running=false }
+                    do {
+                        for (index,song) in songs.enumerated() {
+                            if !Media.shared.isKept(server,song) { try Transfers.shared.enqueue(server,song) }
+                            if index.isMultiple(of:12) { await Task.yield() }
+                        }
+                    } catch { message = error.localizedDescription }
+                }
+            }
+        } message:{ songs in
+            Text(String(songs.count) + " " + NSLocalizedString(songs.count == 1 ? "Song":"Songs",comment:""))
+        }
+        .alert("Downloads",isPresented:Binding(get:{ message != nil },set:{ if !$0 { message=nil } })) {
+            Button("OK") { message=nil }
+        } message: { Text(message ?? "") }
+    }
+}
+
+private struct SettingsTransferRows:View {
+    let server:Server
+    @Binding var note:String
+    @State private var jobs = [Transfers.Job]()
+    private let transfers=Transfers.shared
+    var body:some View {
+        Section("Download manager") {
+            if jobs.isEmpty { Label("No pending downloads",systemImage:"checkmark.circle") }
+            ForEach(jobs) { job in
+                VStack(alignment:.leading,spacing:8) {
+                    Text(job.info.song.label).font(.headline)
+                    if let failure = job.failure {
+                        Text(failure).font(.caption)
+                        Button("Retry") { do { try transfers.enqueue(server,job.info.song) } catch { note=error.localizedDescription } }
+                    } else {
+                        ProgressView(value:job.fraction)
+                    }
+                    Button(job.failure == nil ? "Cancel" : "Dismiss",role:.destructive) { transfers.discard(job) }
+                }.buttonStyle(.borderless)
+            }
+        }
+        .task(id:server.scope) {
+            let scope=server.scope
+            for await values in transfers.$jobs.throttle(for:.milliseconds(250),scheduler:DispatchQueue.main,latest:true).values {
+                jobs=values.filter { $0.info.scope == scope }
+            }
         }
     }
 }

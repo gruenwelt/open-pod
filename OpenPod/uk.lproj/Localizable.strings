@@ -316,8 +316,26 @@
 "Radio visualizer" = "Візуалізація радіо";
 "Song visualizer instead of artwork" = "Візуалізація замість обкладинки";
 "Choose your library" = "Виберіть медіатеку";
-"Connect to demo server" = "Підключити демосервер";
-"Use my Navidrome server" = "Мій сервер Navidrome";
+"Virtual demo server" = "Віртуальний демосервер";
+"Connect your own server" = "Підключити власний сервер";
 "No thanks" = "Ні, дякую";
 "You can connect later in Settings." = "Ви можете підключитися пізніше в налаштуваннях.";
-"Demo privacy notice" = "Огляд працює без мережі. Для музики й радіо в деморежимі використовується open-pod.de. Хостинг може записувати запити та IP-адреси.";
+"Offline demo details" = "Три пісні та імітація радіостанції відтворюються в застосунку без інтернету.";
+
+"Library layout" = "Вигляд медіатеки";
+
+"Classic" = "Класичний";
+
+"Classic Reimagined" = "Оновлена класика";
+"Contemporary" = "Сучасний";
+"Random Albums" = "Випадкові альбоми";
+"Favourite Songs" = "Улюблені пісні";
+"Favourite Radio" = "Улюблені радіостанції";
+"Download All Recently Added" = "Завантажити всі нещодавно додані";
+"Library views" = "Вигляд медіатеки";
+"Radio grouping" = "Групування станцій";
+"By country" = "За країною";
+"Show all" = "Показати всі";
+"List" = "Список";
+"Icons" = "Значки";
+"Radio discovery" = "Пошук радіостанцій";

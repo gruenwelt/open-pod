@@ -4,11 +4,11 @@ A SwiftUI player for Navidrome on iPhone. Use the click wheel in portrait, then 
 
 [Website and demo](https://open-pod.de/#demo) · [Guide](Guide.md) · [Privacy](https://open-pod.de/privacy.html) · [Support](https://open-pod.de/support.html)
 
-On CarPlay, open Home for recent songs and stations, Library for downloads and playlists, or Radio to tune in. Use Siri to play favorites. In Settings → Library & gestures, choose whether to show a visualizer for radio or songs. Open Pod is free of ads.
+On CarPlay, open Home for recent songs and stations, Library for downloads and playlists, or Radio to tune in. Use Siri to play favorites. Choose Classic, Classic Reimagined or Contemporary. Browse cover art or use the sortable table. Hold the center button during live radio to save a broadcast title or identify a song with Shazam. Open Pod is free of ads.
 
 ## Privacy
 
-The app has no advertising or analytics SDK. The demo uses a public sample login with no administrative permissions. Switching to your server cancels demo requests. Your login is stored in the iOS Keychain. Hosting services may keep connection and error logs. Read the [privacy policy](https://open-pod.de/privacy.html) for the scope of the five-minute cleanup.
+The tour, virtual demo library and sample radio run offline. Open Pod has no advertising, analytics or developer telemetry. Saved credentials use Keychain. Your server and any stations you play handle their own requests. Radio Browser receives search filters when enabled. Shazam receives an audio signature for recognition. Optional iCloud sync uses your Apple account. See the [privacy policy](https://open-pod.de/privacy.html).
 
 ## Build
 
@@ -18,7 +18,7 @@ Open `OpenPod.xcodeproj` in Xcode and run the OpenPod scheme on an iPhone simula
 
 The first launch offers a guided offline click wheel demo. Tap Skip or Done to finish or replay it from Settings → Support → Show demo. The preview does not use your personal library or credentials.
 
-After the offline tour, choose the online demo, your own server or No thanks. A saved connection takes priority. Try **Radio → Open Pod Radio** to hear the live stream. The demo server is read-only. Search terms, playlists, ratings and favorites stay on your device. Temporary demo edits reset when the session ends.
+Choose **Virtual demo server**, **Connect your own server** or **No thanks**. The virtual library includes three original songs. **Radio → Open Pod Radio** plays the same recordings as a sample station. Demo edits last for the current session.
 
 Choose **Settings → Change server** to connect to Navidrome with your server URL, username and password. Include any base path in the URL. Use HTTPS with a trusted certificate. Plain HTTP is supported for private IPv4 addresses and local hosts on trusted networks. Use HTTPS for internet radio. Plain HTTP is unencrypted and can be blocked by iOS. Keep authentication tokens and signed URLs out of shared logs.
 

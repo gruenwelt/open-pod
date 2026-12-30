@@ -43,7 +43,7 @@ import Combine
                 state.favorites[id] = .init(date:.distantPast,value:true)
             }
         }
-        setSync(local.bool(forKey:key+".enabled"))
+        setSync(server?.isDemo == false && local.bool(forKey:key+".enabled"))
     }
     func setSync(_ enabled:Bool) {
         guard !scope.isEmpty else { return }

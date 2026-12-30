@@ -316,8 +316,26 @@
 "Radio visualizer" = "라디오 시각화";
 "Song visualizer instead of artwork" = "앨범 표지 대신 음악 시각화 표시";
 "Choose your library" = "보관함 선택";
-"Connect to demo server" = "데모 서버 연결";
-"Use my Navidrome server" = "내 Navidrome 서버 사용";
+"Virtual demo server" = "가상 데모 서버";
+"Connect your own server" = "내 서버 연결";
 "No thanks" = "나중에";
 "You can connect later in Settings." = "나중에 설정에서 연결할 수 있습니다.";
-"Demo privacy notice" = "안내는 오프라인으로 진행됩니다. 선택 사항인 데모는 음악과 라디오에 open-pod.de를 사용합니다. 호스트가 요청과 IP 주소를 기록할 수 있습니다.";
+"Offline demo details" = "인터넷 연결 없이 앱에서 세 곡과 모의 라디오 방송을 들어보세요.";
+
+"Library layout" = "보관함 레이아웃";
+
+"Classic" = "클래식";
+
+"Classic Reimagined" = "새로운 클래식";
+"Contemporary" = "모던";
+"Random Albums" = "무작위 앨범";
+"Favourite Songs" = "즐겨찾는 노래";
+"Favourite Radio" = "즐겨찾는 라디오";
+"Download All Recently Added" = "최근 추가한 노래 모두 다운로드";
+"Library views" = "보관함 보기";
+"Radio grouping" = "라디오 분류";
+"By country" = "국가별";
+"Show all" = "모두 보기";
+"List" = "목록";
+"Icons" = "아이콘";
+"Radio discovery" = "라디오 방송국 찾기";

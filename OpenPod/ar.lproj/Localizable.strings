@@ -316,8 +316,26 @@
 "Radio visualizer" = "المؤثرات المرئية للراديو";
 "Song visualizer instead of artwork" = "عرض المؤثرات المرئية بدلاً من غلاف الألبوم";
 "Choose your library" = "اختر مكتبتك";
-"Connect to demo server" = "الاتصال بالخادم التجريبي";
-"Use my Navidrome server" = "استخدام خادم Navidrome الخاص بي";
+"Virtual demo server" = "خادم تجريبي افتراضي";
+"Connect your own server" = "اتصل بخادمك";
 "No thanks" = "لا شكرًا";
 "You can connect later in Settings." = "يمكنك الاتصال لاحقًا من الإعدادات.";
-"Demo privacy notice" = "تعمل الجولة دون اتصال. يستخدم العرض الاختياري open-pod.de للموسيقى والراديو. قد يسجل المضيف الطلبات وعناوين IP.";
+"Offline demo details" = "استكشف ثلاث أغانٍ ومحطة راديو تجريبية. يتم التشغيل من التطبيق دون إنترنت.";
+
+"Library layout" = "تخطيط المكتبة";
+
+"Classic" = "كلاسيكي";
+
+"Classic Reimagined" = "إعادة تصور الكلاسيكي";
+"Contemporary" = "عصري";
+"Random Albums" = "ألبومات عشوائية";
+"Favourite Songs" = "الأغاني المفضلة";
+"Favourite Radio" = "الإذاعات المفضلة";
+"Download All Recently Added" = "تنزيل كل ما أُضيف مؤخرًا";
+"Library views" = "طرق عرض المكتبة";
+"Radio grouping" = "تجميع المحطات";
+"By country" = "حسب البلد";
+"Show all" = "عرض الكل";
+"List" = "قائمة";
+"Icons" = "أيقونات";
+"Radio discovery" = "اكتشاف محطات الراديو";

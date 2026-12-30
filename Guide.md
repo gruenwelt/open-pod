@@ -6,7 +6,7 @@ On iPhone Duo, the wheel stays on the cover in either orientation. Unfold to see
 
 On first launch, watch the click wheel move through the sample library, select a song and adjust volume. The tour keeps the Arcade skin and red wheel on both devices. Tap **Skip** at any time or **Done** at the end. Replay it in Settings → Support → Show demo.
 
-Choose **Connect to demo server**, **Use my Navidrome server** or **No thanks** after the offline tour. If you decline, you can connect later in Settings. Choose **Settings → Server & library → Change server** to enter your own server address, username and password. Your saved login takes priority on future launches. **Disconnect** leaves the player signed out.
+Choose **Virtual demo server**, **Connect your own server** or **No thanks** after the offline tour. The demo plays three bundled songs and a simulated station without a network connection. If you decline, you can connect later in Settings. Choose **Settings → Server & library → Change server** to enter your own server address, username and password. Your saved login takes priority on future launches. **Disconnect** leaves the player signed out.
 
 Under **Settings → Library & gestures → Now playing**, enable the visualizer separately for radio or songs. By default radio shows a note and songs display their cover when available. Lyrics take priority. Bars use measured levels where available and a repeating pattern otherwise. Reduce Motion stops the animation.
 
@@ -15,6 +15,10 @@ On CarPlay, Home shows recent music and radio. Use Library for your collection, 
 Under **Settings → Theme → Appearance**, choose System (the default), Light or Dark. **Settings → About → Rate Open Pod** opens the review page on App Store installations. Version, privacy and license details are at the bottom of Settings.
 
 ## Play and discover
+
+Choose Classic, Classic Reimagined or Contemporary under **Settings → Library layout**. In Contemporary, tap a Home song to play it and open its album. Switch between lists and artwork in Library views. Use the download button beside a song or download the recently added selection from Downloads.
+
+Group your stations by country or show them together. Turn on Radio Browser to search the public directory, listen before importing and add stations to your own server. Searches send your query, filters and any coordinates you enter to Radio Browser. The app does not request your device location.
 
 Tap the playing song title or long-press a song on the front screen (or long-press the center wheel button on a song or while it plays), or long-press a song inside. Each action opens **Track tools**. Tap a rating from one to five stars. Tap the same rating to clear it. Hearts still control favorites.
 
@@ -68,4 +72,4 @@ To choose your own phrase, open Shortcuts, tap +, search for Open Pod, choose Pl
 
 **Keep offline** saves a copy at its cached quality, even without a connection. In **Settings → Downloads**, **Downloaded** includes originals and kept copies. **Cached** lists temporary songs. Turning on **Offline mode** stops playback and cancels pending downloads. Switch it off in Downloads to return to the regular menu. Export offline audio to Files before deleting Open Pod. Gapless playback prepares the next track in the player. Save ahead and Save behind control how many tracks are stored on Wi-Fi.
 
-Swipe song rows in the wide library to use the actions under Library & gestures. Add profile saves the current settings under a custom name. Station artwork selected in the editor is local to this device and account. Shared links lists existing Navidrome listening links and lets you revoke them.
+Add profile saves the current settings under a custom name. Station artwork selected in the editor is local to this device and account. Shared links lists existing Navidrome listening links and lets you revoke them.

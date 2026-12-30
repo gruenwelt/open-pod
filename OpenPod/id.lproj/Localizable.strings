@@ -316,8 +316,26 @@
 "Radio visualizer" = "Visualisasi radio";
 "Song visualizer instead of artwork" = "Visualisasi lagu sebagai pengganti sampul";
 "Choose your library" = "Pilih pustaka";
-"Connect to demo server" = "Hubungkan ke server demo";
-"Use my Navidrome server" = "Gunakan server Navidrome saya";
+"Virtual demo server" = "Server demo virtual";
+"Connect your own server" = "Hubungkan server Anda";
 "No thanks" = "Tidak, terima kasih";
 "You can connect later in Settings." = "Anda dapat terhubung nanti di Pengaturan.";
-"Demo privacy notice" = "Panduan berjalan luring. Demo opsional menggunakan open-pod.de untuk musik dan radio. Penyedia dapat mencatat permintaan dan alamat IP.";
+"Offline demo details" = "Jelajahi tiga lagu dan simulasi stasiun radio langsung dari aplikasi tanpa internet.";
+
+"Library layout" = "Tata letak pustaka";
+
+"Classic" = "Klasik";
+
+"Classic Reimagined" = "Klasik Baru";
+"Contemporary" = "Modern";
+"Random Albums" = "Album acak";
+"Favourite Songs" = "Lagu favorit";
+"Favourite Radio" = "Radio favorit";
+"Download All Recently Added" = "Unduh semua yang baru ditambahkan";
+"Library views" = "Tampilan pustaka";
+"Radio grouping" = "Kelompok radio";
+"By country" = "Menurut negara";
+"Show all" = "Tampilkan semua";
+"List" = "Daftar";
+"Icons" = "Ikon";
+"Radio discovery" = "Temukan stasiun radio";

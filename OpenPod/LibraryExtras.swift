@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import PhotosUI
 
@@ -445,6 +446,7 @@ private struct StationForm:View {
     @State private var loadingLogo = false
     let server:Server
     let station:Reply.Radio
+    var importing=false
     @State private var name = ""
     @State private var stream = ""
     @State private var site = ""
@@ -461,6 +463,13 @@ private struct StationForm:View {
         Task {
             defer { busy = false }
             do {
+                if importing {
+                    guard UserDefaults.standard.bool(forKey:"radioBrowserEnabled") else { return }
+                    if try await server.radioStations().contains(where:{ $0.streamUrl == stream }) {
+                        errorText = NSLocalizedString("Already added",comment:"")
+                        return
+                    }
+                }
                 let verb = delete ? "delete" : station.id.isEmpty ? "create" : "update"
                 var args = delete ? [:] : ["name":name,"streamUrl":stream,"homePageUrl":site]
                 if !station.id.isEmpty { args["id"] = station.id }
@@ -478,6 +487,7 @@ private struct StationForm:View {
     var body:some View {
         NavigationStack {
             Form {
+                if importing { Text("Save adds this station for everyone on your Navidrome server. The country prefix controls grouping.").font(.footnote) }
                 TextField("Station name",text:$name)
                 TextField("Stream URL",text:$stream).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 TextField("Website (optional)",text:$site).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -517,5 +527,348 @@ private struct StationForm:View {
                 }
             }
         }.disabled(busy).onAppear { logo = Options.store.data(forKey:server.stationLogoKey(station.streamUrl)); name = station.name; stream = station.streamUrl; site = station.homePageUrl ?? "" }
+    }
+}
+
+struct StationFilters:Equatable {
+    var countryName="",region="",language="",tags="",codec=""
+    var minimum="",maximum="",latitude="",longitude="",distance=""
+    var exactName=false,exactCountry=false,exactRegion=false,exactLanguage=false,exactTag=false
+    var hideBroken=true,reverse=true
+    var https="",geo="",extended="",order="votes"
+    var trimmedCountry:String { countryName.trimmingCharacters(in:.whitespacesAndNewlines) }
+    private func number(_ text:String)->Double? {
+        Double(text.trimmingCharacters(in:.whitespacesAndNewlines).replacingOccurrences(of:",",with:"."))
+    }
+    var validation:String? {
+        let low=minimum.isEmpty ? 0 : Int(minimum)
+        let high=maximum.isEmpty ? 1000000 : Int(maximum)
+        guard let low,let high,low >= 0,high >= low else { return "Check the bitrate range." }
+        if !latitude.isEmpty || !longitude.isEmpty || !distance.isEmpty {
+            guard let lat=number(latitude),let lon=number(longitude),let radius=number(distance),
+                  (-90...90).contains(lat),(-180...180).contains(lon),radius>0,(radius*1000).isFinite else {
+                return "Enter valid latitude, longitude and a positive radius."
+            }
+            if geo=="false" { return "Radius search requires stations with coordinates." }
+        }
+        return nil
+    }
+    var parameters:[String:String] {
+        var fields=["hidebroken":String(hideBroken),"order":order,"reverse":String(reverse)]
+        let tagList=tags.split(separator:",").map { $0.trimmingCharacters(in:.whitespaces) }.filter { !$0.isEmpty }.joined(separator:",")
+        for (key,value) in [("country",countryName),("state",region),("language",language),("codec",codec),
+                            ("tagList",tagList),("bitrateMin",minimum),("bitrateMax",maximum),
+                            ("has_geo_info",geo),("has_extended_info",extended),("is_https",https)] {
+            let text=value.trimmingCharacters(in:.whitespacesAndNewlines)
+            if !text.isEmpty { fields[key]=text }
+        }
+        if let lat=number(latitude),let lon=number(longitude),let radius=number(distance) {
+            fields["geo_lat"]=String(lat)
+            fields["geo_long"]=String(lon)
+            fields["geo_distance"]=String(radius*1000)
+        }
+        return fields
+    }
+}
+
+private struct StationFilterEditor:View {
+    @Binding var filters:StationFilters
+    private static let sorts = [
+        ("votes","Votes"),("name","Station name"),("country","Country"),("state","State or region"),
+        ("language","Language"),("tags","Tags"),("codec","Codec"),("bitrate","Bitrate"),
+        ("clickcount","Click count"),("clicktrend","Trending"),("clicktimestamp","Last click"),
+        ("lastcheckok","Stream status"),("lastchecktime","Last checked"),("changetimestamp","Last updated"),
+        ("url","Stream URL"),("homepage","Website"),("favicon","Station icon"),("random","Random")
+    ]
+    private func choice(_ label:LocalizedStringKey,_ value:Binding<String>)->some View {
+        Picker(label,selection:value) {
+            Text("Any").tag("")
+            Text("Yes").tag("true")
+            Text("No").tag("false")
+        }
+    }
+    var body:some View {
+        Form {
+            Section {
+                Picker("Sort by",selection:$filters.order) {
+                    ForEach(Self.sorts,id:\.0) { option in Text(LocalizedStringKey(option.1)).tag(option.0) }
+                }
+                if filters.order != "random" { Toggle("Descending",isOn:$filters.reverse) }
+                Toggle("Hide broken stations",isOn:$filters.hideBroken)
+            }
+            Section("Station") {
+                TextField("State or region",text:$filters.region)
+                TextField("Language",text:$filters.language)
+                TextField("All tags, separated by commas",text:$filters.tags)
+            }
+            Section("Audio") {
+                TextField("Codec (MP3, AAC, FLAC…)",text:$filters.codec).textInputAutocapitalization(.characters)
+                TextField("Minimum kbps",text:$filters.minimum).keyboardType(.numberPad)
+                TextField("Maximum kbps",text:$filters.maximum).keyboardType(.numberPad)
+                choice("HTTPS", $filters.https)
+                choice("Extended information", $filters.extended)
+            }
+            Section("Exact matches") {
+                Toggle("Station name",isOn:$filters.exactName)
+                Toggle("Genre",isOn:$filters.exactTag)
+                Toggle("State or region",isOn:$filters.exactRegion)
+                Toggle("Language",isOn:$filters.exactLanguage)
+            }
+            Section {
+                TextField("Country name",text:$filters.countryName)
+                if !filters.trimmedCountry.isEmpty { Toggle("Exact country name",isOn:$filters.exactCountry) }
+            } footer: { Text("Typing a country name replaces the country picker for partial or exact searches.") }
+            Section {
+                choice("Has coordinates", $filters.geo)
+                TextField("Latitude (−90 to 90)",text:$filters.latitude).keyboardType(.numbersAndPunctuation)
+                TextField("Longitude (−180 to 180)",text:$filters.longitude).keyboardType(.numbersAndPunctuation)
+                TextField("Radius in km",text:$filters.distance).keyboardType(.decimalPad)
+            } header: { Text("Location") } footer:{
+                Text("Optional. Search sends the coordinates you enter to Radio Browser. Open Pod does not access your device location.")
+            }
+            if let error=filters.validation { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
+            Button("Reset filters") { filters=StationFilters() }
+        }.autocorrectionDisabled().scrollDismissesKeyboard(.interactively).navigationTitle("More filters")
+    }
+}
+
+struct BrowserStation:Decodable,Identifiable {
+    let stationuuid,name,url:String
+    let url_resolved,countrycode,country,codec,homepage:String?
+    let bitrate:Int?
+    var id:String { stationuuid }
+    static func web(_ text:String?) -> String? {
+        guard let value=text?.trimmingCharacters(in:.whitespacesAndNewlines),
+              let link=URL(string:value),["http","https"].contains(link.scheme?.lowercased()),
+              link.host?.isEmpty == false,link.user == nil,link.password == nil else { return nil }
+        return value
+    }
+    var stream:String? { Self.web(url) ?? Self.web(url_resolved) }
+    var previewURLs:[URL] {
+        var seen=Set<String>()
+        return [url_resolved,url].compactMap(Self.web).compactMap { URL(string:$0) }.filter { seen.insert($0.absoluteString).inserted }
+    }
+    var draft:Reply.Radio? {
+        guard let stream else { return nil }
+        let title=name.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !title.isEmpty else { return nil }
+        let code=countrycode?.uppercased() ?? ""
+        let prefix=StationName.regions.contains(code) && StationName(title).code == nil ? code+"_" : ""
+        return Reply.Radio(id:"",name:prefix+title,streamUrl:stream,homePageUrl:Self.web(homepage))
+    }
+    func exists(in urls:Set<String>)->Bool {
+        [url,url_resolved].compactMap(Self.web).contains { urls.contains($0) }
+    }
+    static func request(name:String,country:String,tag:String,offset:Int,filters:StationFilters = StationFilters())->URLRequest {
+        var parts=URLComponents(string:"https://all.api.radio-browser.info/json/stations/search")!
+        var items=filters.parameters
+        items["limit"]="40"
+        items["offset"]=String(offset)
+        for (key,value) in [("name",name),("countrycode",filters.trimmedCountry.isEmpty ? country : ""),("tag",tag)] {
+            let text=value.trimmingCharacters(in:.whitespacesAndNewlines)
+            if !text.isEmpty { items[key]=text }
+        }
+        for (field,exact) in [("name",filters.exactName),("country",filters.exactCountry),("language",filters.exactLanguage),("state",filters.exactRegion),("tag",filters.exactTag)] where exact && items[field] != nil {
+            items[field+"Exact"]="true"
+        }
+        parts.queryItems=items.map { URLQueryItem(name:$0.key,value:$0.value) }
+        parts.percentEncodedQuery=parts.percentEncodedQuery?.replacingOccurrences(of:"+",with:"%2B")
+        var request=URLRequest(url:parts.url!,timeoutInterval:15)
+        request.setValue("OpenPod/1.0",forHTTPHeaderField:"User-Agent")
+        return request
+    }
+}
+
+@MainActor final class StationPreview:ObservableObject {
+    @Published private(set) var current:String?
+    @Published private(set) var buffering=false
+    @Published var error:String?
+    private let audio=AVPlayer()
+    private var monitor:Task<Void,Never>?
+
+    func stop() {
+        monitor?.cancel()
+        monitor=nil
+        audio.pause()
+        audio.replaceCurrentItem(with:nil)
+        current=nil
+        buffering=false
+    }
+
+    func play(id:String,urls:[URL],player:Player) {
+        stop()
+        error=nil
+        guard !urls.isEmpty else { return }
+        if player.playing { player.toggle() }
+        do { try player.activateSession() }
+        catch { self.error=error.localizedDescription;return }
+        current=id
+        buffering=true
+        audio.volume=player.outputVolume
+        monitor=Task { [weak self] in
+            for url in urls {
+                guard !Task.isCancelled else { return }
+                let item=AVPlayerItem(url:url)
+                self?.audio.replaceCurrentItem(with:item)
+                self?.audio.play()
+                var waits=0
+                var started=false
+                while !Task.isCancelled,let self,self.audio.currentItem === item {
+                    if item.status == .failed { break }
+                    if self.audio.timeControlStatus == .playing {
+                        started=true
+                        waits=0
+                        if self.buffering { self.buffering=false }
+                    } else if started && self.audio.timeControlStatus == .paused {
+                        self.stop()
+                        return
+                    } else {
+                        waits+=1
+                        if waits>60 { break }
+                        if !self.buffering { self.buffering=true }
+                    }
+                    do { try await Task.sleep(for:.milliseconds(200)) } catch { return }
+                }
+            }
+            guard !Task.isCancelled else { return }
+            self?.stop()
+            self?.error=NSLocalizedString("Unable to play this station.",comment:"")
+        }
+    }
+}
+
+struct DiscoverStations:View {
+    let server:Server
+    @ObservedObject var player:Player
+    @StateObject private var preview=StationPreview()
+    @AppStorage("radioBrowserEnabled") private var enabled=false
+    @AppStorage("localPlayback") private var offline=false
+    @State private var name=""
+    @State private var country=""
+    @State private var tag=""
+    @State private var filters=StationFilters()
+    @State private var rows=[BrowserStation]()
+    @State private var urls=Set<String>()
+    @State private var admin=false
+    @State private var ready=false
+    @State private var offset=0
+    @State private var more=false
+    @State private var pending:Task<Void,Never>?
+    @State private var message=""
+    @State private var draft:Reply.Radio?
+    private static let countries=StationName.regions.sorted { StationName.country($0).localizedStandardCompare(StationName.country($1)) == .orderedAscending }
+    private var allowed:Bool { enabled && !offline && !server.isDemo }
+    private func refresh() async {
+        guard allowed else { return }
+        ready=false
+        do {
+            urls=Set(try await server.radioStations().map(\.streamUrl))
+            admin=try await server.get("getUser",["username":server.user]).user?.adminRole == true
+            ready=true
+        } catch { message=error.localizedDescription }
+    }
+    private func search(_ start:Int) {
+        guard allowed,pending == nil,filters.validation == nil else { return }
+        let request=BrowserStation.request(name:name,country:country,tag:tag,offset:start,filters:filters)
+        message=""
+        if start==0 { preview.stop();rows=[];more=false }
+        pending=Task {
+            defer { pending=nil }
+            let session=URLSession(configuration:.ephemeral)
+            defer { session.invalidateAndCancel() }
+            do {
+                let (data,response)=try await session.data(for:request)
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                let results=try JSONDecoder().decode([BrowserStation].self,from:data)
+                guard allowed,!Task.isCancelled else { return }
+                var seen=Set(rows.map(\.id))
+                rows += results.filter { $0.draft != nil && seen.insert($0.id).inserted }
+                more=results.count == 40
+                offset=start+results.count
+                if rows.isEmpty { message=NSLocalizedString("No matching stations",comment:"") }
+            } catch { if !Task.isCancelled { message=error.localizedDescription } }
+        }
+    }
+    var body:some View {
+        List {
+            if allowed {
+                Section {
+                    TextField("Station name",text:$name).autocorrectionDisabled()
+                    Picker("Country",selection:$country) {
+                        Text("All").tag("")
+                        ForEach(Self.countries,id:\.self) { code in Text(StationName.country(code)).tag(code) }
+                    }
+                    .disabled(!filters.trimmedCountry.isEmpty)
+                    TextField("Genre",text:$tag).autocorrectionDisabled()
+                    NavigationLink { StationFilterEditor(filters:$filters) } label:{
+                        Label("More filters",systemImage:"line.3.horizontal.decrease.circle")
+                        if filters != StationFilters() { Spacer(); Image(systemName:"checkmark.circle.fill").foregroundStyle(.green) }
+                    }
+                    if let problem=filters.validation { Text(LocalizedStringKey(problem)).foregroundStyle(.red) }
+                    if filters != StationFilters() || !name.isEmpty || !tag.isEmpty || !country.isEmpty {
+                        Button("Reset filters") { filters=StationFilters();name="";tag="";country="" }
+                    }
+                    Button { search(0) } label:{
+                        HStack { Label("Search",systemImage:"magnifyingglass"); if pending != nil { ProgressView() } }
+                    }.disabled(filters.validation != nil)
+                } footer:{
+                    Text("Search uses the Radio Browser API. Tap Play to connect directly to a station without importing it. Leaving Discover stops the preview.")
+                }.disabled(pending != nil).onSubmit { search(0) }
+                .onChange(of:filters) { _,value in
+                    if !value.trimmedCountry.isEmpty { country="" }
+                    preview.stop();more=false;rows=[];message=""
+                }
+                .onChange(of:[name,country,tag]) { _,_ in preview.stop();more=false;rows=[];message="" }
+                if !ready && !message.isEmpty { Button("Refresh") { Task { await refresh() } } }
+                if ready && !admin { Text("Only Navidrome administrators can import stations.").font(.footnote) }
+                if !message.isEmpty { Text(message) }
+                ForEach(rows) { item in
+                    let duplicate=item.exists(in:urls)
+                    let active=preview.current == item.id
+                    HStack(spacing:8) {
+                        Button {
+                            if active { preview.stop() }
+                            else if allowed { preview.play(id:item.id,urls:item.previewURLs,player:player) }
+                        } label:{
+                            ZStack {
+                                Image(systemName:active ? "stop.circle.fill":"play.circle.fill")
+                                    .font(.system(size:active && preview.buffering ? 20 : 32))
+                                if active && preview.buffering { ProgressView() }
+                            }.frame(width:44,height:44).contentShape(Rectangle())
+                        }.buttonStyle(.borderless)
+                            .accessibilityLabel(NSLocalizedString(active ? "Stop":"Play",comment:"")+" "+item.name)
+                            .accessibilityIdentifier("StationPreview")
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(item.name).font(.headline)
+                            Text([item.country,item.codec,item.bitrate.flatMap { $0>0 ? "\($0) kbps" : nil }].compactMap{$0}.joined(separator:" · ")).font(.caption).foregroundStyle(.secondary)
+                            Text(item.stream ?? "").font(.caption2).lineLimit(2).textSelection(.enabled)
+                        }
+                        Spacer()
+                        if duplicate { Image(systemName:"checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Already added") }
+                        else if admin && ready { Button("Import") { draft=item.draft }.buttonStyle(.bordered) }
+                    }
+                }
+                if more { Button("Load more") { search(offset) }.disabled(pending != nil) }
+            }
+        }.navigationTitle("Discover stations").task { await refresh() }
+        .safeAreaInset(edge:.bottom) {
+            if let id=preview.current,let station=rows.first(where:{$0.id==id}) {
+                HStack {
+                    if preview.buffering { ProgressView() } else { Image(systemName:"speaker.wave.2.fill") }
+                    Text(station.name).font(.headline).lineLimit(1)
+                    Spacer()
+                    Button("Stop") { preview.stop() }.frame(minHeight:44)
+                }.padding(.horizontal).background(.regularMaterial)
+            }
+        }
+        .onDisappear { pending?.cancel();preview.stop() }
+        .onChange(of:allowed) { _,value in if !value { pending?.cancel();preview.stop() } }
+        .onChange(of:player.playing) { _,playing in if playing { preview.stop() } }
+        .alert("Radio",isPresented:Binding(get:{ preview.error != nil },set:{ if !$0 { preview.error=nil } })) {
+            Button("OK") { preview.error=nil }
+        } message:{ Text(preview.error ?? "") }
+        .sheet(item:$draft,onDismiss:{ Task { await refresh() } }) { station in
+            StationForm(server:server,station:station,importing:true)
+        }
     }
 }

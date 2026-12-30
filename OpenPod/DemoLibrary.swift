@@ -1,10 +1,19 @@
 import Foundation
 
-/// One in-memory library per demo connection. Only catalog reads leave the phone.
-/// The server enforces the same read-only boundary for older clients.
+/// Session-only state backed by the same local recordings as the tour.
 actor DemoLibrary {
     nonisolated let session = URLSession(configuration: .ephemeral)
-    private var songs = [String:Record]()
+    static let tracks = ["Golden Hour","Sea Glass","City Lights"].enumerated().map { index,title in
+        Record(id:String(index+1),title:title,artist:"Open Pod Studio",album:"Open Pod Sessions",
+               genre:["Electronic","Acoustic","Jazz"][index],duration:24,albumId:"sessions",
+               artistId:"studio",suffix:"mp3",track:index+1)
+    }
+    static func audio(_ id:String) -> URL {
+        let number = tracks.first(where: { $0.id == id })?.id ?? "1"
+        return Bundle.main.bundleURL.appendingPathComponent("Tour.bundle/demo-"+number+".mp3")
+    }
+    static var art:URL { Bundle.main.bundleURL.appendingPathComponent("Tour.bundle/Radio.png") }
+    private var songs = Dictionary(uniqueKeysWithValues:tracks.map { ($0.id,$0) })
     private var favorites = Set<String>()
     private var ratings = [String:Int]()
     private var lists = [Record]()
@@ -66,24 +75,30 @@ actor DemoLibrary {
                 marks.append(.init(entry:song,position:Double(args["position"] ?? "") ?? 0))
             }
         case "scrobble": break
-        case "search3":
-            // Fetch the same three samples for every search. Keep the term local.
-            result = try await server.read("search3",["query":"","songCount":"500","artistCount":"500","albumCount":"500"])
+        case "ping","getMusicFolders","getLyricsBySongId","getArtistInfo2": break
+        case "getInternetRadioStations":
+            result.internetRadioStations = .init(internetRadioStation:[
+                .init(id:"sample",name:"Open Pod Radio [Demo]",streamUrl:"openpod-demo://radio",coverArt:"demo-radio")
+            ])
+        case "getGenres":
+            result.genres = .init(genre:Self.tracks.compactMap { $0.genre.map { Reply.Genres.Genre(value:$0) } })
+        case "getAlbum": result.album = .init(song:Self.tracks)
+        case "getRandomSongs": result.randomSongs = .init(song:Self.tracks.shuffled())
+        case "getSimilarSongs2": result.similarSongs2 = .init(song:Self.tracks.filter { $0.id != id })
+        case "search3","getArtists","getArtist","getAlbumList2":
+            let artist = Record(id:"studio",name:"Open Pod Studio")
+            let album = Record(id:"sessions",name:"Open Pod Sessions",artist:artist.label,artistId:artist.id)
             let term = args["query"] ?? ""
-            func matches(_ item: Record) -> Bool {
+            func matches(_ item:Record) -> Bool {
                 term.isEmpty || [item.label,item.artist ?? "",item.album ?? "",item.genre ?? ""]
                     .contains { $0.localizedCaseInsensitiveContains(term) }
             }
-            if var list = result.searchResult3 {
-                list.song = list.song?.filter(matches)
-                list.artist = list.artist?.filter(matches)
-                list.album = list.album?.filter(matches)
-                result.searchResult3 = list
-            }
-        case "ping","getMusicFolders","getInternetRadioStations","getLyricsBySongId",
-             "getArtists","getArtist","getArtistInfo2","getAlbum","getAlbumList2",
-             "getGenres","getSimilarSongs2","getRandomSongs":
-            result = try await server.read(method,args)
+            result.artists = .init(index:[.init(name:"O",artist:[artist])])
+            result.artist = .init(album:[album])
+            result.albumList2 = .init(album:(Int(args["offset"] ?? "") ?? 0) == 0 ? [album] : [])
+            result.searchResult3 = .init(artist:args["artistCount"] == "0" ? [] : [artist].filter(matches),
+                album:args["albumCount"] == "0" ? [] : [album].filter(matches),
+                song:args["songCount"] == "0" ? [] : Array(Self.tracks.filter(matches).dropFirst(max(0,Int(args["songOffset"] ?? "") ?? 0))))
         default: throw ConnectionIssue("Server rejected request")
         }
         func remember(_ item:Record) -> Record {

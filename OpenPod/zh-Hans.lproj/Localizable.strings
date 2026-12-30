@@ -316,8 +316,26 @@
 "Radio visualizer" = "电台可视化";
 "Song visualizer instead of artwork" = "用音乐可视化替代专辑封面";
 "Choose your library" = "选择资料库";
-"Connect to demo server" = "连接演示服务器";
-"Use my Navidrome server" = "使用我的 Navidrome 服务器";
+"Virtual demo server" = "虚拟演示服务器";
+"Connect your own server" = "连接自己的服务器";
 "No thanks" = "暂不连接";
 "You can connect later in Settings." = "稍后可在设置中连接。";
-"Demo privacy notice" = "导览可离线使用。可选的在线演示通过 open-pod.de 提供音乐和电台。服务商可能会记录请求和 IP 地址。";
+"Offline demo details" = "无需联网，即可在应用内体验三首歌曲和一个模拟电台。";
+
+"Library layout" = "资料库布局";
+
+"Classic" = "经典";
+
+"Classic Reimagined" = "经典新演绎";
+"Contemporary" = "现代";
+"Random Albums" = "随机专辑";
+"Favourite Songs" = "收藏的歌曲";
+"Favourite Radio" = "收藏的电台";
+"Download All Recently Added" = "下载所有最近添加的歌曲";
+"Library views" = "资料库视图";
+"Radio grouping" = "电台分组";
+"By country" = "按国家或地区";
+"Show all" = "显示全部";
+"List" = "列表";
+"Icons" = "图标";
+"Radio discovery" = "发现电台";

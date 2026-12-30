@@ -84,7 +84,7 @@ struct TrackTools:View {
                 }
                 if !s.isDemo && !Options.enabled("localPlayback") { NavigationLink("Track details & discovery") { TrackDiscovery(server:s,player:player,song:song) } }
                 Button { playlist = .song(song) } label: { Label("Add to playlist",systemImage:"text.badge.plus") }
-                if media.saved(s,song) {
+                if s.isDemo { Label("Demo",systemImage:"music.note") } else if media.saved(s,song) {
                     Label("Downloaded",systemImage:"checkmark.circle")
                 } else if let job = transfer, job.failure == nil {
                     HStack(spacing:10) {
@@ -168,7 +168,7 @@ struct TrackTools:View {
     private func collectionMenu(_ scope:CollectionScope,_ icon:String) -> some View {
         Menu {
             Button(NSLocalizedString(scope.playlistActionName,comment:"")) { playlist = scope }
-            Button(NSLocalizedString(scope.actionName,comment:"")) { perform { _ = try await media.download(s,scope) } }
+            if !s.isDemo { Button(NSLocalizedString(scope.actionName,comment:"")) { perform { _ = try await media.download(s,scope) } } }
         } label: { Label(scope.name,systemImage:icon).lineLimit(1) }
     }
     func perform(_ job:@escaping () async throws -> Void) {

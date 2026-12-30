@@ -316,8 +316,26 @@
 "Radio visualizer" = "Radiovisualisering";
 "Song visualizer instead of artwork" = "Visualisering i stedet for albumcover";
 "Choose your library" = "Vælg bibliotek";
-"Connect to demo server" = "Forbind til demoserveren";
-"Use my Navidrome server" = "Brug min Navidrome-server";
+"Virtual demo server" = "Virtuel demoserver";
+"Connect your own server" = "Tilslut din egen server";
 "No thanks" = "Nej tak";
 "You can connect later in Settings." = "Du kan oprette forbindelse senere i Indstillinger.";
-"Demo privacy notice" = "Guiden er offline. Den valgfrie demo bruger open-pod.de til musik og radio. Værten kan logge anmodninger og IP-adresser.";
+"Offline demo details" = "Udforsk tre sange og en simuleret radiostation direkte i appen uden internet.";
+
+"Library layout" = "Bibliotekslayout";
+
+"Classic" = "Klassisk";
+
+"Classic Reimagined" = "Klassisk nytænkt";
+"Contemporary" = "Moderne";
+"Random Albums" = "Tilfældige album";
+"Favourite Songs" = "Favoritsange";
+"Favourite Radio" = "Favoritstationer";
+"Download All Recently Added" = "Hent alle nyligt tilføjede";
+"Library views" = "Biblioteksvisninger";
+"Radio grouping" = "Radiogruppering";
+"By country" = "Efter land";
+"Show all" = "Vis alle";
+"List" = "Liste";
+"Icons" = "Ikoner";
+"Radio discovery" = "Find radiostationer";

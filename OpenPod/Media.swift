@@ -155,15 +155,15 @@ enum CollectionScope: Identifiable {
         return songs.sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
     }
     func stream(_ s:Server,_ song:Record) -> URL {
+        if s.isDemo { return DemoLibrary.audio(song.id) }
         if saved(s,song) { return file(s,song,false) }
         if isKept(s,song) { return kept(s,song) }
         let local = file(s,song,true)
         let rate = wifi ? Options.number("wifiRate",320) : Options.number("mobileRate",160)
-        if Options.enabled("localPlayback") || (Options.enabled("cacheAudio") && (s.isDemo || rate > 0 || Options.enabled("waitForCache")) && FileManager.default.fileExists(atPath:local.path)) {
+        if Options.enabled("localPlayback") || (Options.enabled("cacheAudio") && (rate > 0 || Options.enabled("waitForCache")) && FileManager.default.fileExists(atPath:local.path)) {
             try? FileManager.default.setAttributes([.modificationDate:Date()],ofItemAtPath:local.path)
             return local
         }
-        if s.isDemo { return s.url("stream",["id":song.id,"format":"raw"]) }
         if rate == -1 { return s.url("stream",["id":song.id]) }
         if rate == -2 { return s.url("stream",["id":song.id,"format":"flac"]) }
         // Keep native timing and byte-range seeking when no conversion is needed.
@@ -191,6 +191,7 @@ enum CollectionScope: Identifiable {
     }
 
     func save(_ s:Server,_ song:Record,cache:Bool = false) async throws {
+        if s.isDemo { return }
         guard !Options.enabled("localPlayback") else { throw ConnectionIssue("Offline mode is on.") }
         let target = file(s,song,cache)
         guard !FileManager.default.fileExists(atPath:target.path),working.insert(target.path).inserted else { return }
@@ -199,7 +200,6 @@ enum CollectionScope: Identifiable {
         let cacheRate = Options.number("cacheRate",320)
         var request = URLRequest(url:cache ? s.url("stream",["id":song.id,"format":"mp3","maxBitRate":String(cacheRate),"estimateContentLength":"true"]) : s.url("download",["id":song.id]))
         request.allowsCellularAccess = Options.number("wifiOnly",1) == 0
-        if s.isDemo { request.url = s.url("stream",["id":song.id,"format":"raw"]) }
         if cache { request.allowsCellularAccess = false; request.allowsExpensiveNetworkAccess = false }
         let (temp,response) = try await s.sessionForRequests.download(for:request)
         try Task.checkCancellation()
@@ -349,6 +349,7 @@ struct TransferInfo: Codable {
         jobs.first { $0.info.scope == server.scope && $0.info.song.id == song.id }
     }
     func enqueue(_ server:Server,_ song:Record,wifiOnly:Bool = false) throws {
+        if server.isDemo { return }
         guard !Options.enabled("localPlayback") else { throw ConnectionIssue("Offline mode is on. Go online to download.") }
         guard !Media.shared.saved(server,song) else { return }
         if Options.number("wifiOnly",1) == 1 && Media.shared.connection == .cellular {
@@ -359,7 +360,7 @@ struct TransferInfo: Codable {
         if jobs.contains(where:{$0.info.target == info.target && $0.failure == nil}) { return }
         let description = String(decoding:try JSONEncoder().encode(info),as:UTF8.self)
         jobs.removeAll { $0.info.target == info.target }
-        var request = URLRequest(url:server.isDemo ? server.url("stream",["id":song.id,"format":"raw"]) : server.url("download",["id":song.id]))
+        var request = URLRequest(url:server.url("download",["id":song.id]))
         request.allowsCellularAccess = !wifiOnly && Options.number("wifiOnly",1) == 0
         request.allowsExpensiveNetworkAccess = request.allowsCellularAccess
         let task = session.downloadTask(with:request)

@@ -10,14 +10,16 @@ import XCTest
         XCTAssertTrue(finish.waitForExistence(timeout:12))
         finish.tap()
         XCTAssertTrue(app.buttons["No thanks"].waitForExistence(timeout:6))
+        let image=XCTAttachment(screenshot:XCUIScreen.main.screenshot())
+        image.name="ChooseLibrary"; image.lifetime = .keepAlways; add(image)
         app.buttons["No thanks"].tap()
         app.buttons["Settings"].firstMatch.tap()
-        let connect = app.buttons["Connect to demo server"].firstMatch
+        let connect = app.buttons["Virtual demo server"].firstMatch
         XCTAssertTrue(connect.waitForExistence(timeout:6))
         connect.tap()
         XCTAssertTrue(app.buttons["Browse"].firstMatch.waitForExistence(timeout:6))
         app.buttons["Settings"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Downloads"].firstMatch.waitForExistence(timeout:6))
+        XCTAssertTrue(app.staticTexts["Library & gestures"].firstMatch.waitForExistence(timeout:6))
     }
 }
 @MainActor final class Release:XCTestCase {
@@ -63,20 +65,10 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
         guard app.buttons["Browse"].waitForExistence(timeout:20) else { snap("NoBrowse"); XCTFail("No Browse"); return }
         app.buttons["Browse"].tap()
-        app.buttons["Downloads"].tap()
-        XCTAssertTrue(app.staticTexts["No downloads yet"].waitForExistence(timeout:5))
-        XCTAssertTrue(app.staticTexts["Press and hold a song in the library, then choose Download locally."].exists)
-        snap("EmptyDownloads")
-        app.buttons["OK"].tap()
+        XCTAssertFalse(app.buttons["Downloads"].exists)
         XCUIDevice.shared.orientation = .landscapeLeft
-        let artist = app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Artist'")).firstMatch
-        if artist.waitForExistence(timeout:15) {
-            XCTAssertEqual(artist.frame.height,44,accuracy:1)
-            snap("Landscape")
-            app.buttons["Downloads"].tap()
-            XCTAssertTrue(app.staticTexts["No downloads yet"].waitForExistence(timeout:5))
-            snap("LandscapeEmpty")
-        } else { snap("NoFilters"); XCTFail("Missing Artist header") }
+        XCTAssertTrue(app.buttons["Radio"].waitForExistence(timeout:8))
+        XCTAssertFalse(app.buttons["Downloads"].exists)
         XCUIDevice.shared.orientation = .portrait
     }
     func testSettingsScrolling() {
@@ -128,25 +120,91 @@ import XCTest
         app.launch()
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
-        let downloads = app.buttons["Downloads"].firstMatch
-        XCTAssertTrue(downloads.waitForExistence(timeout:10))
-        downloads.tap()
-        let empty = app.staticTexts["No downloads yet"]
-        XCTAssertTrue(empty.waitForExistence(timeout:5))
+        let radio = app.buttons["Radio"].firstMatch
+        XCTAssertTrue(radio.waitForExistence(timeout:10))
+        radio.tap()
+        let station = app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Open Pod Radio'")).firstMatch
+        XCTAssertTrue(station.waitForExistence(timeout:5))
         app.buttons["Settings"].tap()
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(empty.waitForExistence(timeout:5))
+        XCTAssertTrue(station.waitForExistence(timeout:5))
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout:6))
         XCUIDevice.shared.orientation = .landscapeRight
-        XCTAssertTrue(empty.waitForExistence(timeout:5))
-        app.buttons["Navidrome"].firstMatch.tap()
+        XCTAssertTrue(station.waitForExistence(timeout:5))
+        app.buttons["Demo"].firstMatch.tap()
         let row = app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Golden Hour,'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout:15))
-        app.buttons["Navidrome"].firstMatch.tap()
+        app.buttons["Demo"].firstMatch.tap()
         XCTAssertTrue(row.exists)
     }
 
+    func testLayoutPreview() {
+        for mode in ["contemporary","reimagined","classic"] {
+            app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-libraryLayout",mode,"-AppleLanguages","(en)","-appearance","Light"]
+            // Launch arguments take precedence over Settings. Exercise the picker without an override.
+            if mode == "reimagined" {
+                app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-appearance","Light"]
+            }
+            app.launch()
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let song=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Golden Hour'")).firstMatch
+            XCTAssertTrue(song.waitForExistence(timeout:10))
+            sleep(1)
+            snap(mode.capitalized)
+            if mode == "contemporary" {
+                XCTAssertFalse(app.buttons["Play or pause"].exists)
+                XCTAssertTrue(app.buttons["Random Albums"].waitForExistence(timeout:4))
+                XCTAssertTrue(app.buttons["ShelfArtist"].firstMatch.exists)
+                song.tap()
+                XCTAssertTrue(app.sliders["Playback position"].waitForExistence(timeout:5))
+                XCTAssertFalse(app.buttons["Random Albums"].exists)
+                XCTAssertTrue(app.buttons.matching(NSPredicate(format:"label CONTAINS %@", "Open Pod Sessions")).firstMatch.waitForExistence(timeout:5))
+                XCTAssertTrue(app.buttons["Sort.Song"].exists)
+                sleep(1)
+                snap("HomeAlbum")
+                app.buttons["ExpandPlayback"].firstMatch.tap()
+                let collapse=app.buttons["CollapsePlayback"].firstMatch
+                XCTAssertTrue(collapse.waitForExistence(timeout:6))
+                XCTAssertTrue(collapse.isHittable)
+                sleep(1)
+                snap("ExpandedSong")
+                app.buttons["Play or pause"].firstMatch.tap()
+                app.buttons["Play or pause"].firstMatch.tap()
+                collapse.tap()
+                XCTAssertTrue(app.buttons["Sort.Song"].waitForExistence(timeout:5))
+                app.buttons["Radio"].firstMatch.tap()
+                sleep(1)
+                snap("ModernRadio")
+                app.buttons["Home"].firstMatch.tap()
+                XCTAssertTrue(song.waitForExistence(timeout:5))
+                app.buttons["Library"].firstMatch.tap()
+                sleep(1)
+                snap("ModernSongs")
+            }
+            if mode == "reimagined" {
+                XCUIDevice.shared.orientation = .portrait
+                app.buttons["Settings"].firstMatch.tap()
+                sleep(1)
+                snap("Settings")
+                let picker = app.descendants(matching:.any).matching(identifier:"LibraryLayout").firstMatch
+                for _ in 0..<5 where !picker.exists || !picker.isHittable { app.collectionViews.firstMatch.swipeUp(velocity:.slow) }
+                snap("PickerArea")
+                XCTAssertTrue(picker.isHittable)
+                picker.tap()
+                app.buttons["Classic Reimagined"].firstMatch.tap()
+                XCTAssertTrue(picker.label.contains("Classic Reimagined") || picker.value as? String == "Classic Reimagined")
+                picker.tap()
+                snap("LayoutPicker")
+                app.buttons["Contemporary"].firstMatch.tap()
+                app.buttons["Done"].firstMatch.tap()
+                XCUIDevice.shared.orientation = .landscapeLeft
+                XCTAssertTrue(app.buttons["Home"].firstMatch.waitForExistence(timeout:6))
+            }
+            app.terminate()
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
     func testStore(){ playback(meter:true) }
     func testStaticRadio(){ playback(meter:false) }
     private func playback(meter:Bool){
@@ -187,7 +245,7 @@ import XCTest
         sleep(5)
         snap("Radio")
         XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(app.staticTexts["Live radio"].waitForExistence(timeout:8))
+        XCTAssertTrue(app.staticTexts["Demo"].firstMatch.waitForExistence(timeout:8))
         sleep(2)
         snap(meter ? "LiveMeter":"StaticRadio")
         app.buttons["Play or pause"].tap()
@@ -206,15 +264,8 @@ import XCTest
         XCTAssertTrue(settings.waitForExistence(timeout:12))
         settings.tap()
         let picker=app.buttons.matching(NSPredicate(format:"label CONTAINS 'Song playback'")).firstMatch
-        XCTAssertTrue(picker.waitForExistence(timeout:6))
-        for mode in ["Stream and cache","Cache before playing","Stream directly"] {
-            if !picker.isHittable { app.swipeUp() }
-            picker.tap()
-            let choice=app.buttons[mode].firstMatch
-            XCTAssertTrue(choice.waitForExistence(timeout:4))
-            choice.tap()
-            XCTAssertTrue(picker.label.contains(mode) || (picker.value as? String) == mode)
-        }
+        XCTAssertFalse(picker.exists)
+        XCTAssertFalse(app.staticTexts["Server & library"].exists)
         let export=app.staticTexts["Export my data"].firstMatch
         for _ in 0..<6 where !export.isHittable { app.swipeUp() }
         XCTAssertTrue(export.isHittable)
@@ -238,7 +289,7 @@ import XCTest
         let settings=app.buttons["Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout:10))
         settings.tap()
-        let pages=["Library & gestures","Siri & Shortcuts","Widgets","Server & library","Sync & playlists","Downloads","Sound & transitions","Radio sync","Listening profiles","Audio & playback","Skins","Diagnostics","Export my data"]
+        let pages=["Library & gestures","Siri & Shortcuts","Widgets","Sound & transitions","Listening profiles","Audio & playback","Skins","Diagnostics","Export my data"]
         for title in pages {
             let item=app.staticTexts.matching(identifier:title).allElementsBoundByIndex.last ?? app.staticTexts[title].firstMatch
             for _ in 0..<4 where !item.isHittable { app.swipeUp() }
@@ -268,18 +319,13 @@ import XCTest
         station.tap()
         sleep(3)
         XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(app.staticTexts["Live radio"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Demo"].firstMatch.waitForExistence(timeout:10))
         sleep(3)
         app.buttons["Select"].press(forDuration:1.2)
         XCTAssertTrue(app.navigationBars["Radio Song"].waitForExistence(timeout:5))
-        let verify=app.buttons["RadioIdentify"]
-        if verify.exists { verify.tap() }
-        XCTAssertTrue(app.staticTexts["RadioListening"].waitForExistence(timeout:3))
-        let result=app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'No match found' OR label == 'Shazam'")).firstMatch
-        let finished=result.waitForExistence(timeout:24) || app.staticTexts["Playback changed. Open this menu again for the current song."].exists
+        XCTAssertFalse(app.buttons["RadioIdentify"].exists)
         app.buttons["Done"].firstMatch.tap()
         app.buttons["Play or pause"].tap()
-        XCTAssertTrue(finished)
     }
 }
 
@@ -381,5 +427,175 @@ extension PreviewUI {
         for _ in 0..<3 where !example.isHittable { app.swipeUp() }
         example.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label CONTAINS 'Skyfall in Open Pod'")).firstMatch.waitForExistence(timeout:5))
+    }
+}
+
+extension Release {
+    func testIconViews() {
+        app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-libraryLayout","contemporary","-AppleLanguages","(en)","-songIcons","YES","-radioIcons","YES","-showAllRadio","YES"]
+        app.launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let library=app.buttons["Library"].firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout:10))
+        let homeSong=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Golden Hour'")).firstMatch
+        XCTAssertTrue(homeSong.waitForExistence(timeout:8))
+        homeSong.tap()
+        XCTAssertTrue(app.sliders["Playback position"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format:"label CONTAINS %@", "Open Pod Sessions")).firstMatch.waitForExistence(timeout:5))
+        let song=app.buttons["SongIcon"].firstMatch
+        XCTAssertTrue(song.waitForExistence(timeout:8))
+        sleep(1)
+        snap("SongIcons")
+        song.tap()
+        XCTAssertTrue(app.sliders["Playback position"].waitForExistence(timeout:5))
+        app.buttons["Radio"].firstMatch.tap()
+        let radio=app.buttons["StationIcon"].firstMatch
+        XCTAssertTrue(radio.waitForExistence(timeout:8))
+        sleep(1)
+        snap("RadioIcons")
+        radio.tap()
+        XCTAssertTrue(app.buttons["Identify or save song"].firstMatch.waitForExistence(timeout:5))
+        app.buttons["ExpandPlayback"].firstMatch.tap()
+        let collapse=app.buttons["CollapsePlayback"].firstMatch
+        XCTAssertTrue(collapse.waitForExistence(timeout:6))
+        sleep(1)
+        snap("ExpandedRadio")
+        collapse.tap()
+    }
+}
+
+extension Release {
+    func testPortraitPlayback() throws {
+        app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-libraryLayout","contemporary","-AppleLanguages","(en)"]
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        try XCTSkipIf(min(app.frame.width,app.frame.height)<490,"Requires unfolded display")
+        let song=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Golden Hour'")).firstMatch
+        XCTAssertTrue(song.waitForExistence(timeout:10))
+        song.tap()
+        let expand=app.buttons["ExpandPlayback"].firstMatch
+        XCTAssertTrue(expand.waitForExistence(timeout:6))
+        expand.tap()
+        let close=app.buttons["CollapsePlayback"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout:6))
+        sleep(1)
+        snap("PortraitPlayer")
+        XCTAssertTrue(close.isHittable)
+        close.tap()
+    }
+}
+
+extension Release {
+    private func auditButtonFrames(_ screen:String) {
+        Thread.sleep(forTimeInterval:0.6)
+        let bounds=app.frame
+        for button in app.buttons.allElementsBoundByIndex {
+            let frame=button.frame
+            guard bounds.contains(CGPoint(x:frame.midX,y:frame.midY)), !frame.isEmpty else { continue }
+            print("TARGET|\(screen)|\(Int(frame.width.rounded()))|\(Int(frame.height.rounded()))|\(button.label.prefix(45))")
+        }
+    }
+    func testButtonFrames() {
+        for style in ["classic","reimagined","contemporary"] {
+            app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-libraryLayout",style]
+            app.launch()
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+            auditButtonFrames(style)
+            if style=="contemporary" {
+                let song=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Golden Hour'")).firstMatch
+                if song.exists { song.tap() }
+                auditButtonFrames("library")
+                let expand=app.buttons["ExpandPlayback"].firstMatch
+                if expand.exists {
+                    expand.tap()
+                    auditButtonFrames("expanded")
+                    app.buttons["CollapsePlayback"].firstMatch.tap()
+                }
+                app.buttons["Radio"].firstMatch.tap()
+                auditButtonFrames("radio")
+                XCUIDevice.shared.orientation = .portrait
+                sleep(1)
+                auditButtonFrames("wheel")
+                let settings=app.buttons["Settings"].firstMatch
+                if settings.exists {
+                    settings.tap()
+                    auditButtonFrames("settings")
+                    app.swipeUp()
+                    auditButtonFrames("settings2")
+                }
+            }
+            app.terminate()
+        }
+    }
+}
+
+extension Release {
+    func testButtonEdges() {
+        app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-libraryLayout","contemporary"]
+        func tapNearEdge(_ label:String) {
+            let item=app.buttons[label].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout:6))
+            item.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).withOffset(CGVector(dx:19,dy:0)).tap()
+            sleep(1)
+        }
+        for label in ["Source","Search library","Settings","Saved Songs"] {
+            app.launch()
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(1)
+            if label=="Saved Songs" { app.buttons["Radio"].firstMatch.tap() }
+            tapNearEdge(label)
+            let opened = label=="Source" ? app.buttons["Demo"].firstMatch.exists :
+                label=="Search library" ? app.textFields.firstMatch.exists :
+                label=="Settings" ? app.buttons["Done"].firstMatch.exists :
+                app.navigationBars.firstMatch.exists
+            print("EDGETEST|\(label)|\(opened)")
+            if label=="Settings" {
+                if !opened { app.buttons[label].firstMatch.tap() }
+                auditButtonFrames("settings")
+                app.swipeUp()
+                auditButtonFrames("settings2")
+                app.swipeUp()
+                auditButtonFrames("settings3")
+            }
+            app.terminate()
+        }
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+        auditButtonFrames("menu")
+    }
+}
+
+extension Release {
+    func testPlayerThemesAndSettings() {
+        for style in ["classic","reimagined"] {
+            app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-libraryLayout",style,"-appearance","Light"]
+            app.launch()
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let song=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Golden Hour'")).firstMatch
+            XCTAssertTrue(song.waitForExistence(timeout:10))
+            song.tap()
+            let expand=app.buttons["ExpandPlayback"].firstMatch
+            XCTAssertTrue(expand.waitForExistence(timeout:5))
+            expand.tap()
+            let close=app.buttons["CollapsePlayback"].firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout:6))
+            sleep(1)
+            snap(style+"Player")
+            close.tap()
+            app.buttons["Settings"].firstMatch.tap()
+            let done=app.buttons["Done"].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout:6))
+            let list=app.collectionViews.firstMatch
+            let support=app.buttons["Show demo"].firstMatch
+            for _ in 0..<8 where !support.exists || !support.isHittable { list.swipeUp() }
+            XCTAssertTrue(support.isHittable)
+            let top=app.buttons["Connect your own server"].firstMatch
+            for _ in 0..<8 where !top.exists || !top.isHittable { list.swipeDown() }
+            XCTAssertTrue(top.isHittable)
+            done.tap()
+            app.terminate()
+        }
     }
 }

@@ -162,7 +162,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
             }
     }
 
-    private func activateSession() throws {
+    func activateSession() throws {
         resumeAfterInterruption = false
         let session = AVAudioSession.sharedInstance()
         if session.category != .playback { try session.setCategory(.playback) }
@@ -238,7 +238,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     func prepareNext() {
         primed = nil
         warming?.cancel()
-        if let server, !radio, Options.enabled("cacheAudio"), Media.shared.wifi,
+        if let server, !server.isDemo, !radio, Options.enabled("cacheAudio"), Media.shared.wifi,
            !Options.enabled("localPlayback") {
             let count = Options.number("ahead",2)
             let pending = Array(queue.dropFirst(index).prefix(count+1)) + Array(queue.prefix(index).suffix(Options.number("behind",0)).reversed())
@@ -277,7 +277,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     func syncTime() {
         guard !finished, let item = audio.currentItem, item !== upcoming else { return }
         let t = item.currentTime().seconds
-        if t.isFinite { seconds = t }
+        if t.isFinite && t != seconds { seconds = t }
     }
     func progress(_ t:Double) {
         guard !finished, t.isFinite, !radio,let server,let song = track else { return }
@@ -306,9 +306,15 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     }
     private func tuneStation(_ station:Reply.Radio,on s:Server,list:[Reply.Radio]) throws {
         let raw = station.streamUrl.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard let url = URL(string:raw), let scheme = url.scheme?.lowercased(),
-              scheme == "https" || scheme == "http", let host = url.host, !host.isEmpty else {
+        let url:URL
+        if s.isDemo {
+            url = DemoLibrary.audio(DemoLibrary.tracks[demoIndex].id)
+        } else {
+        guard let remote = URL(string:raw), let scheme = remote.scheme?.lowercased(),
+              scheme == "https" || scheme == "http", let host = remote.host, !host.isEmpty else {
             throw ConnectionIssue("Radio station has an invalid stream URL.")
+        }
+        url = remote
         }
         try activateSession()
         checkpoint()
@@ -333,7 +339,8 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         watch(item)
         audio.play(); playing = true
         didSelectItem.send()
-        startRadioMetadata(url, id: station.id)
+        if s.isDemo { radioNowPlaying = "Open Pod Studio – " + DemoLibrary.tracks[demoIndex].label }
+        else { startRadioMetadata(url, id: station.id) }
         Task { [weak self,weak item] in
             guard let item, self?.audio.currentItem === item else { return }
             await SoundControl.apply(item,meterOnly:true)
@@ -343,6 +350,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     @Published var historyRevision = 0
     private var stationList = [Reply.Radio]()
     private var stationPosition = 0
+    private var demoIndex = 0
     private var stationLookup: Task<Void,Never>?
     var canStepStation: Bool { radio && server != nil }
     /// The remembered station order used by Next/Previous and CarPlay Up Next.
@@ -661,7 +669,15 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         end = NotificationCenter.default.publisher(for:AVPlayerItem.didPlayToEndTimeNotification,object:item)
             .receive(on:DispatchQueue.main).sink { [weak self] _ in
                 guard let self, self.generation == token else { return }
-                if self.radio { self.playing = false; return }
+                if self.radio {
+                    if let s = self.server, s.isDemo, self.stationList.indices.contains(self.stationPosition) {
+                        self.demoIndex = (self.demoIndex + 1) % DemoLibrary.tracks.count
+                        do { try self.tuneStation(self.stationList[self.stationPosition],on:s,list:self.stationList); return }
+                        catch { self.reportIssue(error.localizedDescription) }
+                    }
+                    self.playing = false
+                    return
+                }
                 if self.repeatOne { self.load(); return }
                 if self.upcoming != nil {
                     self.adoptNext()
@@ -802,9 +818,9 @@ struct Page {
     var stations = [Reply.Radio]()
     var cursor = 0
     var radioFolder: RadioFolder = .root
-    static func radio(_ stations:[Reply.Radio],folder:RadioFolder = .root,favorites:Set<String> = [],recent:[String] = []) -> Page {
-        let folders = folder == .root ? RadioFolder.folders(stations,recent:recent).map { Record(id:$0.id,name:$0.title) } : []
-        let entries = folder.stations(in:stations,favorites:favorites,recent:recent).map {
+    static func radio(_ stations:[Reply.Radio],folder:RadioFolder = .root,favorites:Set<String> = [],recent:[String] = [],showAll:Bool = false) -> Page {
+        let folders = folder == .root ? RadioFolder.folders(stations,recent:recent,showAll:showAll).map { Record(id:$0.id,name:$0.title) } : []
+        let entries = folder.stations(in:stations,favorites:favorites,recent:recent,showAll:showAll).map {
             Record(id:$0.id,name:$0.displayName,artist:$0.tagLine.isEmpty ? nil : $0.tagLine,coverArt:$0.coverArt)
         }
         return Page(title:folder.title,rows:folders+(folder == .root ? [Record(id:"radio:saved",name:"Saved Songs")] : [])+entries,action:"radio",stations:stations,radioFolder:folder)
@@ -886,6 +902,7 @@ struct Deck: View {
     @ViewState private var query = ""
     @StateObject private var feedback = WheelFeedback()
     @ViewState private var radioPanel:RadioPanel?
+    @AppStorage("showAllRadio") private var showAllRadio = false
     @ObservedObject private var radioFavorites = RadioFavorites.shared
     @ViewState private var shortcutHelp:ShortcutHelp?
     @ViewState private var angle: Double?
@@ -920,11 +937,11 @@ struct Deck: View {
                     VStack(spacing:18) {
                         Image(systemName:"music.note.list").font(.largeTitle).foregroundStyle(.purple)
                         Text("Choose your library").font(.title.bold())
-                        Text("Demo privacy notice")
+                        Text("Offline demo details")
                             .foregroundStyle(.secondary)
-                        Button("Connect to demo server") { startDemoLibrary() }
+                        Button("Virtual demo server") { startDemoLibrary() }
                             .buttonStyle(.borderedProminent)
-                        Button("Use my Navidrome server") { demoChoice = "skip"; signingIn = true }
+                        Button("Connect your own server") { demoChoice = "skip"; signingIn = true }
                         Button("No thanks") { demoChoice = "skip" }
                         Text("You can connect later in Settings.").font(.footnote).foregroundStyle(.secondary)
                     }.multilineTextAlignment(.center).padding(24).frame(maxWidth:420)
@@ -1047,7 +1064,7 @@ struct Deck: View {
             Text(request.dialogTitle + "\n" + request.message)
         }
         .sheet(isPresented:$preferences,onDismiss:{ prefsRevision += 1 }) {
-            Preferences(player:player,s:server,connectDemo:{ startDemoLibrary() },connect:{ signingIn = true },disconnect:{ openItem("Disconnect") },showDemo:{ if player.playing { player.toggle() }; demoTour = true })
+            Preferences(player:player,s:server,connectDemo:{ startDemoLibrary() },connect:{ signingIn = true },disconnect:{ openItem("Disconnect") },showDemo:{ if player.playing { player.toggle() }; demoTour = true }).equatable()
         }
         .onChange(of:signingIn) { _,open in
             loginError = ""
@@ -1056,7 +1073,7 @@ struct Deck: View {
                 useKey = server?.usesAPIKey == true
                 address = server?.address ?? ""
                 user = server?.user ?? ""
-                if server?.isDemo == true { password = Server.demo.password }
+                if server?.isDemo == true { address = ""; user = ""; password = "" }
             }
         }
         .onReceive(Timer.publish(every:0.5,on:.main,in:.common).autoconnect()) { _ in
@@ -1081,6 +1098,12 @@ struct Deck: View {
         .onAppear { player.librarySource = server; radioFavorites.use(server) }
         .task(id:server?.scope) { PodShortcuts.updateAppShortcutParameters() }
         .onChange(of:player.historyRevision) { _,_ in refreshRadioPages() }
+        .onChange(of:showAllRadio) { _,all in
+            if all,let index = pages.firstIndex(where:{ if case .country = $0.radioFolder { return true }; return false }) {
+                pages.removeSubrange(index...)
+            }
+            refreshRadioPages()
+        }
         .onChange(of:radioFavorites.ids) { _,_ in refreshRadioPages() }
         .onChange(of:server?.scope) { _,_ in radioFavorites.use(server) }
     }
@@ -1239,9 +1262,9 @@ struct Deck: View {
     }
 
     private func screen(width:CGFloat,height:CGFloat,expanded:Bool = false,showClock:Bool = true) -> some View {
-        let header:CGFloat = expanded ? 32 : 23
+        let header:CGFloat = player.track == nil ? (expanded ? 32 : 23) : (expanded ? 44 : 32)
         let contentHeight = height - 12 - header - 1
-        let row:CGFloat = expanded ? max(25,contentHeight/8) : 25
+        let row:CGFloat = expanded ? max(44,contentHeight/8) : 28
         return display(expanded:expanded,showClock:showClock,header:header,rowHeight:row,scrolls:!expanded || CGFloat(page.rows.count)*row > contentHeight + 0.5)
             .padding(6).frame(width:width,height:height)
             .background(dark ? (lcd == 1 ? Color(red:0.11,green:0.18,blue:0.14) : lcd == 2 ? Color(white:0.13) : Color(red:0.07,green:0.11,blue:0.22)) : lcd == 1 ? Color(red:0.85,green:0.87,blue:0.74) : lcd == 2 ? Color(white:0.89) : Color(red:0.84,green:0.88,blue:1))
@@ -1272,12 +1295,12 @@ struct Deck: View {
                     else if page.action == "playing", let song = player.track {
                         let favorite = player.radio ? radioFavorites.isFavorite(song.id) : song.starred != nil
                         Button { if player.radio { toggleRadioFavorite(song.id) } else { toggleFavorite(song) } } label: {
-                            Image(systemName:favorite ? "heart.fill" : "heart").frame(width:header,height:header)
+                            Image(systemName:favorite ? "heart.fill" : "heart").frame(width:44,height:header).contentShape(Rectangle())
                         }.accessibilityLabel(favorite ? "Remove from favorites" : "Add to favorites")
                     }
-                    else if player.track != nil { Button { now() } label:{ Image(systemName:"waveform") } }
+                    else if player.track != nil { Button { now() } label:{ Image(systemName:"waveform").frame(width:44,height:header).contentShape(Rectangle()) }.accessibilityLabel("Now playing") }
                     BatteryGauge()
-                }.frame(width:51,alignment:.trailing)
+                }.frame(width:player.track == nil ? 51 : 72,alignment:.trailing)
             }.frame(height:header).padding(.horizontal,4)
             Rectangle().frame(height:1)
             if page.action == "playing", let song = player.track {
@@ -1294,16 +1317,17 @@ struct Deck: View {
                 if showStars,!player.radio {
                     Text(String(repeating:"★",count:min(5,max(0,song.userRating ?? 0)))+String(repeating:"☆",count:5-min(5,max(0,song.userRating ?? 0)))).font(.caption)
                 }
-                if player.radio { MovingLabel(value:song.label,size:expanded ? 19 : 16,bold:true) }
-                else {
+                if player.radio {
+                    MovingLabel(value:song.label,size:expanded ? 19 : 16,bold:true)
+                    if let now = player.radioNowPlaying { MovingLabel(value:now,size:13).foregroundStyle(.secondary) }
+                    else if showInfo { MovingLabel(value:song.credit,size:expanded ? 15 : 13).foregroundStyle(.secondary) }
+                } else {
                     TrackPress(action:{toolsFor=song},hold:{feedback.press(); toolsFor=song}) {
-                        MovingLabel(value:song.label,size:expanded ? 19 : 16,bold:true)
+                        VStack(spacing:0) {
+                            MovingLabel(value:song.label,size:expanded ? 19 : 16,bold:true)
+                            if showInfo { MovingLabel(value:song.credit,size:expanded ? 15 : 13).foregroundStyle(.secondary) }
+                        }.frame(minHeight:expanded ? 44 : 28)
                     }
-                }
-                if player.radio, let now = player.radioNowPlaying {
-                    MovingLabel(value:now,size:13).foregroundStyle(.secondary)
-                } else if showInfo {
-                    MovingLabel(value:song.credit,size:expanded ? 15 : 13).foregroundStyle(.secondary)
                 }
                 if let deadline = volumeUntil {
                     HStack {
@@ -1315,7 +1339,7 @@ struct Deck: View {
                         do { try await Task.sleep(for:.seconds(max(0,deadline.timeIntervalSinceNow))) } catch { return }
                         if volumeUntil == deadline { volumeUntil = nil }
                     }.onDisappear { volumeUntil = nil }
-                } else if player.radio { Text("Live radio").font(.caption) } else {
+                } else if player.radio { Text(server?.isDemo == true ? "Demo" : "Live radio").font(.caption) } else {
                 Slider(value:Binding(get:{player.seconds},set:{player.seek($0)}),in:0...max(1,player.duration))
                 Text(String(format:"%d:%02d   /   %d:%02d",Int(player.seconds)/60,Int(player.seconds)%60,Int(player.duration)/60,Int(player.duration)%60)).monospacedDigit()
                 }
@@ -1510,8 +1534,8 @@ struct Deck: View {
         switch page.action {
         case "radio":
             if row.id == "radio:saved" { radioPanel = .saved; return }
-            if page.radioFolder == .root, let folder = RadioFolder.folders(page.stations,recent:stationHistory).first(where:{ $0.id == row.id }) {
-                pages.append(Page.radio(page.stations,folder:folder,favorites:radioFavorites.ids,recent:stationHistory))
+            if page.radioFolder == .root, let folder = RadioFolder.folders(page.stations,recent:stationHistory,showAll:showAllRadio).first(where:{ $0.id == row.id }) {
+                pages.append(Page.radio(page.stations,folder:folder,favorites:radioFavorites.ids,recent:stationHistory,showAll:showAllRadio))
                 return
             }
             guard let server,let station=page.stations.first(where:{$0.id==row.id}) else { return }
@@ -1571,7 +1595,7 @@ struct Deck: View {
             let current = pages[p].rows.indices.contains(pages[p].cursor) ? pages[p].rows[pages[p].cursor].id : nil
             let sorted = radioFavorites.sorted(pages[p].stations)
             let previous = pages[p].cursor
-            pages[p] = Page.radio(sorted,folder:pages[p].radioFolder,favorites:radioFavorites.ids,recent:stationHistory)
+            pages[p] = Page.radio(sorted,folder:pages[p].radioFolder,favorites:radioFavorites.ids,recent:stationHistory,showAll:showAllRadio)
             if let current, let index = pages[p].rows.firstIndex(where:{ $0.id == current }) { pages[p].cursor = index }
             else { pages[p].cursor = min(previous,max(0,pages[p].rows.count-1)) }
         }
@@ -1601,7 +1625,7 @@ struct Deck: View {
         switch item {
         case "Library": break
         case "Browse":
-            pages.append(Self.menu(item,["Artists","Albums","Songs","Genres","Downloads","Recently added","Recently played","Most played","Shuffle songs"] + (server?.isDemo == false && !offline ? ["Explore"] : [])))
+            pages.append(Self.menu(item,["Artists","Albums","Songs","Genres"] + (server?.isDemo == true ? [] : ["Downloads"]) + ["Recently added","Recently played","Most played","Shuffle songs"] + (server?.isDemo == false && !offline ? ["Explore"] : [])))
         case "Explore": explore = true
         case "Favorites": pages.append(Self.menu(item,["Favorite songs","Favorite albums","Favorite artists"]))
         case "AirPlay": showAirPlay = true
@@ -1659,7 +1683,7 @@ struct Deck: View {
                     let stations = radioFavorites.sorted(try await server.radioStations())
                     guard self.server?.scope == server.scope else { return }
                     guard !stations.isEmpty else { player.reportIssue("Add a station on Navidrome to listen here.",title:"No radio stations",icon:"antenna.radiowaves.left.and.right"); return }
-                    pages.append(Page.radio(stations,recent:stationHistory))
+                    pages.append(Page.radio(stations,recent:stationHistory,showAll:showAllRadio))
                     return
                 }
                 if method == "recentSongs" {

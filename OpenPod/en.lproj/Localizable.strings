@@ -316,8 +316,26 @@
 "Radio visualizer" = "Radio visualizer";
 "Song visualizer instead of artwork" = "Song visualizer instead of artwork";
 "Choose your library" = "Choose your library";
-"Connect to demo server" = "Connect to demo server";
-"Use my Navidrome server" = "Use my Navidrome server";
+"Virtual demo server" = "Virtual demo server";
+"Connect your own server" = "Connect your own server";
 "No thanks" = "No thanks";
 "You can connect later in Settings." = "You can connect later in Settings.";
-"Demo privacy notice" = "The tour is offline. The optional demo uses open-pod.de for music and radio. The host may log requests and IP addresses.";
+"Offline demo details" = "The virtual server runs entirely on this device. Try three songs and a simulated radio station without an internet connection.";
+
+"Library layout" = "Library layout";
+
+"Classic" = "Classic";
+
+"Classic Reimagined" = "Classic Reimagined";
+"Contemporary" = "Contemporary";
+"Random Albums" = "Random Albums";
+"Favourite Songs" = "Favourite Songs";
+"Favourite Radio" = "Favourite Radio";
+"Download All Recently Added" = "Download All Recently Added";
+"Library views" = "Library views";
+"Radio grouping" = "Radio grouping";
+"By country" = "By country";
+"Show all" = "Show all";
+"List" = "List";
+"Icons" = "Icons";
+"Radio discovery" = "Radio discovery";
