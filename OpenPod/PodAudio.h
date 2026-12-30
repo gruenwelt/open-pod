@@ -1,3 +1,6 @@
 #import <AVFoundation/AVFoundation.h>
-void PodApplyEQ(AVPlayerItem *item, AVAssetTrack *track, NSArray<NSNumber *> *gains);
-NSArray<NSNumber *> *PodReadLevels(AVPlayerItem *item);
+void PodApplyEQ(AVPlayerItem * _Nonnull item, AVAssetTrack * _Nonnull track, NSArray<NSNumber *> * _Nonnull gains);
+NSArray<NSNumber *> * _Nonnull PodReadLevels(AVPlayerItem * _Nonnull item);
+void PodListen(AVPlayerItem * _Nonnull item, BOOL enabled);
+AVAudioPCMBuffer * _Nullable PodSample(AVPlayerItem * _Nonnull item);
+AVAudioPCMBuffer * _Nullable PodDecodeRadio(NSData * _Nonnull bytes);

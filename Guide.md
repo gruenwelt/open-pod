@@ -10,7 +10,7 @@ New installs start with the shared demo library. Choose **Settings → Change se
 
 Under **Settings → Library & gestures → Now playing**, enable the visualizer separately for radio or songs. By default radio shows a note and songs display their cover when available. Lyrics take priority. Bars use measured levels where available and a repeating pattern otherwise. Reduce Motion stops the animation.
 
-On CarPlay, Home shows recent music and radio. Use Library for your collection, favorites and downloads. Select Radio for stations. Available controls vary with the car and iOS. Use Settings → Siri & widgets for voice commands and Home Screen controls.
+On CarPlay, Home shows recent music and radio. Use Library for your collection, favorites and downloads. Select Radio for stations. Available controls vary with the car and iOS. Use Settings → Siri & Shortcuts for voice commands and Settings → Widgets for Home Screen controls.
 
 Under **Settings → Theme → Appearance**, choose System (the default), Light or Dark. **Settings → About → Rate Open Pod** opens the review page on App Store installations. Version, privacy and license details are at the bottom of Settings.
 
@@ -49,3 +49,23 @@ Use **+** beside Playlists to create one and long-press a song, album or artist 
 ## Customize the cover
 
 Open Settings and select Skins in the Theme section. The preview changes as you choose a wheel color and a pattern, flat color or glow. The first swatches restore the original wheel or body independently. Reset appearance restores both. Your selections stay on the device and automatically soften in dark mode. The unfolded library keeps its own layout.
+
+### Save a radio song
+
+While a station plays, hold the wheel center in Now Playing or tap the identification button in landscape Radio. Save the broadcast title directly or choose Verify with Shazam. When there is no title, recognition starts automatically. Open Pod creates a signature from a short audio sample in memory, using the active station’s metadata stream if the player cannot supply audio, and sends the signature to Shazam. It does not record your microphone. Streams without accessible audio buffers may only support broadcast titles.
+
+Open Radio → Saved Songs to find a track, search the connected library or swipe to delete. To merge favorites and saved songs, enable Settings → Radio sync on both devices using the same iCloud account, server address and Navidrome username. Sync is optional and may take time.
+
+## Wheel and playback shortcuts
+
+Turn the wheel to move one row at a time. In Now Playing the wheel adjusts volume.
+
+In Settings → Siri & Shortcuts, choose what plays for music, radio and favorites. Try “Play radio in Open Pod” for your chosen station, or “Resume playback in Open Pod” for the current player or last saved playback. “Play a station in Open Pod” and “Play a song in Open Pod” prompt for a name. You can also say “Play song Skyfall in Open Pod” when the track is in your library. Radio → Last played shows up to 12 recent stations on this device for the current account. Say “Play my last radio station in Open Pod” to return to the last one.
+
+To choose your own phrase, open Shortcuts, tap +, search for Open Pod, choose Play radio station and enter a station name. Name the shortcut “Morning radio” and say “Siri, Morning radio.” Choose Play a song and select a title for a music shortcut.
+
+## Offline and library settings
+
+**Keep offline** saves a copy at its cached quality, even without a connection. In **Settings → Downloads**, **Downloaded** includes originals and kept copies. **Cached** lists temporary songs. Turning on **Offline mode** stops playback and cancels pending downloads. Switch it off in Downloads to return to the regular menu. Export offline audio to Files before deleting Open Pod. Gapless playback prepares the next track in the player. Save ahead and Save behind control how many tracks are stored on Wi-Fi.
+
+Swipe song rows in the wide library to use the actions under Library & gestures. Add profile saves the current settings under a custom name. Station artwork selected in the editor is local to this device and account. Shared links lists existing Navidrome listening links and lets you revoke them.

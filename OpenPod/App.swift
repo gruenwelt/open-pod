@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import CoreHaptics
+import Intents
 
 @MainActor final class WheelFeedback: ObservableObject {
     private var tickGenerator: UIImpactFeedbackGenerator?
@@ -64,6 +65,9 @@ import AVFoundation
 import Combine
 
 final class DownloadLifecycle:NSObject,UIApplicationDelegate {
+    func application(_ application:UIApplication,handlerFor intent:INIntent) -> Any? {
+        intent is INPlayMediaIntent ? PodMediaHandler() : nil
+    }
     func application(_ application:UIApplication,handleEventsForBackgroundURLSession identifier:String,completionHandler:@escaping ()->Void) {
         Transfers.shared.completion = completionHandler
         _ = Transfers.shared.session
@@ -195,12 +199,12 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         guard Options.enabled("queueSync."+server.scope), !Options.enabled("localPlayback"),
               upload == nil, !queue.isEmpty, Date().timeIntervalSince(lastUpload) >= 30 || audio.rate == 0 else { return }
         let ids = queue.map(\.id)
-        let args = ["current":song.id,"position":String(Int(seconds*1000))]
+        let selected = index, elapsed = seconds
         lastUpload = Date()
         upload = Task {
             do {
                 try Task.checkCancellation()
-                try await server.post("savePlayQueue",args,"id",ids)
+                try await server.saveQueue(ids,selected,elapsed)
                 guard !Task.isCancelled else { return }
                 syncStatus = "Saved at " + Date().formatted(date:.omitted,time:.standard)
             } catch {
@@ -224,7 +228,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         }
     }
     func adjustGain() {
-        let factor = Options.enabled("normalize") ? pow(10.0,(track?.replayGain?.trackGain ?? 0)/20) : 1
+        let factor = Options.enabled("normalize") ? pow(10.0,((Options.enabled("albumGain") ? track?.replayGain?.albumGain : nil) ?? track?.replayGain?.trackGain ?? 0)/20) : 1
         audio.volume = fadeLevel * min(1,outputVolume * Float(factor))
     }
     private var loadingItem: Task<Void,Never>?
@@ -243,7 +247,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
                 for song in pending {
                     guard !Task.isCancelled,Media.shared.wifi,Options.enabled("cacheAudio") else {return}
                     guard !Options.enabled("localPlayback"),!Media.shared.saved(server,song) else { continue }
-                    if Options.enabled("keepCache") { try? Transfers.shared.enqueue(server,song,wifiOnly:true) }
+                    if Options.enabled("keepCache") && !Options.enabled("waitForCache") { try? Transfers.shared.enqueue(server,song,wifiOnly:true) }
                     else { try? await Media.shared.save(server,song,cache:true) }
                 }
             }
@@ -289,10 +293,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         guard !submitted, listened >= max(threshold,Double(Options.number("minPlay",0))), listened > 0 else { return }
         submitted = true
         if !Options.enabled("localPlayback") && !server.isDemo && Options.enabled("scrobble") {
-            Task {
-                do { _ = try await server.get("scrobble",["id":song.id,"submission":"true"]) }
-                catch { issue = "Could not sync play: " + error.localizedDescription }
-            }
+            PlayHistory.record(song.id,on:server)
         }
     }
     func station(_ station:Reply.Radio,_ s:Server) throws {
@@ -312,7 +313,18 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         try activateSession()
         checkpoint()
         reset(keepHistory: true)
-        radio = true; server = s; track = Record(id:station.id,title:station.displayName)
+        stationObserver = audio.observe(\.timeControlStatus,options:[.new]) { [weak self] _,_ in
+            Task { @MainActor in
+                guard let self,self.radio,self.server?.scope == s.scope,self.track?.id == station.id,self.audio.timeControlStatus == .playing else { return }
+                self.stationObserver = nil
+                let history = [station.id] + RadioFolder.history(s.scope).filter { $0 != station.id }
+                Options.store.set(Array(history.prefix(12)),forKey:"recentRadio."+s.scope)
+                Options.store.set(station.id,forKey:"lastRadio."+s.scope)
+                Options.store.set(true,forKey:"radioLast."+s.scope)
+                self.historyRevision &+= 1
+            }
+        }
+        radio = true; server = s; track = station.record
         stationList = list
         stationPosition = list.firstIndex { $0.id == station.id } ?? 0
         if list.isEmpty { lookupStations(startingAt:station.id) }
@@ -327,6 +339,8 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
             await SoundControl.apply(item,meterOnly:true)
         }
     }
+    private var stationObserver:NSKeyValueObservation?
+    @Published var historyRevision = 0
     private var stationList = [Reply.Radio]()
     private var stationPosition = 0
     private var stationLookup: Task<Void,Never>?
@@ -408,9 +422,9 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     private var artworkKey = ""
     private var artworkTask: Task<Void,Never>?
     private func loadArtwork() {
-        artworkTask?.cancel()
-        artworkTask = nil
-        guard let song = track, let source = server, !radio else {
+        guard let song = track, let source = server, !radio || song.coverArt != nil else {
+            artworkTask?.cancel()
+            artworkTask = nil
             artworkKey = ""
             if artwork != nil { artwork = nil }
             updateLockScreen()
@@ -418,6 +432,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         }
         let key = source.scope + "|" + song.id + "|" + (song.coverArt ?? "")
         guard key != artworkKey else { return }
+        artworkTask?.cancel()
         artworkKey = key
         if let cached = ArtworkLoader.shared.cached(song,on:source,size:600) {
             artwork = cached
@@ -495,6 +510,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         guard !radio, !recordedStart, audio.timeControlStatus == .playing, var song = track else { return }
         PlaybackEvents.shared.add("Playback started")
         recordedStart = true
+        if let server { Options.store.set(false,forKey:"radioLast."+server.scope) }
         if let server, !server.isDemo, !Options.enabled("localPlayback"), Options.enabled("nowPlaying."+server.scope) {
             let id = song.id
             Task { _ = try? await server.get("scrobble",["id":id,"submission":"false"]) }
@@ -735,6 +751,13 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         scrubTask?.cancel()
         scrubTask = nil
     }
+    func resumeSaved(_ saved:Reply.Queue,on source:Server) {
+        guard let songs = saved.entry,!songs.isEmpty else { return }
+        setShuffle(false)
+        loadingItem?.cancel(); loadingItem = nil
+        pendingSeek = max(0,saved.position ?? 0)/1000
+        start(songs,saved.selected,source)
+    }
     func toggle() {
         guard track != nil else { return }
         if loadingItem != nil { playing.toggle(); return }
@@ -748,6 +771,7 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
     func reset(keepHistory: Bool = false) {
         endFade(); audio.defaultRate = 1
         stopStation()
+        stationObserver = nil
         stationList = []; stationPosition = 0
         stationLookup?.cancel(); stationLookup = nil
         stopUpload()
@@ -778,12 +802,12 @@ struct Page {
     var stations = [Reply.Radio]()
     var cursor = 0
     var radioFolder: RadioFolder = .root
-    static func radio(_ stations:[Reply.Radio],folder:RadioFolder = .root,favorites:Set<String> = []) -> Page {
-        let folders = folder == .root ? RadioFolder.folders(stations).map { Record(id:$0.id,name:$0.title) } : []
-        let entries = folder.stations(in:stations,favorites:favorites).map {
-            Record(id:$0.id,name:$0.displayName,artist:$0.tagLine.isEmpty ? nil : $0.tagLine)
+    static func radio(_ stations:[Reply.Radio],folder:RadioFolder = .root,favorites:Set<String> = [],recent:[String] = []) -> Page {
+        let folders = folder == .root ? RadioFolder.folders(stations,recent:recent).map { Record(id:$0.id,name:$0.title) } : []
+        let entries = folder.stations(in:stations,favorites:favorites,recent:recent).map {
+            Record(id:$0.id,name:$0.displayName,artist:$0.tagLine.isEmpty ? nil : $0.tagLine,coverArt:$0.coverArt)
         }
-        return Page(title:folder.title,rows:folders+entries,action:"radio",stations:stations,radioFolder:folder)
+        return Page(title:folder.title,rows:folders+(folder == .root ? [Record(id:"radio:saved",name:"Saved Songs")] : [])+entries,action:"radio",stations:stations,radioFolder:folder)
     }
 }
 // Read the cover's own window, even while a CarPlay scene is connected.
@@ -835,6 +859,7 @@ struct Deck: View {
     @ViewState private var demoTour = ProcessInfo.processInfo.arguments.contains("-practiceWheel")
     @ViewState private var showAirPlay = false
     @ViewState private var prefsRevision = 0
+    @ViewState private var libraryPosition = LibraryPosition()
     @ViewState private var toolsFor:Record?
     @ViewState private var pendingCollection: CollectionScope?
     @ViewState private var playlistRequest: CollectionScope?
@@ -843,9 +868,12 @@ struct Deck: View {
     @ViewState private var server = Vault.read()
     @ViewState private var signingIn = false
     @ViewState private var panelHeight: CGFloat?
+    @ViewState private var probeResult = ""
     @ViewState private var loginError = ""
     @ViewState private var address = ""
     @ViewState private var user = ""
+    @ViewState private var explore = false
+    @ViewState private var useKey = false
     @ViewState private var password = ""
     static func menu(_ title:String,_ items:[String],_ cursor:Int = 0) -> Page {
         Page(title:title,rows:items.map { Record(id:$0,name:$0) },action:"menu",cursor:cursor)
@@ -855,14 +883,16 @@ struct Deck: View {
     @ViewState private var searching = false
     @ViewState private var query = ""
     @StateObject private var feedback = WheelFeedback()
+    @ViewState private var radioPanel:RadioPanel?
     @ObservedObject private var radioFavorites = RadioFavorites.shared
+    @ViewState private var shortcutHelp:ShortcutHelp?
     @ViewState private var angle: Double?
     @ViewState private var volumeUntil: Date?
     /// Derived from the current track so radio and offline playback can never
     /// leave the previous song's cover on screen. `.id` on the image view
     /// forces AsyncImage to drop its cached content when the URL changes.
     private var artwork: URL? {
-        guard !offline, !player.radio, let server, let cover = player.track?.coverArt, !cover.isEmpty else { return nil }
+        guard !offline, let server, let cover = player.track?.coverArt, !cover.isEmpty else { return nil }
         return server.url("getCoverArt",["id":cover,"size":String(Options.number("art",600))])
     }
     var page: Page { pages.last! }
@@ -889,19 +919,19 @@ struct Deck: View {
                 let full = CGSize(width:bounds.size.width + safe.leading + safe.trailing,
                                   height:bounds.size.height + safe.top + safe.bottom)
                 if DuoLayout.phoneLandscape(full) {
-                    InsideLibrary(player:player, server:server,
+                    InsideLibrary(player:player, server:server, position:libraryPosition, settingsRevision:prefsRevision,
                         connect:{ signingIn = true },
                         preferences:{ preferences = true }, favoriteChanged:applyFavorite,
-                        showNowPlaying:now, phoneLandscape:true).id(prefsRevision)
+                        showNowPlaying:now, phoneLandscape:true).id(server?.scope)
                 } else if DuoLayout.isRegularPhone(full) {
                     portraitPlayer(in:bounds.size)
                 } else {
                     GeometryReader { geo in
                         if DuoLayout.showsLibrary(geo.size) {
-                            InsideLibrary(player:player, server:server,
+                            InsideLibrary(player:player, server:server, position:libraryPosition, settingsRevision:prefsRevision,
                                 connect:{ signingIn = true },
                                 preferences:{ preferences = true }, favoriteChanged:applyFavorite,
-                                showNowPlaying:now).id(prefsRevision)
+                                showNowPlaying:now).id(server?.scope)
                                 .padding(geo.safeAreaInsets)
                         } else {
                             let size = geo.size
@@ -967,6 +997,9 @@ struct Deck: View {
                 Button("Done") { showAirPlay = false }.buttonStyle(.bordered)
             }.presentationDetents([.height(240)])
         }
+        .sheet(item:$radioPanel) { panel in
+            if let server { RadioDiscovery(panel:panel,player:player,server:server) }
+        }
         .sheet(item:$toolsFor) { song in
             if let server { NavigationStack { TrackTools(player:player,s:server,song:song,showsDone:true,onRating:{ id,score in
                 for p in pages.indices {
@@ -980,10 +1013,17 @@ struct Deck: View {
                     .preferredColorScheme(appearance.scheme)
             }
         }
+        .sheet(item:$shortcutHelp) { $0 }
         .confirmationDialog("",isPresented:Binding(get:{ pendingCollection != nil },set:{ if !$0 { pendingCollection = nil } }),titleVisibility:.hidden,presenting:pendingCollection) { request in
             Button(NSLocalizedString(request.playlistActionName,comment:"")) {
                 pendingCollection = nil
                 DispatchQueue.main.async { playlistRequest = request }
+            }
+            Button("Create Siri Shortcut") {
+                let kind:String
+                switch request { case .album: kind = "Album"; case .artist: kind = "Artist"; case .song: kind = "Song" }
+                pendingCollection = nil
+                DispatchQueue.main.async { shortcutHelp = ShortcutHelp(kind:kind,name:request.name) }
             }
             Button("Download locally") { pendingCollection = nil; startDownload(request) }
             Button("Cancel",role:.cancel) { pendingCollection = nil }
@@ -997,6 +1037,7 @@ struct Deck: View {
             loginError = ""
             password = ""
             if open {
+                useKey = server?.usesAPIKey == true
                 address = server?.address ?? ""
                 user = server?.user ?? ""
                 if server?.isDemo == true { password = Server.demo.password }
@@ -1006,7 +1047,24 @@ struct Deck: View {
             player.recordStart()
             player.syncTime()
         }
+        .task(id:server?.scope) {
+            guard let server,!server.isDemo,!Options.enabled("localPlayback") else { return }
+            Task { await PlayHistory.flush(server) }
+            await server.detectExtensions()
+            guard Options.enabled("queueRestore."+server.scope),player.track == nil,
+                  let saved = try? await server.savedQueue(), !Task.isCancelled,
+                  !Options.enabled("localPlayback"),player.track == nil,player.librarySource?.scope == server.scope else { return }
+            player.resumeSaved(saved,on:server)
+        }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) { _ in
+            if let server { Task { await PlayHistory.flush(server) } }
+        }
+        .sheet(isPresented:$explore) {
+            if let server { NavigationStack { ExploreLibrary(server:server,player:player).toolbar { Button("Done") { explore = false } } } }
+        }
         .onAppear { player.librarySource = server; radioFavorites.use(server) }
+        .task(id:server?.scope) { PodShortcuts.updateAppShortcutParameters() }
+        .onChange(of:player.historyRevision) { _,_ in refreshRadioPages() }
         .onChange(of:radioFavorites.ids) { _,_ in refreshRadioPages() }
         .onChange(of:server?.scope) { _,_ in radioFavorites.use(server) }
     }
@@ -1021,7 +1079,7 @@ struct Deck: View {
                         Menu("Saved accounts") {
                             ForEach(SavedAccounts.all,id:\.scope) { account in
                                 Button(account.user+" · "+account.address) {
-                                    address = account.address; user = account.user; password = account.password
+                                    address = account.address; user = account.user; useKey = account.usesAPIKey == true; password = account.password
                                     connectServer()
                                 }
                             }
@@ -1034,13 +1092,37 @@ struct Deck: View {
                             }
                         }
                     }
+                    HStack {
                     TextField("https://music.example.com",text:$address)
                         .keyboardType(.URL).textContentType(.URL).accessibilityLabel("Server address")
+                    if !address.isEmpty { Button { address = ""; password = "" } label: { Image(systemName:"xmark.circle.fill").frame(width:44,height:44) }.accessibilityLabel("Clear address") }
+                    }
                     TextField("Username",text:$user).textContentType(.username)
-                    SecureField("Password",text:$password).textContentType(.password)
+                    Toggle("Use API key",isOn:Binding(get:{useKey},set:{ useKey = $0; password = "" }))
+                    SecureField(useKey ? "API key" : "Password",text:$password).textContentType(.password)
                 }.disabled(busy)
-                .onChange(of:address) { _,_ in clearDemoPasswordIfNeeded() }
                 .onChange(of:user) { _,_ in clearDemoPasswordIfNeeded() }
+                .onChange(of:address) { _,_ in probeResult = ""; clearDemoPasswordIfNeeded() }
+                Button("Check address without signing in") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),to:nil,from:nil,for:nil)
+                    let target = address
+                    busy = true
+                    probeResult = "Checking…"
+                    Task {
+                        defer { busy = false }
+                        do {
+                            let host = try Server(target,"probe","unused")
+                            let session = URLSession(configuration:.ephemeral,delegate:NoServerRedirect(),delegateQueue:nil)
+                            defer { session.invalidateAndCancel() }
+                            guard let url = URL(string:host.address + "/rest/ping.view?f=json&v=1.16.1&c=OpenPod" + (host.isDemo ? "&u=demo" : "")) else { throw URLError(.badURL) }
+                            let (data,_) = try await session.data(for:URLRequest(url:url,timeoutInterval:10))
+                            let json = try JSONSerialization.jsonObject(with:data) as? [String:Any]
+                            probeResult = json?["subsonic-response"] != nil ? "Server reached. Login not tested." : "Unexpected server response."
+                        } catch { probeResult = error.localizedDescription }
+                    }
+                }.disabled(busy || address.isEmpty).accessibilityValue(probeResult)
+                if !probeResult.isEmpty { Text(probeResult).font(.footnote).accessibilityIdentifier("routeResult") }
+
                 if !loginError.isEmpty {
                     Text(loginError).font(.footnote).foregroundStyle(.red).textSelection(.enabled)
                 } else {
@@ -1098,14 +1180,14 @@ struct Deck: View {
         Task {
             defer { busy = false }
             do {
-                let s = try Server(address.trimmingCharacters(in:.whitespacesAndNewlines),user,password)
-                _ = try await s.get("ping")
+                let s = try Server(address.trimmingCharacters(in:.whitespacesAndNewlines),user,password,apiKey:useKey)
+                try await s.validateLogin()
                 try Vault.save(s)
                 SavedHosts.remember(s)
                 player.reset()
                 Transfers.shared.stopAll(); server?.endDemo()
                 query = ""
-                password = ""; prefsRevision += 1; player.librarySource = s; server = s; signingIn = false; pages = [pages[0]]
+                password = ""; libraryPosition = LibraryPosition(); prefsRevision += 1; player.librarySource = s; server = s; signingIn = false; pages = [pages[0]]
             } catch { loginError = error.localizedDescription + " (\((error as NSError).code))" }
         }
     }
@@ -1175,7 +1257,7 @@ struct Deck: View {
                     CoverLyrics(player:player,server:server,song:song,artwork:artwork).frame(maxWidth:.infinity,maxHeight:.infinity)
                 } else if player.radio ? radioMeter : songMeter {
                     PlaybackMeter(player:player)
-                } else if !player.radio, let image = player.artwork {
+                } else if let image = player.artwork {
                     Image(uiImage:image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius:7))
                         .padding(.vertical,4).frame(maxWidth:.infinity,maxHeight:.infinity)
                 } else {
@@ -1227,7 +1309,8 @@ struct Deck: View {
                                     guard let current = page.rows.firstIndex(where:{ $0.id == item.id && $0.resultType == item.resultType }) else { return }
                                     feedback.press();select(current)
                                 },hold:{
-                                    if page.action == "radio", page.stations.contains(where:{ $0.id == item.id }) {
+                                    if page.action == "lists" { shortcutHelp = ShortcutHelp(kind:"Playlist",name:item.label) }
+                                    else if page.action == "radio", page.stations.contains(where:{ $0.id == item.id }) {
                                         feedback.press();toggleRadioFavorite(item.id)
                                     } else if let request=collectionTarget(for:item) {
                                         feedback.press();pendingCollection=request
@@ -1236,6 +1319,9 @@ struct Deck: View {
                                     }
                                 }) {
                                     HStack(spacing:4) {
+                                        if let server,item.coverArt != nil,["radio","lists","artists"].contains(page.action) {
+                                            CoverThumb(server:server,record:item,symbol:"music.note")
+                                        }
                                         VStack(alignment:.leading) {
                                             if i == page.cursor {
                                                 MovingLabel(value:visibleLabel,size:17,heavy:true,tracking:0.6,leading:true)
@@ -1299,6 +1385,9 @@ struct Deck: View {
                     .offset(y:d*0.447).accessibilityLabel("Play or pause")
                 HoldButton(action:{ feedback.press(); select(page.cursor) },
                            hold:{
+                               if player.radio && page.action == "playing" {
+                                   feedback.press(); radioPanel = .identify; return
+                               }
                                guard let target = toolsTarget() else { return }
                                feedback.press()
                                toolsFor = target
@@ -1319,7 +1408,9 @@ struct Deck: View {
                         }
                     }
                     .accessibilityActions {
-                        if let song = toolsTarget() {
+                        if player.radio && page.action == "playing" {
+                            Button("Identify or save song") { radioPanel = .identify }
+                        } else if let song = toolsTarget() {
                             Button("Track tools") { toolsFor = song }
                         } else if page.action == "radio", page.rows.indices.contains(page.cursor) {
                             let id = page.rows[page.cursor].id
@@ -1338,9 +1429,10 @@ struct Deck: View {
                 let a = Double(atan2(y,x))
                 guard let old = angle else { feedback.prepare(); angle = a; return }
                 let delta = atan2(sin(a-old),cos(a-old))
-                if abs(delta)>Double(Options.number("wheel",26))/100 {
+                if abs(delta) > Double(Options.number("wheel",26))/100 {
                     angle = a
-                    adjustWheel(delta > 0 ? 1 : -1)
+                    let step = delta > 0 ? 1 : -1
+                    adjustWheel(step)
                 }
             }.onEnded { _ in angle = nil })
             .frame(maxWidth:.infinity,maxHeight:.infinity)
@@ -1389,8 +1481,9 @@ struct Deck: View {
         let row = page.rows[i]
         switch page.action {
         case "radio":
-            if page.radioFolder == .root, let folder = RadioFolder.folders(page.stations).first(where:{ $0.id == row.id }) {
-                pages.append(Page.radio(page.stations,folder:folder,favorites:radioFavorites.ids))
+            if row.id == "radio:saved" { radioPanel = .saved; return }
+            if page.radioFolder == .root, let folder = RadioFolder.folders(page.stations,recent:stationHistory).first(where:{ $0.id == row.id }) {
+                pages.append(Page.radio(page.stations,folder:folder,favorites:radioFavorites.ids,recent:stationHistory))
                 return
             }
             guard let server,let station=page.stations.first(where:{$0.id==row.id}) else { return }
@@ -1402,10 +1495,6 @@ struct Deck: View {
         case "albums": fetch("getAlbum",row.label,["id":row.id])
         case "lists": fetch("getPlaylist",row.label,["id":row.id])
         case "songs","results":
-            if row.resultType == "More" {
-                fetch("search3","Songs",["query":"","songOffset":row.id,"songCount":"201","albumCount":"0","artistCount":"0"])
-                return
-            }
             if row.resultType == "Artist" { fetch("getArtist",row.label,["id":row.id]); return }
             if row.resultType == "Album" { fetch("getAlbum",row.label,["id":row.id]); return }
             guard let server else { return }
@@ -1448,12 +1537,13 @@ struct Deck: View {
         radioFavorites.toggle(id)
     }
 
+    private var stationHistory:[String] { server.map { RadioFolder.history($0.scope) } ?? [] }
     func refreshRadioPages() {
         for p in pages.indices where pages[p].action == "radio" {
             let current = pages[p].rows.indices.contains(pages[p].cursor) ? pages[p].rows[pages[p].cursor].id : nil
             let sorted = radioFavorites.sorted(pages[p].stations)
             let previous = pages[p].cursor
-            pages[p] = Page.radio(sorted,folder:pages[p].radioFolder,favorites:radioFavorites.ids)
+            pages[p] = Page.radio(sorted,folder:pages[p].radioFolder,favorites:radioFavorites.ids,recent:stationHistory)
             if let current, let index = pages[p].rows.firstIndex(where:{ $0.id == current }) { pages[p].cursor = index }
             else { pages[p].cursor = min(previous,max(0,pages[p].rows.count-1)) }
         }
@@ -1483,14 +1573,15 @@ struct Deck: View {
         switch item {
         case "Library": break
         case "Browse":
-            pages.append(Self.menu(item,["Artists","Albums","Songs","Genres","Downloads","Recently added","Recently played","Most played","Shuffle songs"]))
+            pages.append(Self.menu(item,["Artists","Albums","Songs","Genres","Downloads","Recently added","Recently played","Most played","Shuffle songs"] + (server?.isDemo == false && !offline ? ["Explore"] : [])))
+        case "Explore": explore = true
         case "Favorites": pages.append(Self.menu(item,["Favorite songs","Favorite albums","Favorite artists"]))
         case "AirPlay": showAirPlay = true
         case "Settings": preferences = true
         case "Track tools":
             if player.radio { preferences = true } else { toolsFor = player.track }
         case "Disconnect":
-            player.reset(); Transfers.shared.stopAll(); server?.endDemo(); prefsRevision += 1; player.librarySource = nil; self.server = nil; query = ""; pages = [pages[0]]; source = "Library"
+            player.reset(); Transfers.shared.stopAll(); server?.endDemo(); libraryPosition = LibraryPosition(); prefsRevision += 1; player.librarySource = nil; self.server = nil; query = ""; pages = [pages[0]]; source = "Library"
             do { try Vault.clear(); SavedHosts.clear() }
             catch { player.issue = "Disconnected, but Keychain couldn’t remove the saved login (\((error as NSError).code)). It may return on restart." }
         case "Now playing":
@@ -1513,12 +1604,12 @@ struct Deck: View {
             case "Radio": fetch("getInternetRadioStations",item)
             case "Downloads":
                 guard let server else { return }
-                let files = Media.shared.downloads(server)
+                let files = Media.shared.permanentSongs(server)
                 if files.isEmpty { player.reportIssue("Press and hold a song in the library, then choose Download locally.",title:"No downloads yet",icon:"arrow.down.circle") }
                 else { pages.append(Page(title:item,rows:files,action:"songs")) }
             case "Artists": fetch("getArtists",item)
             case "Genres": fetch("getGenres",item)
-            case "Songs": fetch("search3",item,["query":"","songCount":"201","albumCount":"0","artistCount":"0"])
+            case "Songs": fetch("search3",item,["query":""])
             case "Playlists": fetch("getPlaylists",item)
             case "Favorite songs","Favorite albums","Favorite artists": fetch("getStarred2",item)
             case "Shuffle songs":
@@ -1540,7 +1631,7 @@ struct Deck: View {
                     let stations = radioFavorites.sorted(try await server.radioStations())
                     guard self.server?.scope == server.scope else { return }
                     guard !stations.isEmpty else { player.reportIssue("Add a station on Navidrome to listen here.",title:"No radio stations",icon:"antenna.radiowaves.left.and.right"); return }
-                    pages.append(Page.radio(stations))
+                    pages.append(Page.radio(stations,recent:stationHistory))
                     return
                 }
                 if method == "recentSongs" {
@@ -1551,13 +1642,20 @@ struct Deck: View {
                     pages.append(Page(title:title,rows:tracks,action:"songs"))
                     return
                 }
+                if method == "search3", args["query"] == "" {
+                    let tracks = try await server.allSongs().sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
+                    guard self.server?.scope == server.scope else { return }
+                    guard !tracks.isEmpty else { throw ConnectionIssue("No songs available.") }
+                    pages.append(Page(title:title,rows:tracks,action:"songs"))
+                    return
+                }
                 let r = try await server.get(method,args)
                 guard self.server?.scope == server.scope else { return }
                 var action = "songs"
                 var rows: [Record] = []
                 switch method {
                 case "ping": player.issue = "Connected to Navidrome."; return
-                case "getArtists": action = "artists"; rows = r.artistRows
+                case "getArtists": action = "artists"; rows = r.artistRows.sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
                 case "getArtist": action = "albums"; rows = r.artist?.album ?? []
                 case "getGenres": action = "genres"; rows = r.genreRows
                 case "getAlbumList2":
@@ -1577,15 +1675,7 @@ struct Deck: View {
                     if title == "Favorite albums" { action = "albums"; rows = r.starred2?.album ?? [] }
                     else if title == "Favorite artists" { action = "artists"; rows = r.starred2?.artist ?? [] }
                     else { rows = r.starred2?.song ?? [] }
-                case "search3":
-                    if args["query"] == "" {
-                        rows = r.searchResult3?.song ?? []
-                        if rows.count > 200 {
-                            rows = Array(rows.prefix(200))
-                            let offset = Int(args["songOffset"] ?? "0") ?? 0
-                            rows.append(Record(id:String(offset+200),name:"Next 200 songs",resultType:"More"))
-                        }
-                    } else { action = "results"; rows = r.searchRows }
+                case "search3": action = "results"; rows = r.searchRows
                 default: rows = r.randomSongs?.song ?? []
                 }
                 guard !rows.isEmpty else {
@@ -1645,33 +1735,15 @@ struct OfflineShelf: View {
     @ObservedObject var player:Player
     let server:Server
     @AppStorage("localPlayback") var offline = true
-    @State private var songs:[Record] = []
     @State private var query = ""
     var body:some View {
         NavigationStack {
             List {
-                Section {
-                    ForEach(Array(songs.enumerated()),id:\.element.id) { index,song in
-                        if query.isEmpty || (song.label+" "+song.credit).localizedCaseInsensitiveContains(query) {
-                            Button { player.start(songs,index,server) } label: {
-                                HStack(spacing:14) {
-                                    Image(systemName:player.track?.id == song.id ? "waveform":"music.note").frame(width:30,height:38).foregroundStyle(.purple)
-                                    VStack(alignment:.leading) {
-                                        Text(song.label).font(.headline)
-                                        Text(song.credit).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName:Media.shared.saved(server,song) ? "checkmark.circle.fill":"clock").foregroundStyle(.secondary)
-                                }
-                            }.buttonStyle(.plain)
-                        }
-                    }
-                } header: { Text("On this iPhone · \(songs.count)") }
+                Toggle("Offline mode",isOn:$offline)
+                LocalTracks(server:server,player:player,query:query) {}
             }
-            .overlay { if songs.isEmpty { ContentUnavailableView("No local music",systemImage:"arrow.down.circle",description:Text("Go online and download a song first.")) } }
-            .navigationTitle("Offline library")
+            .navigationTitle("Downloads")
             .searchable(text:$query)
-            .toolbar { Button("Go online") { offline = false } }
             .safeAreaInset(edge:.bottom) {
                 if let song = player.track {
                     HStack(spacing:18) {
@@ -1683,7 +1755,70 @@ struct OfflineShelf: View {
                     }.font(.title2).padding().background(.regularMaterial)
                 }
             }
-            .onAppear { songs = Media.shared.offlineSongs(server) }
+
+        }
+    }
+}
+
+struct LocalTracks:View {
+    let server:Server
+    @ObservedObject var player:Player
+    var query = ""
+    var onPlay:() -> Void
+    @ObservedObject private var media = Media.shared
+    @State private var saved:[Record] = []
+    @State private var cached:[Record] = []
+    @State private var problem = ""
+    private func matches(_ song:Record) -> Bool {
+        query.isEmpty || (song.label+" "+song.credit).localizedCaseInsensitiveContains(query)
+    }
+    var body:some View {
+        Group {
+            section("Downloaded",saved.filter(matches),false)
+            section("Cached",cached.filter(matches),true)
+        }
+        .task(id:server.scope+String(media.revision)) {
+            let source = server, store = media
+            let lists = await Task.detached(priority:.userInitiated) {
+                let songs = store.offlineSongs(source)
+                let permanent = Set(store.permanentSongs(source).map(\.id))
+                return (songs.filter { permanent.contains($0.id) },songs.filter { !permanent.contains($0.id) })
+            }.value
+            if !Task.isCancelled { (saved,cached) = lists }
+        }
+        .alert("Downloads",isPresented:Binding(get:{!problem.isEmpty},set:{_ in problem = ""})) { Button("OK") {} } message: { Text(problem) }
+    }
+    private func section(_ title:String,_ rows:[Record],_ temporary:Bool) -> some View {
+        Section {
+            if rows.isEmpty { Text(query.isEmpty ? "No songs here yet." : "No matches").foregroundStyle(.secondary) }
+            ForEach(Array(rows.enumerated()),id:\.element.id) { index,song in
+                HStack {
+                    Button { player.start(rows,index,server); onPlay() } label: {
+                        VStack(alignment:.leading) {
+                            Text(song.label).font(.headline)
+                            Text(song.credit).font(.caption).foregroundStyle(.secondary)
+                        }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    if temporary {
+                        Button("Keep offline") {
+                            do { try media.keep(server,song) } catch { problem = error.localizedDescription }
+                        }.buttonStyle(.bordered).font(.caption)
+                    } else if media.isKept(server,song) && !media.saved(server,song) {
+                        Text("Kept").font(.caption).foregroundStyle(.secondary)
+                    }
+                }.swipeActions(allowsFullSwipe:false) {
+                    if !temporary {
+                        Button("Remove",role:.destructive) {
+                            do {
+                                if media.saved(server,song) { try media.remove(server,song) }
+                                else { try media.unkeep(server,song) }
+                            } catch { problem = error.localizedDescription }
+                        }
+                    }
+                }
+            }
+        } header: { Text(title+" · "+String(rows.count)) } footer: {
+            if temporary { Text("Temporary copies may be cleared. Keep offline saves a copy at its current quality.") }
         }
     }
 }

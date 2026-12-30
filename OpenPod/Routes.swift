@@ -49,6 +49,10 @@ final class Routes:@unchecked Sendable {
     }
     func update(_ s:Server,_ values:[String]) throws {
         guard !s.isDemo,values.contains(s.address),Set(values).count == values.count else { throw ConnectionIssue("Keep one copy of the original address.") }
+        for value in values {
+            let route = try Server(value,s.user,s.password,apiKey:s.usesAPIKey == true)
+            guard !route.isDemo,route.address == value else { throw ConnectionIssue("Invalid server route.") }
+        }
         try SecureData.write(values,"routes."+s.scope)
         lock.lock(); defer { lock.unlock() }
         lists[s.scope] = values
@@ -69,13 +73,40 @@ final class Routes:@unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         return Date().timeIntervalSince(checked[key] ?? .distantPast) < 60
     }
-    func test(_ s:Server,_ address:String) async throws {
+    @discardableResult func test(_ s:Server,_ address:String) async throws -> Int {
         guard !UserDefaults.standard.bool(forKey:"localPlayback") else { throw ConnectionIssue("Offline mode is on.") }
         var request = URLRequest(url:s.url("ping",at:address))
-        request.timeoutInterval = 3
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 5
+        let start = ProcessInfo.processInfo.systemUptime
         let (data,response) = try await probe.data(for:request)
         _ = try Server.decode(data,(response as? HTTPURLResponse)?.statusCode ?? 0)
+        return max(1,Int((ProcessInfo.processInfo.systemUptime-start)*1000))
     }
+
+    func measure(_ server:Server,at address:String,speed:Bool) async throws -> String {
+        guard !server.isDemo else { throw ConnectionIssue("Connect to your Navidrome server to run this test.") }
+        let latency = try await test(server,address)
+        let result = "Connected · \(latency) ms"
+        guard speed else { return result }
+        var request = URLRequest(url:server.url("search3",["query":"","songCount":"500","artistCount":"0","albumCount":"0"],at:address))
+        request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("identity",forHTTPHeaderField:"Accept-Encoding")
+        let start = ProcessInfo.processInfo.systemUptime
+        let (data,response) = try await probe.data(for:request)
+        let elapsed = ProcessInfo.processInfo.systemUptime-start
+        let http = response as? HTTPURLResponse
+        let reply = try Server.decode(data,http?.statusCode ?? 0)
+        guard reply.searchResult3?.song?.isEmpty == false,data.count >= 16384,elapsed > 0 else {
+            return result+" · Too little library data to estimate speed."
+        }
+        let encoding = http?.value(forHTTPHeaderField:"Content-Encoding")?.lowercased() ?? "identity"
+        let bytes = encoding == "identity" ? data.count : Int(http?.value(forHTTPHeaderField:"Content-Length") ?? "") ?? 0
+        guard bytes > 0 else { return result+" · Compressed response size unavailable." }
+        return result+" · "+String(format:"%.2f Mbps",Double(bytes)*8/elapsed/1_000_000)
+    }
+
     @discardableResult func resolve(_ s:Server,force:Bool = false,excluding:String? = nil) async throws -> String {
         let values = list(s)
         if values.count == 1 { return values[0] }

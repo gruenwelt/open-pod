@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-struct Gain: Codable { var trackGain, trackPeak: Double? }
+struct Gain: Codable { var trackGain, trackPeak, albumGain, albumPeak: Double? }
 struct Record: Codable, Identifiable {
     let id: String
     var name: String?
@@ -19,6 +19,15 @@ struct Record: Codable, Identifiable {
     var userRating: Int?
     var replayGain: Gain?
     var explicitStatus:String?
+    var readonly,isDir:Bool?
+    var year,track,discNumber,playCount:Int?
+    var path,username:String?
+    struct Contributor:Codable {
+        struct Person:Codable { var name:String? }
+        var role:String?
+        var artist:Person?
+    }
+    var contributors:[Contributor]?
     var label: String { title ?? name ?? "Untitled" }
 }
 struct ResumePoint:Codable { let song:Record; let seconds:Double }
@@ -41,10 +50,22 @@ struct Reply: Decodable {
         }
     }
     struct Folders: Decodable { var musicFolder:[Folder]? }
-    struct Queue: Decodable { var entry:[Record]?; var current:String?; var position:Double? }
+    struct Queue: Decodable { var entry:[Record]?; var current:String?; var position:Double?; var currentIndex:Int?
+        var selected:Int {
+            guard let entry else { return 0 }
+            if let currentIndex,entry.indices.contains(currentIndex) { return currentIndex }
+            return entry.firstIndex { $0.id == current } ?? 0
+        }
+    }
+    struct Match:Decodable { let entry:Record }
+    var sonicMatch:[Match]?
+    var playQueueByIndex:Queue?
     struct Bookmark: Decodable { let entry:Record; let position:Double }
     struct Marks: Decodable { var bookmark:[Bookmark]? }
-    struct Radio: Codable, Identifiable { let id,name,streamUrl:String }
+    struct Radio: Codable, Identifiable { let id,name,streamUrl:String
+        var coverArt,homePageUrl:String?
+        var record:Record { Record(id:id,title:displayName,coverArt:coverArt) }
+    }
     struct Stations: Decodable { var internetRadioStation:[Radio]? }
     struct Bio: Decodable { var biography,largeImageUrl:String?; var similarArtist:[Record]? }
     struct Line: Decodable { let value:String; var start:Double? }
@@ -56,9 +77,6 @@ struct Reply: Decodable {
         }
     }
     struct LyricsList: Decodable { var structuredLyrics:[Lyrics]? }
-    struct Episode:Decodable,Identifiable { let id:String; var streamId,title:String?; var duration:Double? }
-    struct Channel:Decodable,Identifiable { let id:String; var title:String?; var episode:[Episode]? }
-    struct Channels:Decodable { var channel:[Channel]? }
     struct Share:Decodable,Identifiable {
         let id,url:String
         var description:String?
@@ -68,8 +86,20 @@ struct Reply: Decodable {
         }
     }
     struct Shares:Decodable { var share:[Share]? }
+    struct ExtensionInfo:Decodable { let name:String }
+    struct Roles:Decodable { var adminRole,jukeboxRole:Bool? }
+    struct Scan:Decodable { var scanning:Bool?; var count:Int? }
+    struct Notes:Decodable { var notes:String? }
+    struct Directory:Decodable { var index:[List]?; var child:[Record]? }
+    var directory,indexes:Directory?
+    var openSubsonicExtensions:[ExtensionInfo]?
+    struct TokenInfo:Decodable { let username:String }
+    var tokenInfo:TokenInfo?
+    var user:Roles?
+    var scanStatus:Scan?
+    var albumInfo:Notes?
+    var topSongs,nowPlaying:List?
     var shares:Shares?
-    var podcasts:Channels?
     var musicFolders:Folders?
     var playQueue:Queue?
     var bookmarks:Marks?
@@ -112,8 +142,10 @@ struct Server: Codable {
     // The website, App Review and personal accounts have separate logins.
     static let demoAddress = "https://open-pod.de/demo-music"
     static var demo: Server { try! Server(demoAddress,"demo","OpenPod-Demo-2026") }
-    private enum CodingKeys:String,CodingKey { case address,user,password }
+    private enum CodingKeys:String,CodingKey { case address,user,password,usesAPIKey }
+    var usesAPIKey:Bool?
     private let local = DemoLibrary()
+    let catalogue = LibraryCache()
     var sessionForRequests: URLSession { isDemo ? local.session : Self.session }
     func endDemo() {
         guard isDemo else { return }
@@ -124,7 +156,7 @@ struct Server: Codable {
     }
     var isDemo: Bool { address.lowercased() == Self.demoAddress }
 
-    init(_ address: String, _ user: String, _ password: String) throws {
+    init(_ address: String, _ user: String, _ password: String, apiKey:Bool = false) throws {
         let raw = address.trimmingCharacters(in:.whitespacesAndNewlines)
         let user = user.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !user.isEmpty, !password.isEmpty else { throw ConnectionIssue("Enter your Navidrome username and password.") }
@@ -150,6 +182,10 @@ struct Server: Codable {
         self.address = base.absoluteString
         self.user = user
         self.password = password
+        if apiKey {
+            guard c.scheme?.lowercased() == "https" else { throw ConnectionIssue("API keys require HTTPS.") }
+            usesAPIKey = true
+        }
     }
     var scope:String { SHA256.hash(data:Data((address+"\n"+user).utf8)).map { String(format:"%02x",$0) }.joined() }
     var library:String { UserDefaults.standard.string(forKey:"folder."+scope) ?? "" }
@@ -162,19 +198,40 @@ struct Server: Codable {
         let token = Insecure.MD5.hash(data: Data((password + salt).utf8)).map { String(format:"%02x",$0) }.joined()
         var c = URLComponents(string: endpoint ?? Routes.shared.current(self))!
         c.path = c.path + (c.path.hasSuffix("/") ? "" : "/") + "rest/" + method + ".view"
-        c.queryItems = (args.merging(["u":user,"s":salt,"t":token,"v":"1.16.1","c":"Open Pod","f":"json"]) { _,new in new }).map { URLQueryItem(name:$0.key,value:$0.value) }
+        if usesAPIKey == true {
+            guard c.scheme?.lowercased() == "https" else { return URL(string:"about:blank")! }
+            args["apiKey"] = password
+        } else {
+            args["u"] = user; args["s"] = salt; args["t"] = token
+        }
+        c.queryItems = (args.merging(["v":"1.16.1","c":"Open Pod","f":"json"]) { _,new in new }).map { URLQueryItem(name:$0.key,value:$0.value) }
         c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of:"+",with:"%2B")
         return c.url!
     }
     static let session = URLSession(configuration: .ephemeral)
+    func stationLogoKey(_ stream:String) -> String {
+        "stationLogo."+scope+"."+SHA256.hash(data:Data(stream.utf8)).map { String(format:"%02x",$0) }.joined()
+    }
     func radioStations() async throws -> [Reply.Radio] {
         let reply = try await get("getInternetRadioStations")
-        return (reply.internetRadioStations?.internetRadioStation ?? []).sorted {
+        return (reply.internetRadioStations?.internetRadioStation ?? []).map { station in
+            var item = station
+            let key = stationLogoKey(item.streamUrl)
+            if UserDefaults.standard.data(forKey:key) != nil { item.coverArt = key }
+            return item
+        }.sorted {
             $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }
 
     func get(_ method: String, _ args: [String:String] = [:]) async throws -> Reply {
+        let reply = try await request(method,args)
+        if ["star","unstar","setRating","createPlaylist","deletePlaylist","updatePlaylist","createInternetRadioStation","updateInternetRadioStation","deleteInternetRadioStation"].contains(method) {
+            await catalogue.changed(method,args,server:self)
+        }
+        return reply
+    }
+    private func request(_ method:String,_ args:[String:String]) async throws -> Reply {
         if isDemo { return try await local.request(self,method,args) }
         let routes = Routes.shared
         guard routes.list(self).count > 1 else { return try await read(method,args) }
@@ -394,5 +451,173 @@ extension Server {
         }
         guard !ranked.isEmpty else { throw ConnectionIssue("No more songs available for this station.") }
         return Array(ranked.prefix(12))
+    }
+}
+
+extension Server {
+    var extensions:[String] { UserDefaults.standard.stringArray(forKey:"extensions."+scope) ?? [] }
+    func validateLogin() async throws {
+        if usesAPIKey == true {
+            guard try await get("tokenInfo").tokenInfo?.username == user else {
+                throw ConnectionIssue("Enter the username that owns this API key.")
+            }
+        } else { _ = try await get("ping") }
+    }
+    func detectExtensions() async {
+        guard !isDemo else { return }
+        let names = try? await get("getOpenSubsonicExtensions").openSubsonicExtensions?.map(\.name)
+        if !Task.isCancelled { UserDefaults.standard.set(names ?? [],forKey:"extensions."+scope) }
+    }
+    func savedQueue() async throws -> Reply.Queue? {
+        if extensions.contains("indexBasedQueue") { return try await get("getPlayQueueByIndex").playQueueByIndex }
+        return try await get("getPlayQueue").playQueue
+    }
+    func saveQueue(_ ids:[String],_ index:Int,_ seconds:Double) async throws {
+        guard ids.indices.contains(index) else { throw ConnectionIssue("No song selected.") }
+        let indexed = extensions.contains("indexBasedQueue")
+        var args = ["position":String(Int(max(0,seconds)*1000))]
+        args[indexed ? "currentIndex" : "current"] = indexed ? String(index) : ids[index]
+        try await post(indexed ? "savePlayQueueByIndex" : "savePlayQueue",args,"id",ids)
+    }
+}
+
+struct MixRules:Codable,Identifiable {
+    var id = UUID()
+    var name = "", text = "", genre = "", composer = "", year = ""
+    var rating = 0
+    var favorites = false, unheard = false
+    func matches(_ song:Record) -> Bool {
+        if favorites && song.starred == nil { return false }
+        if unheard && ((song.playCount ?? 0) > 0 || song.played != nil) { return false }
+        if (song.userRating ?? 0) < rating { return false }
+        if !genre.isEmpty && song.genre?.localizedCaseInsensitiveCompare(genre) != .orderedSame { return false }
+        if !year.isEmpty && song.year.map(String.init) != year { return false }
+        if !composer.isEmpty && !song.composers.contains(composer) { return false }
+        return text.isEmpty || [song.label,song.artist ?? "",song.album ?? ""].contains { $0.localizedCaseInsensitiveContains(text) }
+    }
+}
+extension Record {
+    var composers:[String] {
+        (contributors ?? []).filter { $0.role?.lowercased() == "composer" }.compactMap { $0.artist?.name }
+    }
+}
+
+// One instance per signed-in Server. Only the song catalogue and playlist
+// names go to disk. Station URLs and credentials never enter the snapshot.
+actor LibraryCache {
+    struct Snapshot:Codable {
+        var songs:[Record]
+        var lists:[Record]
+        let saved:Date
+    }
+    private var file:URL?
+    private var current:Snapshot?
+    private var entries = [String:[Record]]()
+    private var radio:[Reply.Radio]?
+    private var dirtyLists = false
+    private var generation = 0
+
+    static func location(_ server:Server) -> URL {
+        let folder = SHA256.hash(data:Data(server.library.utf8)).map { String(format:"%02x",$0) }.joined()
+        return URL.cachesDirectory.appendingPathComponent("OpenPodIndex/"+server.scope+"/"+folder+".json")
+    }
+    func snapshot(_ server:Server) -> Snapshot? {
+        let url = Self.location(server)
+        if file != url {
+            file = url
+            current = nil
+            entries.removeAll()
+            radio = nil
+            dirtyLists = false
+            generation += 1
+            if !server.isDemo, let data = try? Data(contentsOf:url) {
+                current = try? JSONDecoder().decode(Snapshot.self,from:data)
+            }
+        }
+        return current
+    }
+    private func persist(_ server:Server) {
+        guard !server.isDemo,let file,let current else { return }
+        do {
+            try FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
+            try JSONEncoder().encode(current).write(to:file,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+        } catch { try? FileManager.default.removeItem(at:file) }
+    }
+    func update(_ server:Server) async throws -> Snapshot {
+        _ = snapshot(server)
+        generation += 1
+        let ticket = generation
+        async let playlists = server.get("getPlaylists")
+        let songs = try await server.allSongs()
+        let names = try? await playlists
+        try Task.checkCancellation()
+        guard ticket == generation,file == Self.location(server) else { throw CancellationError() }
+        let fresh = Snapshot(songs:songs,lists:names.map { $0.playlists?.playlist ?? [] } ?? current?.lists ?? [],saved:Date())
+        current = fresh
+        entries.removeAll()
+        radio = nil
+        dirtyLists = names == nil
+        persist(server)
+        return fresh
+    }
+    func lists(_ server:Server) async throws -> [Record] {
+        if dirtyLists {
+            let names = try await server.get("getPlaylists").playlists?.playlist ?? []
+            try Task.checkCancellation()
+            current?.lists = names
+            dirtyLists = false
+            persist(server)
+        }
+        return current?.lists ?? []
+    }
+    func stations(_ server:Server) async throws -> [Reply.Radio] {
+        if let radio { return radio }
+        let result = try await server.radioStations()
+        try Task.checkCancellation()
+        radio = result
+        return result
+    }
+    func rows(_ target:String,server:Server,plays:[Record]) async throws -> [Record] {
+        let songs = current?.songs ?? []
+        if target == "Recently Played" {
+            let ids = Set(songs.map(\.id))
+            return Server.orderedSongs(plays.filter { ids.contains($0.id) } + songs,played:true)
+        }
+        if let cached = entries[target] { return cached }
+        let result:[Record]
+        switch target {
+        case "Recently Added":
+            let dated = Server.orderedSongs(songs,played:false)
+            result = dated.isEmpty && !songs.isEmpty ? try await server.recentSongs(played:false) : dated
+        case "Favorites": result = songs.filter { $0.starred != nil }
+        case "Most Played":
+            if songs.contains(where:{ $0.playCount != nil }) {
+                result = songs.filter { ($0.playCount ?? 0) > 0 }.sorted { ($0.playCount ?? 0) > ($1.playCount ?? 0) }
+            } else {
+                let albums = try await server.get("getAlbumList2",["type":"frequent","size":"25"]).albumList2?.album ?? []
+                let groups = Dictionary(grouping:songs,by:\.albumId)
+                result = albums.flatMap { groups[$0.id] ?? [] }
+            }
+        default:
+            guard target.hasPrefix("list:") else { return songs }
+            result = try await server.get("getPlaylist",["id":String(target.dropFirst(5))]).playlist?.entry ?? []
+        }
+        try Task.checkCancellation()
+        entries[target] = result
+        return result
+    }
+    func changed(_ method:String,_ args:[String:String],server:Server) {
+        _ = snapshot(server)
+        if method.hasSuffix("Playlist") {
+            dirtyLists = true
+            entries = entries.filter { !$0.key.hasPrefix("list:") }
+        } else if method.hasSuffix("InternetRadioStation") {
+            radio = nil
+        } else if let id = args["id"],let index = current?.songs.firstIndex(where:{ $0.id == id }) {
+            if method == "setRating" { current?.songs[index].userRating = Int(args["rating"] ?? "") }
+            else { current?.songs[index].starred = method == "star" ? ISO8601DateFormatter().string(from:Date()) : nil }
+            entries.removeAll()
+            persist(server)
+        }
     }
 }

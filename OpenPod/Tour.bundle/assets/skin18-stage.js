@@ -61,7 +61,7 @@
   if(!dialog.querySelector('fieldset'))controls(dialog.querySelector('.finish-list'));
   show();dialog.showModal()
  },guide(){
-  if(manual)return;
+  if(manual || demo.classList.contains("painted"))return;
   demo.classList.add('painted');
   apply(demo,6,11);
  }};

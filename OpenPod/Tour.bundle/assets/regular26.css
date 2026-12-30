@@ -11,8 +11,6 @@
 #demo .regular .wheel{left:5.82%;top:54.1%;width:88.36%;height:40.67%}
 #demo .regular .demo.painted .fold-pixels:after{background-image:url(preview/phone-light.webp);clip-path:ellipse(44.1% 20.3% at 50% 74.4%)}
 #demo .regular .demo.painted.dark-ink .fold-pixels:after{background-image:url(preview/phone-dark.webp)}
-#demo .regular .art{background:none;box-shadow:none;width:auto;height:auto}
-#demo .regular .art:after{content:"♫";font-size:17cqw}
 #demo #demo-duo.regular[data-posture=open]{width:min(94cqw,202cqh,1050px);aspect-ratio:2868/1320}
 #demo .regular[data-posture=open]>.cover,#demo .regular[data-posture=closed]>.flat{display:none}
 #demo .regular .flat,#demo .regular .flat .library-ui{inset:0;aspect-ratio:auto;width:100%;height:100%;transform:none;border-radius:5.52% / 12%;overflow:hidden}
@@ -56,3 +54,24 @@
 #demo .regular .native-pane .readout strong{font-size:14px}
 #demo .regular .native-pane .readout.idle strong{font-size:24px}
 #demo .regular .native-pane .readout small{justify-self:center}
+
+/* Keep the wheel on its own opaque disc while WebKit animates the pointer. */
+#demo .demo.painted .fold-pixels:after{content:none}
+#demo .demo.painted .wheel{
+ isolation:isolate;
+ background-color:var(--tint);
+ transform:translateZ(0);
+}
+#demo .demo.painted .wheel :is(.previous,.forward){background:transparent;box-shadow:none}
+#demo .demo.painted .touch{z-index:3;pointer-events:none}
+
+/* Match WheelMark centers at 44.7% of the diameter, without baked-in labels. */
+#demo .demo.painted.dark-ink .wheel{
+ background:#681d23 radial-gradient(closest-side,#641c22 0%,#6a1e24 27%,#521218 27.8%,#681d23 28.5%,#641a21 76%,#491016 78%,#20070b 79%,#57141b 80%,#732029 92%,#631a21 99%,#3b0d12 100%);
+}
+.wheel .tour-marks{display:none}
+#demo .demo.painted.dark-ink .wheel .tour-marks{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#demo .demo.painted .wheel .previous{left:-2.7%}
+#demo .demo.painted .wheel .forward{left:86.7%}
+#demo .demo.painted .wheel .back{top:-2.7%}
+#demo .demo.painted .wheel .toggle{top:86.7%}

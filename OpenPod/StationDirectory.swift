@@ -40,10 +40,11 @@ extension Reply.Radio {
 }
 
 enum RadioFolder: Equatable, Identifiable {
-    case root, favorites, country(String)
+    case root, recent, favorites, country(String)
 
     var id: String {
         switch self {
+        case .recent: return "radio:recent"
         case .root: return "radio:"
         case .favorites: return "radio:favorites"
         case .country(let code): return "country:" + code
@@ -52,18 +53,26 @@ enum RadioFolder: Equatable, Identifiable {
 
     var title: String {
         switch self {
+        case .recent: return NSLocalizedString("Last played",comment:"Radio history")
         case .root: return NSLocalizedString("Radio", comment:"")
         case .favorites: return NSLocalizedString("Favorites", comment:"Radio favorites")
         case .country(let code): return StationName.country(code)
         }
     }
 
-    static func folders(_ stations:[Reply.Radio]) -> [Self] {
-        [.favorites] + Reply.Radio.countries(stations).map(Self.country)
+    static func history(_ scope:String) -> [String] {
+        let prefs = UserDefaults.standard
+        if let ids = prefs.stringArray(forKey:"recentRadio."+scope) { return ids }
+        return prefs.string(forKey:"lastRadio."+scope).map { [$0] } ?? []
+    }
+    static func folders(_ stations:[Reply.Radio],recent:[String] = []) -> [Self] {
+        let show = stations.contains { recent.contains($0.id) }
+        return (show ? [Self.recent, .favorites] : [.favorites]) + Reply.Radio.countries(stations).map(Self.country)
     }
 
-    func stations(in all:[Reply.Radio], favorites:Set<String>) -> [Reply.Radio] {
+    func stations(in all:[Reply.Radio], favorites:Set<String>,recent:[String] = []) -> [Reply.Radio] {
         switch self {
+        case .recent: return recent.compactMap { id in all.first { $0.id == id } }
         case .root: return all.filter { $0.info.code == nil }
         case .favorites: return all.filter { favorites.contains($0.id) }
         case .country(let code): return all.filter { $0.info.code == code }

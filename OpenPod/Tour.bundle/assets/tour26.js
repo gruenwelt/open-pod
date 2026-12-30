@@ -1084,8 +1084,10 @@
     const pressed=dt>.3 && dt<.65;
     wheel.querySelector('.pressed')?.classList.remove('pressed');
     button.classList.toggle('pressed',pressed);
-    touch.style.left=(key==='previous'?(regular?10.5:16.8):key==='forward'?(regular?89.5:83.2):50)+'%';
-    touch.style.top=(regular?(key==='back'?56.25:key==='toggle'?92.6:74.44):(key==='back'?47.45:key==='toggle'?93.15:70.3))+'%';
+    const cx=wheel.offsetLeft+wheel.offsetWidth/2, cy=wheel.offsetTop+wheel.offsetHeight/2;
+    const radius=wheel.offsetWidth*.447;
+    touch.style.left=(cx+(key==='previous'?-radius:key==='forward'?radius:0))+'px';
+    touch.style.top=(cy+(key==='back'?-radius:key==='toggle'?radius:0))+'px';
     touch.style.opacity=dt>1.17?'0':pressed?'.35':'1';
     const frame=index-(dt<.32?1:0);
     if(frame===extraFrame)return;

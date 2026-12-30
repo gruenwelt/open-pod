@@ -6,6 +6,7 @@ import Foundation
 final class RadioMetadataReader: NSObject, URLSessionDataDelegate {
     private var session: URLSession?
     private var task: URLSessionDataTask?
+    private let source:URL
     private var metaint = 0
     private var audioRemaining = 0
     private var metadataRemaining = 0
@@ -17,6 +18,7 @@ final class RadioMetadataReader: NSObject, URLSessionDataDelegate {
     private let onFinish: (Bool) -> Void
 
     init(url: URL, timeout: TimeInterval = 12, onTitle: @escaping (String) -> Void, onFinish: @escaping (Bool) -> Void) {
+        source = url
         self.onTitle = onTitle
         self.onFinish = onFinish
         super.init()
@@ -65,6 +67,9 @@ final class RadioMetadataReader: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard !finished, metaint > 0 else { return }
+        let token = StationSample.shared.token(for:source)
+        var chunk = Data()
+        if token != nil { chunk.reserveCapacity(data.count) }
         for byte in data {
             if metadataRemaining > 0 {
                 metadata.append(byte)
@@ -80,12 +85,14 @@ final class RadioMetadataReader: NSObject, URLSessionDataDelegate {
                     }
                 }
             } else if audioRemaining > 0 {
+                if token != nil { chunk.append(byte) }
                 audioRemaining -= 1
             } else {
                 let length = Int(byte) * 16
                 if length == 0 { audioRemaining = metaint } else { metadataRemaining = length }
             }
         }
+        if let token { StationSample.shared.append(chunk,token) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -142,5 +149,36 @@ private final class ReaderBox: @unchecked Sendable {
         cancelled = true
         reader?.cancel()
         reader = nil
+    }
+}
+
+// One short-lived capture, scoped to the current station and recognition request.
+final class StationSample: @unchecked Sendable {
+    static let shared = StationSample()
+    private let lock = NSLock()
+    private var active: (URL,UUID)?
+    private var bytes = Data()
+    func begin(_ url:URL) -> UUID {
+        lock.lock(); defer { lock.unlock() }
+        let id = UUID()
+        bytes = Data()
+        active = (url,id)
+        return id
+    }
+    func token(for url:URL) -> UUID? {
+        lock.lock(); defer { lock.unlock() }
+        return active?.0 == url && bytes.count < 1048576 ? active?.1 : nil
+    }
+    func append(_ chunk:Data,_ id:UUID) {
+        lock.lock(); defer { lock.unlock() }
+        if active?.1 == id { bytes.append(chunk.prefix(1048576-bytes.count)) }
+    }
+    func snapshot(_ id:UUID) -> Data {
+        lock.lock(); defer { lock.unlock() }
+        return active?.1 == id ? bytes : Data()
+    }
+    func end(_ id:UUID) {
+        lock.lock(); defer { lock.unlock() }
+        if active?.1 == id { active = nil; bytes = Data() }
     }
 }

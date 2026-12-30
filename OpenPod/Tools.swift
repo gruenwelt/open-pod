@@ -33,6 +33,7 @@ struct TrackTools:View {
                         Text([song.artist,song.album].compactMap{$0}.joined(separator:" · ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }.listRowSeparator(.hidden)
+                NavigationLink("Create Siri Shortcut") { ShortcutHelp(kind:"Song",name:song.label) }
                 HStack(spacing:0) {
                     ForEach(1...5,id:\.self) { i in
                         Button {
@@ -81,6 +82,7 @@ struct TrackTools:View {
                             }
                     }
                 }
+                if !s.isDemo && !Options.enabled("localPlayback") { NavigationLink("Track details & discovery") { TrackDiscovery(server:s,player:player,song:song) } }
                 Button { playlist = .song(song) } label: { Label("Add to playlist",systemImage:"text.badge.plus") }
                 if media.saved(s,song) {
                     Label("Downloaded",systemImage:"checkmark.circle")
@@ -295,6 +297,7 @@ struct PlaylistEditor:View {
         ready = false
         Task {
             do {
+                guard list.readonly != true else { throw ConnectionIssue("This playlist is read-only.") }
                 if delete { _ = try await server.get("deletePlaylist",["id":list.id]) }
                 else {
                     if songs.map(\.id) != original {

@@ -19,6 +19,8 @@ import CryptoKit
         return folder.appendingPathComponent(name)
     }
     func cached(_ song:Record,on server:Server,size:Int = 600) -> UIImage? {
+        if let key = song.coverArt,key.hasPrefix("stationLogo."+server.scope+"."),
+           let data = UserDefaults.standard.data(forKey:key) { return UIImage(data:data) }
         if server.isDemo, (song.coverArt ?? "").isEmpty,
            let name = ["Golden Hour":"GoldenHour","City Lights":"CityLights","Sea Glass":"SeaGlass"][song.label] {
             return UIImage(named:name)
@@ -35,6 +37,7 @@ import CryptoKit
         if let hit = cached(song,on:server,size:size) { return hit }
         if let running = pending[key] { return await running.value }
         let cover = song.coverArt
+        if cover?.hasPrefix("stationLogo.") == true { return nil }
         let url = cover.flatMap { $0.isEmpty ? nil : server.url("getCoverArt",["id":$0,"size":String(size)]) }
         let task = Task<UIImage?,Never> { [weak self] in
             if let url, let data = await Self.fetch(url), let image = UIImage(data:data) {

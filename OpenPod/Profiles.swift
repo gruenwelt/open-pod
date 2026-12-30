@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 
 private struct ListeningProfile:Codable {
+    var customName:String?
     let date:Date
     let theme:String
     let values:[String:Int]
@@ -41,20 +42,26 @@ struct ListeningProfiles:View {
     @State private var selected:Int?
     @State private var undo:ListeningProfile?
     @State private var message = ""
+    @State private var adding = false
+    @State private var draft = ""
+    private var slots:[Int] { Array(names.indices) + profiles.keys.filter { $0 >= names.count }.sorted() }
+    private func title(_ i:Int) -> String { names.indices.contains(i) ? names[i] : profiles[i]?.customName ?? "Profile" }
     private let names = ["Everyday","Car","Headphones","Evening"]
     private let icons = ["sun.max","car","headphones","moon.stars"]
     private let store = NSUbiquitousKeyValueStore.default
     private func key(_ i:Int) -> String { "profile.v1.\(i)" }
     private func refresh() {
         profiles = [:]
-        for i in names.indices {
+        for i in 0..<64 {
             if let data = cloud ? store.data(forKey:key(i)) : Options.store.data(forKey:key(i)),
                let item = try? JSONDecoder().decode(ListeningProfile.self,from:data) { profiles[i] = item }
         }
     }
-    private func save(_ i:Int) {
+    private func save(_ i:Int, name:String? = nil) {
         if cloud && FileManager.default.ubiquityIdentityToken == nil { message = "Sign in to iCloud first."; return }
-        guard let data = try? JSONEncoder().encode(ListeningProfile()) else { return }
+        var item = ListeningProfile()
+        item.customName = name ?? profiles[i]?.customName
+        guard let data = try? JSONEncoder().encode(item) else { return }
         if cloud { store.set(data,forKey:key(i)) } else { Options.store.set(data,forKey:key(i)) }
         refresh()
     }
@@ -66,11 +73,11 @@ struct ListeningProfiles:View {
                 Text("Local and iCloud profiles are separate. When enabled, profiles you save sync across your devices. Server logins, music, queues and history stay out of profiles.")
             }
             Section {
-                ForEach(names.indices,id:\.self) { i in
+                ForEach(slots,id:\.self) { i in
                     HStack(spacing:12) {
-                        Image(systemName:icons[i]).frame(width:40,height:40).foregroundStyle(.white).background(.indigo,in:RoundedRectangle(cornerRadius:12))
+                        Image(systemName:icons.indices.contains(i) ? icons[i] : "slider.horizontal.3").frame(width:40,height:40).foregroundStyle(.white).background(.indigo,in:RoundedRectangle(cornerRadius:12))
                         VStack(alignment:.leading) {
-                            Text(names[i]).font(.headline)
+                            Text(title(i)).font(.headline)
                             if let profile = profiles[i] {
                                 Text(profile.date.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary)
                             } else { Text("Empty").font(.caption).foregroundStyle(.secondary) }
@@ -84,11 +91,22 @@ struct ListeningProfiles:View {
                                     if cloud { store.removeObject(forKey:key(i)) } else { Options.store.removeObject(forKey:key(i)) }
                                     refresh()
                                 }
-                            } label: { Image(systemName:"ellipsis.circle").frame(width:44,height:44) }.accessibilityLabel("Manage \(names[i])")
+                            } label: { Image(systemName:"ellipsis.circle").frame(width:44,height:44) }.accessibilityLabel("Manage \(title(i))")
                         } else {
-                            Button("Save") { save(i) }.buttonStyle(.bordered).accessibilityLabel("Save \(names[i])")
+                            Button("Save") { save(i) }.buttonStyle(.bordered).accessibilityLabel("Save \(title(i))")
                         }
                     }
+                }
+                if slots.count < 64 {
+                    Button { draft = ""; adding = true } label: { Label("Add profile",systemImage:"plus.circle") }
+                        .alert("Save current settings",isPresented:$adding) {
+                            TextField("Profile name",text:$draft)
+                            Button("Cancel",role:.cancel) {}
+                            Button("Save") {
+                                let name = draft.trimmingCharacters(in:.whitespacesAndNewlines)
+                                if let i = (names.count..<64).first(where:{ profiles[$0] == nil }) { save(i,name:name) }
+                            }.disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                        }
                 }
                 if let undo {
                     Button("Undo last apply") { undo.apply(player); self.undo = nil }
@@ -118,8 +136,6 @@ struct PodDiagnostics:View {
     let server:Server?
     @ObservedObject var player:Player
     @ObservedObject private var transfers = Transfers.shared
-    @State private var checking = false
-    @State private var result = ""
     @State private var audio = ""
     @State private var total:Int64 = 0
     @State private var cached:Int64 = 0
@@ -172,18 +188,7 @@ struct PodDiagnostics:View {
             Section {
                 LabeledContent("Network profile",value:wifi ? "Wi-Fi" : "Other or unavailable")
                 if let server {
-                    Button(checking ? "Checking…" : "Test server connection") {
-                        checking = true
-                        Task {
-                            defer { checking = false }
-                            let start = Date()
-                            do {
-                                _ = try await server.get("ping")
-                                result = "Connected · \(Int(Date().timeIntervalSince(start)*1000)) ms"
-                            } catch { result = "Connection failed. Check your network and server login." }
-                        }
-                    }.disabled(checking || Options.enabled("localPlayback"))
-                    if !result.isEmpty { Text(result) }
+                    ServerTests(server:server)
                 }
             } footer: { Text("Diagnostics stay on this phone. Testing the connection sends an authenticated ping to your configured server.") }
         }.navigationTitle("Diagnostics").keepNavigationBarVisible().onAppear { refresh() }

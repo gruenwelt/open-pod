@@ -10,7 +10,12 @@ final class MockRoute:URLProtocol {
             client?.urlProtocol(self,didFailWithError:URLError(.cannotConnectToHost)); return
         }
         client?.urlProtocol(self,didReceive:HTTPURLResponse(url:url,statusCode:200,httpVersion:nil,headerFields:nil)!,cacheStoragePolicy:.notAllowed)
-        client?.urlProtocol(self,didLoad:Data(#"{"subsonic-response":{"status":"ok"}}"#.utf8))
+        let body:String
+        if url.path.hasSuffix("search3.view") {
+            let title = String(repeating:"x",count:20000)
+            body = #"{"subsonic-response":{"status":"ok","searchResult3":{"song":[{"id":"a","title":"\#(title)"}]}}}"#
+        } else { body = #"{"subsonic-response":{"status":"ok"}}"# }
+        client?.urlProtocol(self,didLoad:Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
@@ -25,6 +30,12 @@ final class MockRoute:URLProtocol {
         let initial = s.scope
         try routes.update(s,[s.address,remote])
         defer { SecItemDelete(SecureData.query("routes."+s.scope) as CFDictionary) }
+        do {
+            _ = try await routes.measure(s,at:s.address,speed:false)
+            fatalError("Unreachable address reported success")
+        } catch { precondition((error as? URLError)?.code == .cannotConnectToHost) }
+        let speed = try await routes.measure(s,at:remote,speed:true)
+        precondition(speed.contains("Mbps") && speed.contains("ms"))
         let away = try await routes.resolve(s)
         precondition(away == remote && s.scope == initial)
         precondition(s.url("ping",at:away).path == "/music/rest/ping.view")
@@ -36,6 +47,8 @@ final class MockRoute:URLProtocol {
         precondition(restored.list(s) == [s.address,remote])
         try routes.update(s,[s.address])
         precondition(routes.current(s) == s.address)
-        print("PASS failover, base path, home recovery, persistence, removal")
+        let single = try await routes.measure(s,at:s.address,speed:false)
+        precondition(single.contains("ms") && !single.contains("Mbps"))
+        print("PASS speed, latency, failed and single address, failover, base path, home recovery, persistence, removal")
     }
 }

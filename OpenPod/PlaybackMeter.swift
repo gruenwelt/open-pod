@@ -11,7 +11,7 @@ struct PlaybackMeter: View {
         TimelineView(.animation(minimumInterval:1.0/24,paused:!moving)) { time in
             let current = player.audio.currentItem
             let active = moving && player.audio.timeControlStatus == .playing
-            let levels = active ? current.map { PodReadLevels($0) ?? [] } ?? [] : []
+            let levels = active ? current.map { PodReadLevels($0) } ?? [] : []
             let t = active ? time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:6)*Double.pi/3 : 0
             Canvas { context,size in
                 let width = min(size.width*0.8,size.height*1.95)

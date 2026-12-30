@@ -1123,6 +1123,13 @@ private struct AlbumAction {
 
         if !offline {
             sections = recentsSections()
+            if let server,!server.isDemo {
+                sections.append(section([
+                    link("Resume saved queue",nil,"play.circle") { [weak self] in self?.openSavedQueue(server) },
+                    link("Playlists",nil,"music.note.list") { [weak self] in self?.openPlaylists() },
+                    link("Recently added",nil,"sparkles") { [weak self] in self?.openRecentlyAdded() }
+                ]))
+            }
         } else {
             sections.append(section([link(NSLocalizedString("Downloads",comment:""), nil, "arrow.down.circle") { [weak self] in self?.openDownloads() }]))
         }
@@ -1335,6 +1342,7 @@ private struct AlbumAction {
             if let now = player.radioNowPlaying, !now.isEmpty { detail = "LIVE · " + now }
         }
         let item = CPListItem(text: station.displayName, detailText: detail)
+        if station.coverArt != nil { setRowCover(item,station.record,server) }
         item.accessoryType = .none
         if current {
             item.setAccessoryImage(UIImage(systemName: currentRowSymbol()))
@@ -1583,6 +1591,26 @@ private struct AlbumAction {
 
     // MARK: Playlists / library lists
 
+    private func openSavedQueue(_ source:Server) {
+        let template = loadingTemplate("Saved queue")
+        push(template)
+        loadInto(template,server:source) { [weak self] in
+            let queue = try await source.savedQueue()
+            guard let self else { return [] }
+            guard let queue,let entries = queue.entry,!entries.isEmpty else {
+                return [self.section([self.messageRow("No saved queue",icon:"music.note.list")])]
+            }
+            let song = entries[queue.selected]
+            let row = self.link(song.label,"Resume saved queue","play.circle") { [weak self] in
+                guard let self,self.server?.scope == source.scope else { return }
+                self.player.resumeSaved(queue,on:source)
+                self.openNowPlaying()
+            }
+            self.setRowCover(row,song,source)
+            return [self.section([row])]
+        }
+    }
+
     func openPlaylists() {
         guard let server = browseServer() else { return }
         let template = loadingTemplate(NSLocalizedString("Playlists", comment: ""))
@@ -1596,9 +1624,11 @@ private struct AlbumAction {
                                                        icon: "music.note.list")])]
             }
             let rows = lists.prefix(self.rowLimit).map { list in
-                self.link(list.label, NSLocalizedString("Playlist", comment: ""), "music.note.list") { [weak self] in
+                let item = self.link(list.label, NSLocalizedString("Playlist", comment: ""), "music.note.list") { [weak self] in
                     self?.openPlaylist(list, server: server)
                 }
+                if list.coverArt != nil { self.setRowCover(item,list,server) }
+                return item
             }
             return [self.section(Array(rows))]
         }
@@ -1659,9 +1689,11 @@ private struct AlbumAction {
                 return [self.section([self.messageRow(NSLocalizedString("No artists found.", comment: ""), icon: "music.mic")])]
             }
             let rows = artists.prefix(self.rowLimit).map { artist in
-                self.link(artist.label, nil, "music.mic") { [weak self] in
+                let item = self.link(artist.label, nil, "music.mic") { [weak self] in
                     self?.openArtist(artist, server: server)
                 }
+                if artist.coverArt != nil { self.setRowCover(item,artist,server) }
+                return item
             }
             return [self.section(Array(rows))]
         }

@@ -97,7 +97,7 @@ struct AddToPlaylistView: View {
             let (found, playlists) = try await (loadedSongs, reply)
             guard !Task.isCancelled else { return }
             songs = found
-            lists = (playlists.playlists?.playlist ?? []).sorted {
+            lists = (playlists.playlists?.playlist ?? []).filter { $0.readonly != true }.sorted {
                 $0.label.localizedStandardCompare($1.label) == .orderedAscending
             }
         } catch {

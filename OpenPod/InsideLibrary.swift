@@ -79,9 +79,33 @@ private struct BrushedMetal: View {
     }
 }
 
+@Observable final class LibraryPosition {
+    var selection = "Navidrome"
+    var artist = ""
+    var album = ""
+    var query = ""
+    var browsing = true
+    var sortKey = ""
+    var ascending = true
+    var radioFolder:RadioFolder = .root
+    var tracks = [Record]()
+    var playlists = [Record]()
+    var stations = [Reply.Radio]()
+    var loadedSelection = ""
+    var folder:String?
+    var topRow:Int?
+    var sidebar:String?
+    var radioTop:String?
+    var defaultOrder:String?
+}
+
 struct InsideLibrary: View {
     @ObservedObject var player: Player
     let server: Server?
+    @Bindable var position:LibraryPosition
+    let settingsRevision:Int
+    @ViewState private var forced = false
+    private func forceRefresh() { forced = true; refresh += 1 }
     let connect: () -> Void
     var preferences:()->Void = {}
     @Environment(\.colorScheme) private var scheme
@@ -89,8 +113,10 @@ struct InsideLibrary: View {
     private var paper:Color { Color(.systemBackground) }
     @ObservedObject var media = Media.shared
     @ObservedObject private var transfers = Transfers.shared
+    @ViewState private var radioPanel:RadioPanel?
     @ObservedObject private var radioFavorites = RadioFavorites.shared
-    @ViewState private var loadedSelection = ""
+    private var loadedSelection:String { get { position.loadedSelection } nonmutating set { position.loadedSelection = newValue } }
+    @ViewState private var shortcutHelp:ShortcutHelp?
     @ViewState private var toolSong:Record?
     @ViewState private var playlistRequest:CollectionScope?
     @AppStorage("defaultSort") var defaultSort = ""
@@ -105,21 +131,21 @@ struct InsideLibrary: View {
     @ViewState private var playlistName = ""
     @ViewState private var firstSong: Record?
     @ViewState private var savingList = false
-    @ViewState var tracks = [Record]()
-    @ViewState var playlists = [Record]()
+    private var tracks:[Record] { get { position.tracks } nonmutating set { position.tracks = newValue } }
+    private var playlists:[Record] { get { position.playlists } nonmutating set { position.playlists = newValue } }
     @AppStorage("hideExplicit") var clean = false
     @AppStorage("showRecent") var recent = true
     @AppStorage("showPopular") var popular = true
     @AppStorage("showAdded") var added = true
     @AppStorage("leftGesture") var left = "Play next"
     @AppStorage("rightGesture") var right = "Playlist"
-    @ViewState private var selection = "Navidrome"
-    @ViewState private var artist = ""
-    @ViewState private var album = ""
-    @ViewState private var query = ""
-    @ViewState private var browsing = true
-    @ViewState private var sortKey = ""
-    @ViewState private var ascending = true
+    private var selection:String { get { position.selection } nonmutating set { position.selection = newValue } }
+    private var artist:String { get { position.artist } nonmutating set { position.artist = newValue } }
+    private var album:String { get { position.album } nonmutating set { position.album = newValue } }
+    private var query:String { get { position.query } nonmutating set { position.query = newValue } }
+    private var browsing:Bool { get { position.browsing } nonmutating set { position.browsing = newValue } }
+    private var sortKey:String { get { position.sortKey } nonmutating set { position.sortKey = newValue } }
+    private var ascending:Bool { get { position.ascending } nonmutating set { position.ascending = newValue } }
     @ViewState private var loading = false
     @ViewState private var refresh = 0
     @ViewState private var message = ""
@@ -145,7 +171,7 @@ struct InsideLibrary: View {
                 .font(.system(size:14)).buttonStyle(.plain)
         }
         .background(BrushedMetal().ignoresSafeArea())
-        .onAppear { sortKey = defaultSort; radioFavorites.use(server) }
+        .onAppear { radioFavorites.use(server) }
         .onChange(of:server?.scope) { _,_ in radioFavorites.use(server) }
         .alert("New Navidrome playlist",isPresented:$creating) {
             TextField("Playlist name",text:$playlistName)
@@ -156,8 +182,12 @@ struct InsideLibrary: View {
         // leave its current page intact, even across a fold or rotation.
         .onReceive(player.didSelectItem) { showNowPlaying() }
         .onChange(of:player.playRevision) { _,_ in
-            if selection == "Recently Played" { tracks = Server.orderedSongs(Array(player.sessionPlays.values) + tracks,played:true) }
+            if selection == "Recently Played" { refresh += 1 }
         }
+        .sheet(item:$radioPanel) { panel in
+            if let server { RadioDiscovery(panel:panel,player:player,server:server) }
+        }
+        .sheet(item:$shortcutHelp) { $0 }
         .sheet(item:$toolSong) { song in
             if let server { NavigationStack { TrackTools(player:player,s:server,song:song,showsDone:true,onRating:{ id,score in
                 for i in tracks.indices where tracks[i].id == id { tracks[i].userRating = score }
@@ -172,17 +202,22 @@ struct InsideLibrary: View {
                 }
             }
         }
-        .task(id:interval) {
-            guard interval > 0 else { return }
+        .onChange(of:media.downloadsRevision) { _,_ in
+            if selection == "Downloads" { refresh += 1 }
+        }
+        .task(id:[refresh,settingsRevision,interval]) {
+            await load()
+            guard interval > 0, let server else { return }
             while !Task.isCancelled {
-                do { try await Task.sleep(for:.seconds(interval*60)) } catch { return }
-                if !loading && selection == "Navidrome" { refresh += 1 }
+                let snapshot = await server.catalogue.snapshot(server)
+                let period = Double(interval*60)
+                let remaining = snapshot.map { period - Date().timeIntervalSince($0.saved) } ?? period
+                // After a failed sync, wait a full interval before retrying.
+                let delay = remaining > 0 ? min(period,remaining) : period
+                do { try await Task.sleep(for:.seconds(delay)) } catch { return }
+                await load()
             }
         }
-        .onChange(of:media.downloadsRevision) { _,_ in
-            if selection == "Downloads", let server { tracks = media.downloads(server) }
-        }
-        .task(id:refresh) { await load() }
     }
 
     func refreshPlaylists() {
@@ -241,6 +276,7 @@ struct InsideLibrary: View {
     }
 
     func appendSong(_ song:Record,to list:Record) {
+        guard list.readonly != true else { return }
         guard let server, !savingList else { return }
         savingList = true
         Task {
@@ -294,7 +330,7 @@ struct InsideLibrary: View {
                 Spacer(minLength:0)
                 HStack(spacing:4) {
                     HStack(spacing:0) {
-                        TextField("",text:$query)
+                        TextField("",text:$position.query)
                             .focused($searching).submitLabel(.search).onSubmit { searching = false }
                             .textFieldStyle(.plain).padding(.leading,19)
                             .overlay(alignment:.leading) { Image(systemName:"magnifyingglass").foregroundStyle(.secondary).allowsHitTesting(false) }
@@ -382,6 +418,8 @@ struct InsideLibrary: View {
     }
 
     func choose(_ key:String) {
+        guard key != selection else { return }
+        position.topRow = nil; position.radioTop = nil
         radioFolder = .root; selection = key
         query = ""; artist = ""; album = ""; sortKey = key == "Recently Played" ? "Last played" : key == "Navidrome" ? defaultSort : ""; ascending = key != "Recently Played"
         refresh += 1
@@ -390,14 +428,16 @@ struct InsideLibrary: View {
     func source(_ key:String,_ name:String,_ icon:String,_ color:Color) -> some View {
         Button { choose(key) } label:{
             HStack(spacing:7) {
-                Image(systemName:icon).foregroundStyle(color).frame(width:16)
+                if let server, let list = playlists.first(where:{ "list:"+$0.id == key }), list.coverArt != nil {
+                    CoverThumb(server:server,record:list,symbol:icon)
+                } else { Image(systemName:icon).foregroundStyle(color).frame(width:16) }
                 Text(key.hasPrefix("list:") ? name : NSLocalizedString(name,comment:"")).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength:0)
                 if selection == key { Image(systemName:"checkmark").bold() }
             }.padding(.horizontal,7).frame(height:44)
                 .foregroundStyle(selection == key ? Color.white : Color.primary)
                 .background(selection == key ? blue : paper)
-        }
+        }.id(key)
     }
 
     var sidebar: some View {
@@ -421,9 +461,10 @@ struct InsideLibrary: View {
                     if popular { source("Most Played","Most Played","chart.bar.fill",.purple) }
                     ForEach(playlists) { list in
                         source("list:"+list.id,list.label,"music.note.list",.indigo)
+                            .contextMenu { Button("Create Siri Shortcut") { shortcutHelp = ShortcutHelp(kind:"Playlist",name:list.label) } }
                     }
-                }
-            }
+                }.scrollTargetLayout()
+            }.scrollPosition(id:$position.sidebar,anchor:.top)
         }.background(paper).border(edge)
     }
 
@@ -489,6 +530,7 @@ struct InsideLibrary: View {
                         }.contextMenu {
                             if let target = browserTarget(title,name) {
                                 Button(target.playlistActionName) { playlistRequest = target }
+                                Button("Create Siri Shortcut") { shortcutHelp = ShortcutHelp(kind:title,name:name) }
                                 Button(target.actionName) { download(target) }
                             }
                         }
@@ -524,13 +566,18 @@ struct InsideLibrary: View {
         }
     }
 
-    @ViewState private var stations = [Reply.Radio]()
-    @ViewState private var radioFolder:RadioFolder = .root
+    private var stations:[Reply.Radio] { get { position.stations } nonmutating set { position.stations = newValue } }
+    private var radioFolder:RadioFolder { get { position.radioFolder } nonmutating set {
+        if position.radioFolder != newValue { position.radioTop = nil }
+        position.radioFolder = newValue
+    } }
     private var radioMatches:[Reply.Radio] {
         stations.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || ($0.info.code.map(StationName.country) ?? "").localizedCaseInsensitiveContains(query) }
     }
+    private var historyIDs:[String] { server.map { RadioFolder.history($0.scope) } ?? [] }
     private var visibleStations:[Reply.Radio] {
-        radioFavorites.sorted(radioFolder.stations(in:radioMatches,favorites:radioFavorites.ids))
+        if radioFolder == .recent { return radioFolder.stations(in:radioMatches,favorites:radioFavorites.ids,recent:historyIDs) }
+        return radioFavorites.sorted(radioFolder.stations(in:radioMatches,favorites:radioFavorites.ids))
     }
     func tune(_ station:Reply.Radio) {
         guard let server else { return }
@@ -545,22 +592,27 @@ struct InsideLibrary: View {
                         if radioFolder != .root {
                             Button { radioFolder = .root;query="" } label:{ Label("Radio",systemImage:"chevron.left").frame(minWidth:44,minHeight:44).contentShape(Rectangle()) }
                             Spacer();Text(radioFolder.title);Spacer()
-                        } else { Text("Radio") }
+                        } else { Text("Radio"); Spacer() }
+                        Button { radioPanel = .saved } label: { Image(systemName:"bookmark.fill").frame(width:44,height:44) }.accessibilityLabel("Saved Songs")
+                        if player.radio {
+                            Button { radioPanel = .identify } label: { Image(systemName:"waveform.badge.magnifyingglass").frame(width:44,height:44) }.accessibilityLabel("Identify or save song")
+                        }
                     }.padding(.horizontal,8).frame(maxWidth:.infinity).frame(height:44).background(chrome)
-                    if loading { ProgressView().padding() }
+                    if loading && stations.isEmpty { ProgressView().padding() }
                     else if radioFolder == .favorites && visibleStations.isEmpty && query.isEmpty {
                         FavoriteHint().padding()
                     } else if radioMatches.isEmpty || (radioFolder != .root && visibleStations.isEmpty) {
                         Text(NSLocalizedString(message.isEmpty ? (stations.isEmpty ? "No radio stations configured on Navidrome." : "No matching stations") : message,comment:"")).padding()
-                        Button("Refresh") { refresh += 1 }.buttonStyle(.bordered).controlSize(.large)
+                        Button("Refresh") { forceRefresh() }.buttonStyle(.bordered).controlSize(.large)
                     } else {
                         ScrollView {
                             LazyVStack(spacing:0) {
                                 if radioFolder == .root {
-                                    ForEach(RadioFolder.folders(radioMatches)) { folder in
+                                    ForEach(RadioFolder.folders(radioMatches,recent:historyIDs)) { folder in
                                         Button { radioFolder=folder;query="" } label:{
                                             HStack {
-                                                if folder == .favorites { Image(systemName:"heart.fill").foregroundStyle(.pink) }
+                                                if folder == .recent { Image(systemName:"clock") }
+                                                else if folder == .favorites { Image(systemName:"heart.fill").foregroundStyle(.pink) }
                                                 else { Image(systemName:"globe") }
                                                 Text(folder.title)
                                                 Spacer()
@@ -577,7 +629,9 @@ struct InsideLibrary: View {
                                     HStack(spacing:0) {
                                         Button { tune(station) } label: {
                                             HStack {
-                                                Image(systemName:active && player.playing ? "speaker.wave.2.fill" : "play.fill")
+                                                if let server,station.coverArt != nil {
+                                                    CoverThumb(server:server,record:station.record,symbol:"radio")
+                                                } else { Image(systemName:active && player.playing ? "speaker.wave.2.fill" : "play.fill") }
                                                 VStack(alignment:.leading,spacing:1) {
                                                     if active {
                                                         MovingLabel(value:station.displayName,size:17,leading:true)
@@ -591,6 +645,7 @@ struct InsideLibrary: View {
                                                 }.frame(maxWidth:.infinity,alignment:.leading)
                                             }.padding(.horizontal,12).frame(minHeight:44).contentShape(Rectangle())
                                         }
+                                        .contextMenu { Button("Create Siri Shortcut") { shortcutHelp = ShortcutHelp(kind:"Station",name:station.displayName) } }
                                         Button { radioFavorites.toggle(station.id) } label: {
                                             Image(systemName:favorite ? "heart.fill" : "heart")
                                                 .foregroundStyle(active ? Color.white : favorite ? Color.pink : Color.gray)
@@ -599,8 +654,11 @@ struct InsideLibrary: View {
                                     }.background(active ? blue : paper).foregroundStyle(active ? Color.white : Color.primary)
                                     Divider()
                                 }
-                            }
+                            }.scrollTargetLayout()
                         }
+                        .scrollPosition(id:$position.radioTop,anchor:.top)
+                        // A short station list must not inherit the directory's scroll offset.
+                        .id(radioFolder.id)
                     }
                     Spacer(minLength:0)
                 }.frame(width:g.size.width,height:g.size.height).background(paper).border(edge)
@@ -626,7 +684,7 @@ struct InsideLibrary: View {
                     Image(systemName:"music.note.list").font(.system(size:34)).foregroundStyle(.secondary)
                     Text(NSLocalizedString(server == nil ? "Connect your Navidrome library" : !message.isEmpty ? message : "No songs here yet",comment:"")).font(.headline)
                     Button {
-                        if server == nil { connect() } else { refresh += 1 }
+                        if server == nil { connect() } else { forceRefresh() }
                     } label: {
                         Text(LocalizedStringKey(server == nil ? "Connect to Navidrome":"Refresh"))
                             .padding(.horizontal,15).frame(minHeight:44).background(chrome,in:Capsule()).overlay(Capsule().stroke(edge))
@@ -689,7 +747,7 @@ struct InsideLibrary: View {
                 }
                 Image(systemName:"heart").frame(width:44,height:rowHeight).background(chrome).accessibilityLabel("Favorites")
             }
-            if loading { ProgressView().padding() }
+            if loading && rows.isEmpty { ProgressView().padding() }
             if rows.isEmpty && !loading { Text("No matching songs").padding() }
             ScrollView {
                 LazyVStack(spacing:0) {
@@ -729,8 +787,8 @@ struct InsideLibrary: View {
                         }.foregroundStyle(active ? Color.white : Color.primary)
                             .background(active ? blue : index.isMultiple(of:2) ? (dark ? Color(white:0.14) : Color(red:0.92,green:0.95,blue:1)) : paper)
                     }
-                }
-            }.id(selection)
+                }.scrollTargetLayout()
+            }.scrollPosition(id:$position.topRow,anchor:.top).id(selection)
         }.font(.system(size:14)).background(paper).border(edge)
     }
 
@@ -752,7 +810,7 @@ struct InsideLibrary: View {
     var footer: some View {
         let rows = visible
         return HStack(spacing:2) {
-            key("arrow.clockwise","Refresh",active:loading) { refresh += 1 }
+            key("arrow.clockwise","Refresh",active:loading) { forceRefresh() }
             key("shuffle","Shuffle",active:player.shuffle) { player.setShuffle(!player.shuffle) }
                 .accessibilityValue(player.shuffle ? "On" : "Off")
             key(player.repeatOne ? "repeat.1":"repeat","Repeat queue",active:player.repeatQueue || player.repeatOne) { if player.repeatOne { player.repeatOne = false; player.prepareNext() } else { player.repeatQueue.toggle() } }
@@ -786,53 +844,79 @@ struct InsideLibrary: View {
 
     func load() async {
         guard let server else { return }
-        let target = selection
-        // Keep the current rows visible during a refresh of the same selection.
-        if loadedSelection != target { tracks = []; message = "" }
-        loading = true
-        do {
-            var items = [Record]()
-            if target == "Radio" {
-                if loadedSelection != target { stations = [] }
-                radioFavorites.use(server)
-                let loaded = try await server.radioStations()
-                try Task.checkCancellation()
-                guard selection == target else { return }
-                stations = loaded
-            } else if target == "Downloads" { items = media.downloads(server) }
-            else if target == "Navidrome" {
-                let lists = try? await server.get("getPlaylists")
-                try Task.checkCancellation()
-                playlists = lists?.playlists?.playlist ?? []
-                items = try await server.allSongs()
-            } else if target == "Recently Played" {
-                items = try await server.recentSongs(played:true)
-                items = Server.orderedSongs(Array(player.sessionPlays.values) + items,played:true)
-            } else if target == "Recently Added" {
-                items = try await server.recentSongs(played:false)
-            } else if target == "Favorites" {
-                items = try await server.get("getStarred2").starred2?.song ?? []
-            } else if target.hasPrefix("list:") {
-                items = try await server.get("getPlaylist",["id":String(target.dropFirst(5))]).playlist?.entry ?? []
-            } else if target != "Queue" {
-                let type = "frequent"
-                let albums = try await server.get("getAlbumList2",["type":type,"size":"25"]).albumList2?.album ?? []
-                for item in albums {
-                    try Task.checkCancellation()
-                    var songs = try await server.get("getAlbum",["id":item.id]).album?.song ?? []
-                    for i in songs.indices where songs[i].albumId == nil { songs[i].albumId = item.id }
-                    items += songs
-                }
+        let cache = server.catalogue
+        let force = forced
+        forced = false
+        let folder = server.library
+        if position.folder != folder {
+            if position.folder != nil {
+                selection = "Navidrome"; artist = ""; album = ""; query = ""
+                position.topRow = nil; position.sidebar = nil
+                tracks = []; playlists = []; stations = []
+                loadedSelection = ""
             }
-            try Task.checkCancellation()
-            guard selection == target else { return }
-            tracks = items
-            loadedSelection = target
-            message = ""
-        } catch {
-            if Task.isCancelled { return }
-            message = error.localizedDescription
+            position.folder = folder
         }
-        loading = false
+        if position.defaultOrder != defaultSort {
+            position.defaultOrder = defaultSort
+            if selection == "Navidrome" { sortKey = defaultSort; ascending = true }
+        }
+        let target = selection
+        if (target == "Recently Added" && !added) || (target == "Most Played" && !popular) {
+            choose("Navidrome"); return
+        }
+        if loadedSelection != target { tracks = []; position.topRow = nil }
+        message = ""
+        loading = true
+        defer { if !Task.isCancelled { loading = false } }
+        do {
+            let saved = await cache.snapshot(server)
+            try Task.checkCancellation()
+            if let saved { playlists = saved.lists }
+            if !force && (saved != nil || target == "Queue" || target == "Downloads" || target == "Radio") {
+                try await displayCached(target,server)
+            }
+            let expired = interval > 0 && (saved.map { Date().timeIntervalSince($0.saved) } ?? 0) >= Double(interval*60)
+            let local = ["Queue","Downloads","Radio"].contains(target)
+            guard force || expired || (saved == nil && !local) else { return }
+            let fresh = try await cache.update(server)
+            try Task.checkCancellation()
+            playlists = fresh.lists
+            try await displayCached(target,server)
+        } catch {
+            guard !Task.isCancelled else { return }
+            message = error.localizedDescription
+            if !tracks.isEmpty || target == "Queue" || (target == "Radio" && !stations.isEmpty) {
+                player.issue = "Library refresh failed. " + message
+            }
+        }
+    }
+
+    private func displayCached(_ target:String,_ server:Server) async throws {
+        let cache = server.catalogue
+        let lists = (try? await cache.lists(server)) ?? playlists
+        try Task.checkCancellation()
+        playlists = lists
+        if target.hasPrefix("list:"), !lists.contains(where:{ "list:"+$0.id == target }) {
+            choose("Navidrome")
+            return
+        }
+        switch target {
+        case "Radio":
+            let result = try await cache.stations(server)
+            try Task.checkCancellation()
+            stations = result
+        case "Queue": break
+        case "Downloads":
+            let media = media
+            let files = await Task.detached { media.permanentSongs(server) }.value
+            try Task.checkCancellation()
+            tracks = files
+        default:
+            let rows = try await cache.rows(target,server:server,plays:Array(player.sessionPlays.values))
+            try Task.checkCancellation()
+            tracks = rows
+        }
+        loadedSelection = target
     }
 }

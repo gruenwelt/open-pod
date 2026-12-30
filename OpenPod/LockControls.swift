@@ -89,7 +89,7 @@ import AVFoundation
             info[MPMediaItemPropertyPlaybackDuration] = player.duration
             info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = player.seconds
         }
-        let missingArt = player.radio || player.artwork == nil
+        let missingArt = player.artwork == nil
         if let image = missingArt ? meterPreview : player.artwork {
             if #available(iOS 26.0,*), missingArt, player.playing, !UIAccessibility.isReduceMotionEnabled,
                MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys.contains(MPNowPlayingInfoProperty1x1AnimatedArtwork),
