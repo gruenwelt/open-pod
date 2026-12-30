@@ -852,6 +852,8 @@ struct Deck: View {
     @AppStorage("wheelTint") private var wheelTint = 0
     @ObservedObject var player: Player
     @AppStorage("appearance") private var appearance = PodTheme.system
+    @AppStorage("demoChoice") private var demoChoice = ""
+    @AppStorage("serverDisconnected") private var disconnected = false
     @AppStorage("welcomeComplete") private var welcomed = false
     @Environment(\.colorScheme) private var scheme
     private var dark:Bool { scheme == .dark }
@@ -913,6 +915,20 @@ struct Deck: View {
                         demoTour = false
                     }
                 }
+            } else if server == nil && demoChoice.isEmpty && !disconnected {
+                ScrollView {
+                    VStack(spacing:18) {
+                        Image(systemName:"music.note.list").font(.largeTitle).foregroundStyle(.purple)
+                        Text("Choose your library").font(.title.bold())
+                        Text("Demo privacy notice")
+                            .foregroundStyle(.secondary)
+                        Button("Connect to demo server") { startDemoLibrary() }
+                            .buttonStyle(.borderedProminent)
+                        Button("Use my Navidrome server") { demoChoice = "skip"; signingIn = true }
+                        Button("No thanks") { demoChoice = "skip" }
+                        Text("You can connect later in Settings.").font(.footnote).foregroundStyle(.secondary)
+                    }.multilineTextAlignment(.center).padding(24).frame(maxWidth:420)
+                }.frame(maxWidth:.infinity).background(Color(uiColor:.systemGroupedBackground))
             } else {
             GeometryReader { bounds in
                 let safe = bounds.safeAreaInsets
@@ -1031,7 +1047,7 @@ struct Deck: View {
             Text(request.dialogTitle + "\n" + request.message)
         }
         .sheet(isPresented:$preferences,onDismiss:{ prefsRevision += 1 }) {
-            Preferences(player:player,s:server,connect:{ signingIn = true },disconnect:{ openItem("Disconnect") },showDemo:{ if player.playing { player.toggle() }; demoTour = true })
+            Preferences(player:player,s:server,connectDemo:{ startDemoLibrary() },connect:{ signingIn = true },disconnect:{ openItem("Disconnect") },showDemo:{ if player.playing { player.toggle() }; demoTour = true })
         }
         .onChange(of:signingIn) { _,open in
             loginError = ""
@@ -1175,6 +1191,18 @@ struct Deck: View {
         if address != Server.demo.address || user != Server.demo.user { password = "" }
     }
 
+    private func startDemoLibrary() {
+        guard server == nil else { return }
+        disconnected = false
+        demoChoice = "allow"
+        let sample = Server.demo
+        offline = false
+        player.librarySource = sample
+        server = sample
+        pages = [pages[0]]
+        preferences = false
+        signingIn = false
+    }
     func connectServer() {
         loginError = ""; busy = true
         Task {

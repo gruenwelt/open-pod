@@ -270,7 +270,6 @@
 "Test connection" = "Тестувати підключення";
 "Test haptics" = "Тестувати тактильні відчуття";
 "Theme" = "Тема";
-"Demo privacy notice" = "Навчання працює без інтернету. Якщо ви не зберігали сервер і не від’єднувалися, програвач відкриє онлайн-демо. Пошук і зміни в демо залишаються на пристрої. Після переходу на власний сервер запити до демо припиняються.";
 "This device does not support haptics." = "Цей пристрій не підтримує тактильні відчуття.";
 "Time" = "Час";
 "Title" = "Назва";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "Натисніть серце поруч із піснею або станцією.";
 "Radio visualizer" = "Візуалізація радіо";
 "Song visualizer instead of artwork" = "Візуалізація замість обкладинки";
+"Choose your library" = "Виберіть медіатеку";
+"Connect to demo server" = "Підключити демосервер";
+"Use my Navidrome server" = "Мій сервер Navidrome";
+"No thanks" = "Ні, дякую";
+"You can connect later in Settings." = "Ви можете підключитися пізніше в налаштуваннях.";
+"Demo privacy notice" = "Огляд працює без мережі. Для музики й радіо в деморежимі використовується open-pod.de. Хостинг може записувати запити та IP-адреси.";

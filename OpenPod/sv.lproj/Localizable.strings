@@ -270,7 +270,6 @@
 "Test connection" = "Testa anslutning";
 "Test haptics" = "Testa haptik";
 "Theme" = "Tema";
-"Demo privacy notice" = "Guiden fungerar offline. Om du inte har sparat en server eller kopplat från startar spelaren med onlinedemon. Sökningar och ändringar i demon stannar på enheten. När du byter till din server upphör demoanropen.";
 "This device does not support haptics." = "Denna enhet stöder inte haptik.";
 "Time" = "Tid";
 "Title" = "Titel";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "Tryck på hjärtat bredvid en låt eller station.";
 "Radio visualizer" = "Radiovisualisering";
 "Song visualizer instead of artwork" = "Visualisering i stället för omslag";
+"Choose your library" = "Välj bibliotek";
+"Connect to demo server" = "Anslut till demoservern";
+"Use my Navidrome server" = "Använd min Navidrome-server";
+"No thanks" = "Nej tack";
+"You can connect later in Settings." = "Du kan ansluta senare i Inställningar.";
+"Demo privacy notice" = "Guiden fungerar offline. Den valfria demon använder open-pod.de för musik och radio. Värden kan logga förfrågningar och IP-adresser.";

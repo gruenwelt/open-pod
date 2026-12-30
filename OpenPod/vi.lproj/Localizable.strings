@@ -270,7 +270,6 @@
 "Test connection" = "Kiểm tra kết nối";
 "Test haptics" = "Kiểm tra cảm ứng rung";
 "Theme" = "Giao diện";
-"Demo privacy notice" = "Hướng dẫn hoạt động ngoại tuyến. Trình phát mở bản demo trực tuyến trừ khi bạn đã lưu máy chủ hoặc ngắt kết nối. Tìm kiếm và chỉnh sửa trong bản demo chỉ lưu trên thiết bị. Khi bạn chuyển sang máy chủ riêng, các yêu cầu đến máy chủ demo sẽ dừng.";
 "This device does not support haptics." = "Thiết bị này không hỗ trợ cảm ứng rung.";
 "Time" = "Thời gian";
 "Title" = "Title";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "Chạm vào trái tim cạnh bài hát hoặc đài.";
 "Radio visualizer" = "Hiệu ứng đài phát thanh";
 "Song visualizer instead of artwork" = "Hiệu ứng thay cho ảnh bìa";
+"Choose your library" = "Chọn thư viện";
+"Connect to demo server" = "Kết nối máy chủ dùng thử";
+"Use my Navidrome server" = "Dùng máy chủ Navidrome của tôi";
+"No thanks" = "Không, cảm ơn";
+"You can connect later in Settings." = "Bạn có thể kết nối sau trong Cài đặt.";
+"Demo privacy notice" = "Phần hướng dẫn chạy ngoại tuyến. Bản dùng thử tùy chọn dùng open-pod.de cho nhạc và radio. Máy chủ có thể ghi lại yêu cầu và địa chỉ IP.";

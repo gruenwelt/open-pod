@@ -270,7 +270,6 @@
 "Test connection" = "Uji sambungan";
 "Test haptics" = "Uji haptik";
 "Theme" = "Tema";
-"Demo privacy notice" = "Panduan berfungsi di luar talian. Pemain menggunakan demo dalam talian melainkan anda telah menyimpan pelayan atau memutuskan sambungan. Carian dan suntingan demo kekal pada peranti ini. Permintaan demo berhenti apabila anda beralih ke pelayan sendiri.";
 "This device does not support haptics." = "Peranti ini tidak menyokong haptik.";
 "Time" = "Masa";
 "Title" = "Tajuk";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "Ketik hati di sebelah lagu atau stesen.";
 "Radio visualizer" = "Visualisasi radio";
 "Song visualizer instead of artwork" = "Visualisasi lagu menggantikan kulit album";
+"Choose your library" = "Pilih pustaka";
+"Connect to demo server" = "Sambung ke pelayan demo";
+"Use my Navidrome server" = "Gunakan pelayan Navidrome saya";
+"No thanks" = "Tidak, terima kasih";
+"You can connect later in Settings." = "Anda boleh menyambung kemudian dalam Tetapan.";
+"Demo privacy notice" = "Panduan berfungsi di luar talian. Demo pilihan menggunakan open-pod.de untuk muzik dan radio. Hos mungkin merekodkan permintaan dan alamat IP.";

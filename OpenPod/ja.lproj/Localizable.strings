@@ -270,7 +270,6 @@
 "Test connection" = "接続を確認";
 "Test haptics" = "ハプティクステスト";
 "Theme" = "テーマ";
-"Demo privacy notice" = "ガイドはオフラインで動作します。サーバーを保存した場合や接続を解除した場合を除き、プレーヤーはオンラインデモで起動します。デモの検索と編集は端末内だけで処理されます。自分のサーバーに切り替えるとデモへの通信は停止します。";
 "This device does not support haptics." = "このデバイスはハプティクスをサポートしていません。";
 "Time" = "時間";
 "Title" = "タイトル";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "曲や放送局の横のハートをタップしてください。";
 "Radio visualizer" = "ラジオのビジュアライザ";
 "Song visualizer instead of artwork" = "アートワークの代わりにビジュアライザを表示";
+"Choose your library" = "ライブラリを選択";
+"Connect to demo server" = "デモサーバに接続";
+"Use my Navidrome server" = "自分のNavidromeサーバを使う";
+"No thanks" = "今はしない";
+"You can connect later in Settings." = "あとで設定から接続できます。";
+"Demo privacy notice" = "ガイドはオフラインです。任意のデモでは音楽とラジオに open-pod.de を使います。ホストがリクエストとIPアドレスを記録する場合があります。";

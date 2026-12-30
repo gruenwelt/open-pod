@@ -8,7 +8,7 @@ import XCTest
         add(photo)
     }
     func testChannel(){
-        app.launchArguments=["-welcomeComplete","YES","-appearance","Light","-AppleLanguages","(en)"]
+        app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-appearance","Light","-AppleLanguages","(en)"]
         app.launch()
         XCTAssertTrue(app.buttons["Browse"].waitForExistence(timeout:8))
         for name in ["Previous","Next","Play or pause","AirPlay"]{

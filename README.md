@@ -18,7 +18,7 @@ Open `OpenPod.xcodeproj` in Xcode and run the OpenPod scheme on an iPhone simula
 
 The first launch offers a guided offline click wheel demo. Tap Skip or Done to finish or replay it from Settings → Support → Show demo. The preview does not use your personal library or credentials.
 
-After the tour, the native player uses a public demo login unless you have a saved server or explicitly disconnected. Try **Radio → Open Pod Radio** to hear the live stream. The demo server is read-only. Search terms, playlists, ratings and favorites stay on your device. Temporary demo edits reset when the session ends.
+After the offline tour, choose the online demo, your own server or No thanks. A saved connection takes priority. Try **Radio → Open Pod Radio** to hear the live stream. The demo server is read-only. Search terms, playlists, ratings and favorites stay on your device. Temporary demo edits reset when the session ends.
 
 Choose **Settings → Change server** to connect to Navidrome with your server URL, username and password. Include any base path in the URL. Use HTTPS with a trusted certificate. Plain HTTP is supported for private IPv4 addresses and local hosts on trusted networks. Use HTTPS for internet radio. Plain HTTP is unencrypted and can be blocked by iOS. Keep authentication tokens and signed URLs out of shared logs.
 

@@ -270,7 +270,6 @@
 "Test connection" = "Uji koneksi";
 "Test haptics" = "Uji haptik";
 "Theme" = "Tema";
-"Demo privacy notice" = "Panduan berfungsi offline. Jika Anda belum menyimpan server atau memutuskan koneksi, pemutar menggunakan demo online. Pencarian dan perubahan demo tetap di perangkat ini. Beralih ke server Anda menghentikan permintaan demo.";
 "This device does not support haptics." = "Peralatan ini tidak mendukung haptik.";
 "Time" = "Waktu";
 "Title" = "Judul";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "Ketuk hati di samping lagu atau stasiun.";
 "Radio visualizer" = "Visualisasi radio";
 "Song visualizer instead of artwork" = "Visualisasi lagu sebagai pengganti sampul";
+"Choose your library" = "Pilih pustaka";
+"Connect to demo server" = "Hubungkan ke server demo";
+"Use my Navidrome server" = "Gunakan server Navidrome saya";
+"No thanks" = "Tidak, terima kasih";
+"You can connect later in Settings." = "Anda dapat terhubung nanti di Pengaturan.";
+"Demo privacy notice" = "Panduan berjalan luring. Demo opsional menggunakan open-pod.de untuk musik dan radio. Penyedia dapat mencatat permintaan dan alamat IP.";

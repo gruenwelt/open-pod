@@ -6,7 +6,7 @@ On iPhone Duo, the wheel stays on the cover in either orientation. Unfold to see
 
 On first launch, watch the click wheel move through the sample library, select a song and adjust volume. The tour keeps the Arcade skin and red wheel on both devices. Tap **Skip** at any time or **Done** at the end. Replay it in Settings → Support → Show demo.
 
-New installs start with the shared demo library. Choose **Settings → Change server** to enter your own server address, username and password. Your saved login takes priority on future launches. **Disconnect** leaves the player signed out.
+Choose **Connect to demo server**, **Use my Navidrome server** or **No thanks** after the offline tour. If you decline, you can connect later in Settings. Choose **Settings → Server & library → Change server** to enter your own server address, username and password. Your saved login takes priority on future launches. **Disconnect** leaves the player signed out.
 
 Under **Settings → Library & gestures → Now playing**, enable the visualizer separately for radio or songs. By default radio shows a note and songs display their cover when available. Lyrics take priority. Bars use measured levels where available and a repeating pattern otherwise. Reduce Motion stops the animation.
 

@@ -270,7 +270,6 @@
 "Test connection" = "Tester la connexion";
 "Test haptics" = "Tester les haptiques";
 "Theme" = "Thème";
-"Demo privacy notice" = "La visite fonctionne hors ligne. Sans serveur enregistré, le lecteur démarre sur la démo en ligne, sauf après une déconnexion. Les recherches et modifications de la démo restent sur cet appareil. Passer à votre serveur arrête les requêtes de démo.";
 "This device does not support haptics." = "Ce dispositif ne supporte pas les haptiques.";
 "Time" = "Temps";
 "Title" = "Titre";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "Touchez le cœur à côté d’un morceau ou d’une station.";
 "Radio visualizer" = "Visualiseur radio";
 "Song visualizer instead of artwork" = "Visualiseur à la place de la pochette";
+"Choose your library" = "Choisir une bibliothèque";
+"Connect to demo server" = "Connexion au serveur de démo";
+"Use my Navidrome server" = "Utiliser mon serveur Navidrome";
+"No thanks" = "Non merci";
+"You can connect later in Settings." = "Vous pourrez vous connecter dans Réglages.";
+"Demo privacy notice" = "La visite est hors ligne. La démo facultative utilise open-pod.de pour la musique et la radio. L’hébergeur peut consigner les requêtes et adresses IP.";

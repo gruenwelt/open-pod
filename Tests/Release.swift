@@ -1,4 +1,25 @@
 import XCTest
+@MainActor final class FirstLaunchUI:XCTestCase {
+    func testDeclineThenOptIn() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages","(en)"]
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        let finish = app.buttons["FinishGuide"]
+        XCTAssertTrue(finish.waitForExistence(timeout:12))
+        finish.tap()
+        XCTAssertTrue(app.buttons["No thanks"].waitForExistence(timeout:6))
+        app.buttons["No thanks"].tap()
+        app.buttons["Settings"].firstMatch.tap()
+        let connect = app.buttons["Connect to demo server"].firstMatch
+        XCTAssertTrue(connect.waitForExistence(timeout:6))
+        connect.tap()
+        XCTAssertTrue(app.buttons["Browse"].firstMatch.waitForExistence(timeout:6))
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Downloads"].firstMatch.waitForExistence(timeout:6))
+    }
+}
 @MainActor final class Release:XCTestCase {
     let app=XCUIApplication()
     func snap(_ name:String) {
@@ -8,7 +29,7 @@ import XCTest
         add(photo)
     }
     func testTourHolds() {
-        app.launchArguments=["-practiceWheel","-welcomeComplete","YES","-appearance","Light","-AppleLanguages","(en)"]
+        app.launchArguments=["-practiceWheel","-welcomeComplete","YES","-demoChoice","allow","-appearance","Light","-AppleLanguages","(en)"]
         app.launch()
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout:8))
         let start=Date()
@@ -19,7 +40,7 @@ import XCTest
         XCTAssertFalse(app.buttons["Demo unavailable. Try again."].exists)
     }
     func testTour() {
-        app.launchArguments=["-practiceWheel","-welcomeComplete","YES","-appearance","Light","-AppleLanguages","(en)"]
+        app.launchArguments=["-practiceWheel","-welcomeComplete","YES","-demoChoice","allow","-appearance","Light","-AppleLanguages","(en)"]
         app.launch()
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout:6))
         sleep(5)
@@ -37,7 +58,7 @@ import XCTest
         snap("Main")
     }
     func testEmptyDownloads() {
-        app.launchArguments=["-welcomeComplete","YES","-AppleLanguages","(en)"]
+        app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)"]
         app.launch()
         XCUIDevice.shared.orientation = .portrait
         guard app.buttons["Browse"].waitForExistence(timeout:20) else { snap("NoBrowse"); XCTFail("No Browse"); return }
@@ -59,7 +80,7 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
     }
     func testSettingsScrolling() {
-        app.launchArguments = ["-welcomeComplete","YES","-AppleLanguages","(en)"]
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)"]
         app.launch()
         XCUIDevice.shared.orientation = .portrait
         let settings = app.buttons["Settings"]
@@ -79,7 +100,7 @@ import XCTest
     }
 
     func testVisualizerSettings(){
-        app.launchArguments=["-welcomeComplete","YES","-appearance","Dark","-AppleLanguages","(en)"]
+        app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-appearance","Dark","-AppleLanguages","(en)"]
         app.launch()
         XCUIDevice.shared.orientation = .portrait
         guard app.buttons["Settings"].waitForExistence(timeout:12) else {snap("NoSettings"); XCTFail();return}
@@ -103,7 +124,7 @@ import XCTest
         song.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
     }
     func testLandscapeLibraryReturn() {
-        app.launchArguments = ["-welcomeComplete","YES","-AppleLanguages","(en)","-interval","0"]
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-interval","0"]
         app.launch()
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -129,7 +150,7 @@ import XCTest
     func testStore(){ playback(meter:true) }
     func testStaticRadio(){ playback(meter:false) }
     private func playback(meter:Bool){
-        app.launchArguments=["-welcomeComplete","YES","-radioMeter",meter ? "YES":"NO","-songMeter",meter ? "YES":"NO","-appearance",meter ? "Dark":"Light","-AppleLanguages","(en)"]
+        app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-radioMeter",meter ? "YES":"NO","-songMeter",meter ? "YES":"NO","-appearance",meter ? "Dark":"Light","-AppleLanguages","(en)"]
         app.launch()
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout:7))
@@ -179,7 +200,7 @@ import XCTest
     let app=XCUIApplication()
     func testPlaybackAndExport() {
         continueAfterFailure = false
-        app.launchArguments=["-localPlayback","NO","-welcomeComplete","YES","-AppleLanguages","(en)"]
+        app.launchArguments=["-localPlayback","NO","-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)"]
         app.launch()
         let settings = app.buttons["Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout:12))
@@ -212,7 +233,7 @@ import XCTest
     let app=XCUIApplication()
     func testSettingsPages() {
         continueAfterFailure=false
-        app.launchArguments=["-localPlayback","NO","-welcomeComplete","YES","-AppleLanguages","(en)"]
+        app.launchArguments=["-localPlayback","NO","-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)"]
         app.launch()
         let settings=app.buttons["Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout:10))
@@ -237,7 +258,7 @@ import XCTest
     func testDemoRadio() {
         continueAfterFailure=false
         let app=XCUIApplication()
-        app.launchArguments=["-welcomeComplete","YES","-AppleLanguages","(en)"]
+        app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)"]
         app.launch()
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.buttons["Radio"].waitForExistence(timeout:8))
@@ -271,7 +292,7 @@ import XCTest
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        app.launchArguments = ["-welcomeComplete","YES","-localPlayback","NO","-AppleLanguages","(en)"]
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-localPlayback","NO","-AppleLanguages","(en)"]
         app.launch()
         XCUIDevice.shared.orientation = .portrait
     }

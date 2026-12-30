@@ -270,7 +270,6 @@
 "Test connection" = "Test connection";
 "Test haptics" = "Test haptics";
 "Theme" = "Theme";
-"Demo privacy notice" = "The tour runs offline. The player starts on the online demo unless you saved a server or disconnected. Demo searches and edits stay on this device. Switching to your server stops demo requests.";
 "This device does not support haptics." = "This device does not support haptics.";
 "Time" = "Time";
 "Title" = "Title";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "Tap the heart beside a song or station to save it here.";
 "Radio visualizer" = "Radio visualizer";
 "Song visualizer instead of artwork" = "Song visualizer instead of artwork";
+"Choose your library" = "Choose your library";
+"Connect to demo server" = "Connect to demo server";
+"Use my Navidrome server" = "Use my Navidrome server";
+"No thanks" = "No thanks";
+"You can connect later in Settings." = "You can connect later in Settings.";
+"Demo privacy notice" = "The tour is offline. The optional demo uses open-pod.de for music and radio. The host may log requests and IP addresses.";

@@ -270,7 +270,6 @@
 "Test connection" = "اختبر الاتصال";
 "Test haptics" = "اختبار الاهتزازات";
 "Theme" = "المظهر";
-"Demo privacy notice" = "يعمل الشرح دون اتصال. يبدأ المشغل بالعرض التجريبي عبر الإنترنت ما لم تحفظ خادمًا أو تقطع الاتصال. تبقى عمليات البحث والتعديلات التجريبية على هذا الجهاز. يتوقف إرسال الطلبات التجريبية عند الانتقال إلى خادمك.";
 "This device does not support haptics." = "لا يدعم هذا الجهاز الاهتزازات.";
 "Time" = "المدة";
 "Title" = "العنوان";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "اضغط على القلب بجانب الأغنية أو المحطة.";
 "Radio visualizer" = "المؤثرات المرئية للراديو";
 "Song visualizer instead of artwork" = "عرض المؤثرات المرئية بدلاً من غلاف الألبوم";
+"Choose your library" = "اختر مكتبتك";
+"Connect to demo server" = "الاتصال بالخادم التجريبي";
+"Use my Navidrome server" = "استخدام خادم Navidrome الخاص بي";
+"No thanks" = "لا شكرًا";
+"You can connect later in Settings." = "يمكنك الاتصال لاحقًا من الإعدادات.";
+"Demo privacy notice" = "تعمل الجولة دون اتصال. يستخدم العرض الاختياري open-pod.de للموسيقى والراديو. قد يسجل المضيف الطلبات وعناوين IP.";

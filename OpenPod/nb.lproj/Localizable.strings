@@ -270,7 +270,6 @@
 "Test connection" = "Test kobling";
 "Test haptics" = "Test taktiler";
 "Theme" = "Tema";
-"Demo privacy notice" = "Veiledningen virker uten nett. Hvis du ikke har lagret en server eller koblet fra, starter spilleren med nettdemoen. Søk og endringer i demoen blir på enheten. Når du bytter til din server, stopper demoforespørslene.";
 "This device does not support haptics." = "Dette enheten støtter ikke taktiler.";
 "Time" = "Tid";
 "Title" = "Tittel";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "Trykk på hjertet ved en sang eller stasjon.";
 "Radio visualizer" = "Radiovisualisering";
 "Song visualizer instead of artwork" = "Visualisering i stedet for albumomslag";
+"Choose your library" = "Velg bibliotek";
+"Connect to demo server" = "Koble til demoserveren";
+"Use my Navidrome server" = "Bruk min Navidrome-server";
+"No thanks" = "Nei takk";
+"You can connect later in Settings." = "Du kan koble til senere i Innstillinger.";
+"Demo privacy notice" = "Veiledningen er frakoblet. Den valgfrie demoen bruker open-pod.de for musikk og radio. Verten kan logge forespørsler og IP-adresser.";

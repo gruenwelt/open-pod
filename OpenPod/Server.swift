@@ -292,7 +292,8 @@ enum Vault {
         query[kSecReturnData as String] = true
         let status = SecItemCopyMatching(query as CFDictionary,&item)
         // A locked Keychain is not a new install. Respect an explicit Disconnect.
-        if status == errSecItemNotFound && !UserDefaults.standard.bool(forKey:"serverDisconnected") {
+        if status == errSecItemNotFound, UserDefaults.standard.string(forKey:"demoChoice") == "allow",
+           !UserDefaults.standard.bool(forKey:"serverDisconnected") {
             return .demo
         }
         guard status == errSecSuccess, let data = item as? Data else { return nil }
@@ -303,6 +304,7 @@ enum Vault {
         if status != errSecSuccess && status != errSecItemNotFound {
             throw NSError(domain:NSOSStatusErrorDomain,code:Int(status))
         }
+        UserDefaults.standard.set("skip",forKey:"demoChoice")
         UserDefaults.standard.set(true,forKey:"serverDisconnected")
     }
     static func save(_ server: Server) throws {
@@ -318,6 +320,7 @@ enum Vault {
         guard status == errSecSuccess else {
             throw NSError(domain:NSOSStatusErrorDomain,code:Int(status))
         }
+        UserDefaults.standard.set(server.isDemo ? "allow" : "skip",forKey:"demoChoice")
         UserDefaults.standard.removeObject(forKey:"serverDisconnected")
     }
 }

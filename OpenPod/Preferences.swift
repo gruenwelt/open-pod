@@ -22,7 +22,7 @@ struct Preferences: View {
         ]).receive(on:DispatchQueue.main).eraseToAnyPublisher()
     }
     let s:Server?
-    let connect, disconnect, showDemo: () -> Void
+    let connectDemo, connect, disconnect, showDemo: () -> Void
     @Environment(\.dismiss) var dismiss
     private let transfers = Transfers.shared
     @State private var jobs = [Transfers.Job]()
@@ -141,7 +141,10 @@ struct Preferences: View {
                             .navigationTitle("Downloads").keepNavigationBarVisible() } label:{ Label("Downloads",systemImage:"arrow.down.circle") }
                     }
                 } else {
-                    Section("Server") { Button { dismiss(); connect() } label: { Label("Connect to Navidrome",systemImage:"server.rack") } }
+                    Section {
+                        Button { dismiss(); connect() } label: { Label("Connect to Navidrome",systemImage:"server.rack") }
+                        Button(action:connectDemo) { Label("Connect to demo server",systemImage:"music.note.list") }
+                    } header: { Text("Server") } footer: { Text("Demo privacy notice") }
                 }
                 Section("Listening") {
                     NavigationLink { SoundSettings(player:player) } label: { Label("Sound & transitions",systemImage:"slider.vertical.3") }

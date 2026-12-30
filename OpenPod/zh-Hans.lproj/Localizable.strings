@@ -270,7 +270,6 @@
 "Test connection" = "测试连接";
 "Test haptics" = "测试触感";
 "Theme" = "主题";
-"Demo privacy notice" = "使用指南可离线运行。如果未保存服务器且未主动断开连接，播放器会自动使用在线演示。演示中的搜索和编辑仅保留在本机。切换到自己的服务器后，演示请求会停止。";
 "This device does not support haptics." = "本设备不支持触觉反馈。";
 "Time" = "时间";
 "Title" = "标题";
@@ -316,3 +315,9 @@
 "Tap the heart beside a song or station to save it here." = "轻点歌曲或电台旁边的心形图标。";
 "Radio visualizer" = "电台可视化";
 "Song visualizer instead of artwork" = "用音乐可视化替代专辑封面";
+"Choose your library" = "选择资料库";
+"Connect to demo server" = "连接演示服务器";
+"Use my Navidrome server" = "使用我的 Navidrome 服务器";
+"No thanks" = "暂不连接";
+"You can connect later in Settings." = "稍后可在设置中连接。";
+"Demo privacy notice" = "导览可离线使用。可选的在线演示通过 open-pod.de 提供音乐和电台。服务商可能会记录请求和 IP 地址。";

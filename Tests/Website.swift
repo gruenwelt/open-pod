@@ -8,7 +8,7 @@ import XCTest
         add(photo)
     }
     func start(_ look:String){
-        app.launchArguments=["-welcomeComplete","YES","-appearance",look,"-AppleLanguages","(en)","-playerFinish","0"]
+        app.launchArguments=["-welcomeComplete","YES","-demoChoice","allow","-appearance",look,"-AppleLanguages","(en)","-playerFinish","0"]
         app.launch()
     }
     func testSiri(){
