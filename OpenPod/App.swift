@@ -511,6 +511,28 @@ final class DownloadLifecycle:NSObject,UIApplicationDelegate {
         index = 0
     }
     @Published var repeatQueue = false
+    enum RepeatMode:Int, CaseIterable {
+        case off, queue, song
+        var next:Self { switch self { case .off: .queue; case .queue: .song; case .song: .off } }
+        var symbol:String { self == .song ? "repeat.1" : "repeat" }
+        var title:String {
+            switch self {
+            case .off: NSLocalizedString("Off",comment:"")
+            case .queue: NSLocalizedString("Queue",comment:"")
+            case .song: NSLocalizedString("Song",comment:"")
+            }
+        }
+    }
+    var repeatMode:RepeatMode {
+        get { repeatOne ? .song : repeatQueue ? .queue : .off }
+        set {
+            repeatOne = newValue == .song
+            repeatQueue = newValue == .queue
+            prepareNext()
+            updateLockScreen()
+        }
+    }
+    func cycleRepeat() { repeatMode = repeatMode.next }
     @Published var sessionPlays = [String:Record]()
     @Published var playRevision = 0
     var recordedStart = false
@@ -818,12 +840,57 @@ struct Page {
     var stations = [Reply.Radio]()
     var cursor = 0
     var radioFolder: RadioFolder = .root
+    // Retain the full directory for navigating folders, and the exact displayed
+    // order for playback, including Recent and Favorites.
+    var playableStations = [Reply.Radio]()
+    private let editionLabels:[String:String]
+
+    init(title:String,rows:[Record],action:String,stations:[Reply.Radio] = [],cursor:Int = 0,
+         radioFolder:RadioFolder = .root,playableStations:[Reply.Radio] = []) {
+        self.title = title
+        self.rows = rows
+        self.action = action
+        self.stations = stations
+        self.cursor = cursor
+        self.radioFolder = radioFolder
+        self.playableStations = playableStations
+        editionLabels = action == "songs" ? Self.editions(rows) : [:]
+    }
+
+    private static func editions(_ songs:[Record]) -> [String:String] {
+        var labels = [String:String]()
+        let groups = Dictionary(grouping:songs) { [$0.label, $0.artist ?? ""] }
+        for group in groups.values where group.count > 1 {
+            var seen = Set<String>()
+            let tracks = group.filter { seen.insert($0.id).inserted }
+            guard tracks.count > 1 else { continue }
+            let versions = Dictionary(grouping:tracks) { song in
+                var parts = [song.album,song.artist].compactMap { $0 }.filter { !$0.isEmpty }
+                if let disc = song.discNumber, let number = song.track { parts.append("#\(disc).\(number)") }
+                else if let number = song.track { parts.append("#\(number)") }
+                if let duration = song.duration, duration.isFinite, (0...864000).contains(duration) {
+                    parts.append(String(format:"%d:%02d",Int(duration)/60,Int(duration)%60))
+                }
+                return parts.joined(separator:" · ")
+            }
+            for (name,items) in versions {
+                for (i,song) in items.enumerated() {
+                    labels[song.id] = items.count == 1 ? name : "\(i+1)/\(items.count) · \(name)"
+                }
+            }
+        }
+        return labels
+    }
+
+    func subtitle(_ row:Record) -> String? { editionLabels[row.id] ?? row.resultType ?? row.artist }
+
     static func radio(_ stations:[Reply.Radio],folder:RadioFolder = .root,favorites:Set<String> = [],recent:[String] = [],showAll:Bool = false) -> Page {
         let folders = folder == .root ? RadioFolder.folders(stations,recent:recent,showAll:showAll).map { Record(id:$0.id,name:$0.title) } : []
-        let entries = folder.stations(in:stations,favorites:favorites,recent:recent,showAll:showAll).map {
+        let visible = folder.stations(in:stations,favorites:favorites,recent:recent,showAll:showAll)
+        let entries = visible.map {
             Record(id:$0.id,name:$0.displayName,artist:$0.tagLine.isEmpty ? nil : $0.tagLine,coverArt:$0.coverArt)
         }
-        return Page(title:folder.title,rows:folders+(folder == .root ? [Record(id:"radio:saved",name:"Saved Songs")] : [])+entries,action:"radio",stations:stations,radioFolder:folder)
+        return Page(title:folder.title,rows:folders+(folder == .root ? [Record(id:"radio:saved",name:"Saved Songs")] : [])+entries,action:"radio",stations:stations,radioFolder:folder,playableStations:visible)
     }
 }
 // Read the cover's own window, even while a CarPlay scene is connected.
@@ -1386,7 +1453,11 @@ struct Deck: View {
                                                 } else {
                                                     Text(now).font(.caption)
                                                 }
-                                            } else if let artist = item.resultType ?? item.artist { Text(artist).font(.caption) }
+                                            } else if let detail = page.subtitle(item) {
+                                                if i == page.cursor && page.action == "songs" {
+                                                    MovingLabel(value:detail,size:12,leading:true)
+                                                } else { Text(detail).font(.caption) }
+                                            }
                                         }.lineLimit(1).frame(maxWidth:.infinity,alignment:.leading)
                                         if item.starred != nil && (page.action == "songs" || item.resultType == "Song") {
                                             Image(systemName:"heart.fill").font(.caption).accessibilityLabel("Favorite")
@@ -1496,6 +1567,7 @@ struct Deck: View {
         }
         guard page.rows.indices.contains(page.cursor) else { return "" }
         let item = page.rows[page.cursor]
+        if page.action == "songs", let detail = page.subtitle(item) { return item.label + ", " + detail }
         return page.action == "menu" ? NSLocalizedString(item.label,comment:"") : item.label
     }
 
@@ -1538,8 +1610,8 @@ struct Deck: View {
                 pages.append(Page.radio(page.stations,folder:folder,favorites:radioFavorites.ids,recent:stationHistory,showAll:showAllRadio))
                 return
             }
-            guard let server,let station=page.stations.first(where:{$0.id==row.id}) else { return }
-            do { try player.station(station,server,list:page.stations); now() }
+            guard let server,let station=page.playableStations.first(where:{$0.id==row.id}) else { return }
+            do { try player.station(station,server,list:page.playableStations); now() }
             catch { player.issue = error.localizedDescription }
         case "menu": openItem(row.label)
         case "artists": fetch("getArtist",row.label,["id":row.id])
@@ -1657,7 +1729,7 @@ struct Deck: View {
             case "Downloads":
                 guard let server else { return }
                 let files = Media.shared.permanentSongs(server)
-                if files.isEmpty { player.reportIssue("Press and hold a song in the library, then choose Download locally.",title:"No downloads yet",icon:"arrow.down.circle") }
+                if files.isEmpty { player.reportIssue("Press and hold a song in the library, then choose Download original.",title:"No downloads yet",icon:"arrow.down.circle") }
                 else { pages.append(Page(title:item,rows:files,action:"songs")) }
             case "Artists": fetch("getArtists",item)
             case "Genres": fetch("getGenres",item)

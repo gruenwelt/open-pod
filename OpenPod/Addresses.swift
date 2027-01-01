@@ -115,7 +115,7 @@ struct AccountList:View {
                     }
                 }
                 if !issue.isEmpty { Text(issue) }
-            } footer: { Text("Saved logins stay in this device’s Keychain until forgotten, even after disconnecting. Switch under Change server → Saved accounts. Use Server addresses for another route to this same library.") }
+            } footer: { Text("Saved logins stay in this device’s Keychain until forgotten, even after disconnecting. Use Server addresses for another route to this same library.") }
         }.navigationTitle("Saved accounts").keepNavigationBarVisible()
     }
 }

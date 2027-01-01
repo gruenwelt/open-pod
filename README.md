@@ -20,7 +20,7 @@ The first launch offers a guided offline click wheel demo. Tap Skip or Done to f
 
 Choose **Virtual demo server**, **Connect your own server** or **No thanks**. The virtual library includes three original songs. **Radio → Open Pod Radio** plays the same recordings as a sample station. Demo edits last for the current session.
 
-Choose **Settings → Change server** to connect to Navidrome with your server URL, username and password. Include any base path in the URL. Use HTTPS with a trusted certificate. Plain HTTP is supported for private IPv4 addresses and local hosts on trusted networks. Use HTTPS for internet radio. Plain HTTP is unencrypted and can be blocked by iOS. Keep authentication tokens and signed URLs out of shared logs.
+Choose **Settings → Connect your own server** in the demo or after disconnecting. When connected, use **Settings → Server & library → Connect your own server** to connect to Navidrome with your server URL, username and password. Include any base path in the URL. Use HTTPS with a trusted certificate. Plain HTTP is supported for private IPv4 addresses and local hosts on trusted networks. Use HTTPS for internet radio. Plain HTTP is unencrypted and can be blocked by iOS. Keep authentication tokens and signed URLs out of shared logs.
 
 Turn the wheel to scroll. Press the center to select or MENU to go back. On Now playing the wheel adjusts playback volume. Hold a song on either screen for Track tools. Browse → Downloads shows local copies. Settings → Disconnect removes your saved login.
 

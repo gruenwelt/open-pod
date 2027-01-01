@@ -599,3 +599,36 @@ extension Release {
         }
     }
 }
+
+@MainActor final class SleepTimerUI:XCTestCase {
+    func testScheduleAndCancelAfterRepeat() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)"]
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        app.buttons["Settings"].firstMatch.tap()
+        app.staticTexts["Audio & playback"].firstMatch.tap()
+        let repeatButton = app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Repeat,'")).firstMatch
+        for value in ["Song","Off"] {
+            repeatButton.tap()
+            app.buttons[value].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Repeat, " + value].waitForExistence(timeout:4))
+        }
+        let sleep = app.buttons["Sleep timer"].firstMatch
+        sleep.tap()
+        let duration = app.buttons["SleepMinutes.15"].firstMatch
+        XCTAssertTrue(duration.waitForExistence(timeout:5))
+        duration.tap()
+        XCTAssertTrue(duration.waitForNonExistence(timeout:5))
+        sleep.tap()
+        let cancel = app.buttons["Cancel timer"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout:5))
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout:5))
+        sleep.tap()
+        XCTAssertTrue(duration.waitForExistence(timeout:5))
+        XCTAssertFalse(cancel.exists)
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+}

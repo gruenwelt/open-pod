@@ -107,7 +107,7 @@ enum LibraryLayout:String {
     static func recentTracks(_ songs:[Record],history:[Record]) -> (played:[Record],added:[Record]) {
         let allowed = Set(songs.map(\.id))
         let played = Server.orderedSongs(history.filter { allowed.contains($0.id) } + songs,played:true)
-        return (Array(played.prefix(24)), Array(Server.orderedSongs(songs,played:false).prefix(24)))
+        return (Array(played.prefix(24)), Server.recentlyAdded(songs))
     }
     static func discovery(_ songs:[Record],seed:UUID) -> (albums:[Record],artists:[Record]) {
         var albums = [(rank:Int,song:Record)]()
@@ -228,7 +228,7 @@ struct InsideLibrary: View {
         searching = false
         showShelves = home
         artist = ""; album = ""; query = ""
-        if name == "Favourite Radio" {
+        if name == "Favorite radio" {
             choose("Radio")
             radioFolder = .favorites
         } else {
@@ -273,8 +273,8 @@ struct InsideLibrary: View {
                 Menu {
                     Button("Refresh") { forceRefresh() }
                     Button("Play Queue") { openSource("Queue") }
-                    Button("Favourite Songs") { openSource("Favorites") }
-                Button("Favourite Radio") { openSource("Favourite Radio") }
+                    Button("Favorite songs") { openSource("Favorites") }
+                Button("Favorite radio") { openSource("Favorite radio") }
                 } label:{ Image(systemName:"ellipsis.circle").frame(width:44,height:44) }.accessibilityLabel("Library tools")
             }
             Button(action:preferences) { Image(systemName:"gearshape").frame(width:44,height:44).contentShape(Rectangle()) }.accessibilityLabel("Settings")
@@ -309,9 +309,12 @@ struct InsideLibrary: View {
             Menu {
                 Button("Refresh") { forceRefresh() }
                 Button { player.setShuffle(!player.shuffle) } label:{ Label("Shuffle",systemImage:player.shuffle ? "checkmark":"shuffle") }
-                Button { if player.repeatOne { player.repeatOne=false;player.prepareNext() } else { player.repeatQueue.toggle() } } label:{ Label("Repeat queue",systemImage:player.repeatQueue ? "checkmark":"repeat") }
-                Button("Favourite Songs") { openSource("Favorites") }
-                Button("Favourite Radio") { openSource("Favourite Radio") }
+                Button(action:player.cycleRepeat) {
+                    Label(NSLocalizedString("Repeat",comment:"") + " · " + player.repeatMode.title,
+                          systemImage:player.repeatMode == .off ? "repeat" : "checkmark")
+                }
+                Button("Favorite songs") { openSource("Favorites") }
+                Button("Favorite radio") { openSource("Favorite radio") }
             } label:{ Image(systemName:"ellipsis.circle").frame(width:44,height:44) }.accessibilityLabel("Playback")
         }.padding(.horizontal,10).padding(.vertical,6)
             .background(.regularMaterial,in:RoundedRectangle(cornerRadius:21))
@@ -641,7 +644,7 @@ struct InsideLibrary: View {
     }
 
     func source(_ key:String,_ name:String,_ icon:String,_ color:Color) -> some View {
-        let selected = layout == .contemporary && selection == "Radio" && radioFolder == .favorites ? key == "Favourite Radio" : key == selection
+        let selected = layout == .contemporary && selection == "Radio" && radioFolder == .favorites ? key == "Favorite radio" : key == selection
         return Button { if layout == .contemporary { openSource(key) } else { choose(key) } } label:{
             HStack(spacing:7) {
                 if let server, let list = playlists.first(where:{ "list:"+$0.id == key }), list.coverArt != nil {
@@ -672,9 +675,9 @@ struct InsideLibrary: View {
                             .accessibilityLabel("New playlist").disabled(savingList)
                     }.padding(.leading,8)
                     if added { source("Recently Added","Recently Added","sparkles",.orange) }
-                    source("Favorites",layout == .contemporary ? "Favourite Songs":"Favorites","heart.fill",.pink)
+                    source("Favorites",layout == .contemporary ? "Favorite songs":"Favorites","heart.fill",.pink)
                     if layout == .contemporary {
-                        source("Favourite Radio","Favourite Radio","antenna.radiowaves.left.and.right",.pink)
+                        source("Favorite radio","Favorite radio","antenna.radiowaves.left.and.right",.pink)
                     }
                     if recent { source("Recently Played","Recently Played","clock.arrow.circlepath",.green) }
                     if popular { source("Most Played","Most Played","chart.bar.fill",.purple) }
@@ -822,7 +825,7 @@ struct InsideLibrary: View {
                     HStack {
                         if radioFolder != .root {
                             Button { radioFolder = .root;query="" } label:{ Label("Radio",systemImage:"chevron.left").frame(minWidth:44,minHeight:44).contentShape(Rectangle()) }
-                            Spacer();Text(layout == .contemporary && radioFolder == .favorites ? NSLocalizedString("Favourite Radio",comment:"") : radioFolder.title);Spacer()
+                            Spacer();Text(layout == .contemporary && radioFolder == .favorites ? NSLocalizedString("Favorite radio",comment:"") : radioFolder.title);Spacer()
                         } else { Text("Radio"); Spacer() }
                         if radioBrowserEnabled && !offlineLibrary && server?.isDemo == false {
                             Button { discover=true } label:{ Image(systemName:"globe").frame(width:44,height:44).contentShape(Rectangle()) }.accessibilityLabel("Discover stations")
@@ -851,7 +854,7 @@ struct InsideLibrary: View {
                                                 if folder == .recent { Image(systemName:"clock") }
                                                 else if folder == .favorites { Image(systemName:"heart.fill").foregroundStyle(.pink) }
                                                 else { Image(systemName:"globe") }
-                                                Text(layout == .contemporary && folder == .favorites ? NSLocalizedString("Favourite Radio",comment:"") : folder.title)
+                                                Text(layout == .contemporary && folder == .favorites ? NSLocalizedString("Favorite radio",comment:"") : folder.title)
                                                 Spacer()
                                                 Image(systemName:"chevron.right")
                                             }
@@ -915,7 +918,7 @@ struct InsideLibrary: View {
                 let added = selection == "Recently Added"
                 VStack(spacing:8) {
                     Label(LocalizedStringKey(downloads ? "No downloads yet" : queue ? "Your queue is empty" : added ? "No new songs" : "Nothing played yet"),systemImage:downloads ? "arrow.down.circle" : queue ? "music.note.list" : "clock").font(.headline)
-                    Text(LocalizedStringKey(downloads ? "Press and hold a song in the library, then choose Download locally." : queue ? "Play a song or add one to the queue." : added ? "Add songs to your Navidrome library." : "Play songs to build your listening history.")).font(.subheadline)
+                    Text(LocalizedStringKey(downloads ? "Press and hold a song in the library, then choose Download original." : queue ? "Play a song or add one to the queue." : added ? "Add songs to your Navidrome library." : "Play songs to build your listening history.")).font(.subheadline)
                 }.multilineTextAlignment(.center).padding(.horizontal,12).frame(width:g.size.width,height:g.size.height).background(paper).border(edge)
             } else if server == nil || (!loading && tracks.isEmpty && selection != "Queue") {
                 VStack(spacing:14) {
@@ -924,7 +927,7 @@ struct InsideLibrary: View {
                     Button {
                         if server == nil { connect() } else { forceRefresh() }
                     } label: {
-                        Text(LocalizedStringKey(server == nil ? "Connect to Navidrome":"Refresh"))
+                        Text(LocalizedStringKey(server == nil ? "Connect your own server":"Refresh"))
                             .padding(.horizontal,15).frame(minHeight:44).background(chrome,in:Capsule()).overlay(Capsule().stroke(edge))
                     }
                 }.multilineTextAlignment(.center).padding().frame(width:g.size.width,height:g.size.height).background(paper).border(edge)
@@ -1009,7 +1012,7 @@ struct InsideLibrary: View {
                 Button { radioFolder=folder;query="" } label:{
                     HStack {
                         Image(systemName:folder == .recent ? "clock":"heart.fill").foregroundStyle(folder == .recent ? blue : Color.pink)
-                        Text(layout == .contemporary && folder == .favorites ? NSLocalizedString("Favourite Radio",comment:"") : folder.title)
+                        Text(layout == .contemporary && folder == .favorites ? NSLocalizedString("Favorite radio",comment:"") : folder.title)
                         Spacer()
                         Image(systemName:"chevron.right")
                     }.padding(.horizontal,12).frame(height:44).contentShape(Rectangle())
@@ -1155,8 +1158,8 @@ struct InsideLibrary: View {
             key("arrow.clockwise","Refresh",active:loading) { forceRefresh() }
             key("shuffle","Shuffle",active:player.shuffle) { player.setShuffle(!player.shuffle) }
                 .accessibilityValue(player.shuffle ? "On" : "Off")
-            key(player.repeatOne ? "repeat.1":"repeat","Repeat queue",active:player.repeatQueue || player.repeatOne) { if player.repeatOne { player.repeatOne = false; player.prepareNext() } else { player.repeatQueue.toggle() } }
-                .accessibilityValue(player.repeatQueue ? "On" : "Off")
+            key(player.repeatMode.symbol,NSLocalizedString("Repeat",comment:""),active:player.repeatMode != .off,player.cycleRepeat)
+                .accessibilityValue(player.repeatMode.title)
             HStack(spacing:7) {
                 Image("WheelLogo").resizable().scaledToFit().frame(width:16,height:21)
                     .foregroundStyle(dark ? Color.white : blue).accessibilityHidden(true)
@@ -1300,8 +1303,8 @@ private struct LibraryShelves:View {
                 if server.isDemo { shelf("Songs",records) }
                 shelf("Random Albums",randomAlbums)
                 shelf("Artists",artists)
-                shelf("Favourite Songs",Array(records.filter { $0.starred != nil }.prefix(24)))
-                shelf("Favourite Radio",favouriteStations.prefix(24).map(\.record))
+                shelf("Favorite songs",Array(records.filter { $0.starred != nil }.prefix(24)))
+                shelf("Favorite radio",favouriteStations.prefix(24).map(\.record))
             }.padding(.horizontal,6).padding(.vertical,4)
         }.scrollIndicators(.hidden)
         .task(id:stationIDs) {
@@ -1341,7 +1344,7 @@ private struct LibraryShelves:View {
                 } else if name == "Artists" {
                     Text("Artists").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 } else {
-                Button { open(name == "Songs" ? "Navidrome" : name == "Favourite Songs" ? "Favorites" : name) } label:{
+                Button { open(name == "Songs" ? "Navidrome" : name == "Favorite songs" ? "Favorites" : name) } label:{
                     HStack { Text(LocalizedStringKey(name)).font(.title2.bold());Image(systemName:"chevron.right").foregroundStyle(.secondary).font(.subheadline.bold()) }.frame(minHeight:44).contentShape(Rectangle())
                 }
                 }
@@ -1357,7 +1360,7 @@ private struct LibraryShelves:View {
                                     }.frame(width:width)
                                 }.accessibilityIdentifier("ShelfArtist")
                             } else {
-                            if name == "Favourite Radio", let station = favouriteStations.first(where:{ $0.id == record.id }) {
+                            if name == "Favorite radio", let station = favouriteStations.first(where:{ $0.id == record.id }) {
                                 Button { playStation(station,favouriteStations) } label:{
                                     VStack(alignment:.leading,spacing:4) {
                                         LibraryTile(server:server,song:record,side:width,radio:true)
@@ -1374,7 +1377,7 @@ private struct LibraryShelves:View {
                                     Text(record.artist ?? "").font(.caption).foregroundStyle(.secondary)
                                 }.lineLimit(1).frame(width:width,alignment:.leading)
                             }.contextMenu { Button("Track tools") { tools(record) } }
-                            if name == "Favourite Songs", !server.isDemo {
+                            if name == "Favorite songs", !server.isDemo {
                                 SongDownloadButton(server:server,song:record)
                             }
                             }
@@ -1621,7 +1624,7 @@ private struct ExpandedPlayback:View {
                         Button { rate(song,n) } label:{
                             Image(systemName:n <= (song.userRating ?? 0) ? "star.fill":"star")
                                 .font(.system(size:17)).frame(maxWidth:44,minHeight:44).contentShape(Rectangle())
-                        }.disabled(saving).accessibilityLabel("Rate \(n) stars")
+                        }.disabled(saving).ratingAccessibility(n,current:song.userRating ?? 0)
                     }
                 }
                 Spacer(minLength:0)
@@ -1652,12 +1655,8 @@ private struct ExpandedPlayback:View {
                 action("forward.fill","Next",25) { player.skip(1) }
                 Spacer()
                 if !player.radio {
-                    action(player.repeatOne ? "repeat.1":"repeat","Repeat queue",active:player.repeatOne || player.repeatQueue) {
-                        if player.repeatOne { player.repeatOne=false;player.repeatQueue=false }
-                        else if player.repeatQueue { player.repeatQueue=false;player.repeatOne=true }
-                        else { player.repeatQueue=true }
-                        player.prepareNext()
-                    }
+                    action(player.repeatMode.symbol,NSLocalizedString("Repeat",comment:""),active:player.repeatMode != .off,run:player.cycleRepeat)
+                        .accessibilityValue(player.repeatMode.title)
                 }
             }.padding(.vertical,compact ? 0 : 6)
             HStack(spacing:0) {
@@ -1673,10 +1672,7 @@ private struct ExpandedPlayback:View {
                 }
                 action(player.radio ? "antenna.radiowaves.left.and.right":"music.note.list",player.radio ? "Radio":"Play Queue") { route(player.radio ? "Radio":"Queue") }
                 Spacer()
-                Menu {
-                    ForEach([15,30,45,60,90],id:\.self) { m in Button(Duration.seconds(m*60).formatted(.units(allowed:[.minutes]))) { player.sleep(m) } }
-                    if player.sleepUntil != nil { Button("Cancel timer") { player.sleep(0) } }
-                } label:{ Image(systemName:player.sleepUntil == nil ? "moon.zzz":"moon.zzz.fill").font(.title3).frame(width:44,height:44) }.accessibilityLabel("Sleep timer")
+                SleepTimerButton(player:player,iconOnly:true)
             }.opacity(0.85)
         }
     }

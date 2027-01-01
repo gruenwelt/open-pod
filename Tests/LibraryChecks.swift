@@ -13,7 +13,7 @@ import Foundation
         let first = try await cache.update(source)
         precondition(first.songs.count == 649 && first.lists.count == 1)
         for _ in 0..<3 {
-            for (name,count) in [("Navidrome",649),("Recently Added",649),("Recently Played",1),("Favorites",1),("Most Played",1),("list:one",1)] {
+            for (name,count) in [("Navidrome",649),("Recently Added",24),("Recently Played",1),("Favorites",1),("Most Played",1),("list:one",1)] {
                 let rows = try await cache.rows(name,server:source,plays:[])
                 precondition(rows.count == count,name)
             }

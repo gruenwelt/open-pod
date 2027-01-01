@@ -16,6 +16,7 @@ struct Record: Codable, Identifiable {
     var albumId: String?
     var artistId, suffix: String?
     var bitRate: Int?
+    var size: Int64?
     var userRating: Int?
     var replayGain: Gain?
     var explicitStatus:String?
@@ -341,7 +342,7 @@ extension Server {
             guard let stamp = played ? song.played : song.created,
                   let date = fractional.date(from:stamp) ?? normal.date(from:stamp) else { return nil }
             return (song,date)
-        }.sorted { $0.1 > $1.1 }.filter { seen.insert($0.0.id).inserted }.map { $0.0 }
+        }.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.filter { seen.insert($0.0.id).inserted }.map { $0.0 }
     }
 
     func allSongs() async throws -> [Record] {
@@ -358,32 +359,17 @@ extension Server {
         return items
     }
 
-    func recentSongs(played:Bool) async throws -> [Record] {
-        if played { return Self.orderedSongs(try await allSongs(),played:true) }
+    // Home, the wheel, shortcuts and batch downloads share one bounded selection.
+    static let recentlyAddedLimit = 24
+    static func recentlyAdded(_ songs:[Record]) -> [Record] {
+        Array(orderedSongs(songs,played:false).prefix(recentlyAddedLimit))
+    }
 
-        let list = try await get("getAlbumList2",["type":played ? "recent" : "newest","size":"50"])
-        let albums = list.albumList2?.album ?? []
-        var songs = [Record]()
-        for start in stride(from:0,to:albums.count,by:5) {
-            try Task.checkCancellation()
-            let batch = try await withThrowingTaskGroup(of:(Int,[Record]).self) { group in
-                for (i,album) in albums.dropFirst(start).prefix(5).enumerated() {
-                    group.addTask {
-                        let response = try await self.get("getAlbum",["id":album.id])
-                        return (i,response.album?.song ?? [])
-                    }
-                }
-                var results = [(Int,[Record])]()
-                for try await result in group { results.append(result) }
-                return results.sorted { $0.0 < $1.0 }.flatMap { $0.1 }
-            }
-            songs += batch
-        }
-        let sorted = Self.orderedSongs(songs,played:played)
-        if !songs.isEmpty && sorted.isEmpty && played {
-            throw ConnectionIssue("Navidrome returned no song play dates for these albums.")
-        }
-        return !played && sorted.isEmpty ? songs : sorted
+    func recentSongs(played:Bool) async throws -> [Record] {
+        let songs = try await allSongs()
+        if played { return Self.orderedSongs(songs,played:true) }
+        if isDemo { return Array(songs.prefix(Self.recentlyAddedLimit)) }
+        return Self.recentlyAdded(songs)
     }
 }
 
@@ -590,8 +576,7 @@ actor LibraryCache {
         let result:[Record]
         switch target {
         case "Recently Added":
-            let dated = Server.orderedSongs(songs,played:false)
-            result = dated.isEmpty && !songs.isEmpty ? try await server.recentSongs(played:false) : dated
+            result = server.isDemo ? Array(songs.prefix(Server.recentlyAddedLimit)) : Server.recentlyAdded(songs)
         case "Favorites": result = songs.filter { $0.starred != nil }
         case "Most Played":
             if songs.contains(where:{ $0.playCount != nil }) {

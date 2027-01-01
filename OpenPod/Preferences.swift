@@ -5,6 +5,47 @@ import CoreHaptics
 import StoreKit
 
 
+struct SleepTimerButton:View {
+    let player:Player
+    var iconOnly = false
+    @State private var choosing = false
+
+    var body:some View {
+        Button { choosing = true } label: {
+            if iconOnly {
+                Image(systemName:player.sleepUntil == nil ? "moon.zzz":"moon.zzz.fill")
+                    .font(.title3).frame(width:44,height:44)
+            } else {
+                Label("Sleep timer",systemImage:"moon.zzz")
+                    .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
+                    .contentShape(Rectangle())
+            }
+        }
+        .accessibilityLabel("Sleep timer")
+        .sheet(isPresented:$choosing) {
+            NavigationStack {
+                List {
+                    ForEach([15,30,45,60,90],id:\.self) { minutes in
+                        Button(Duration.seconds(minutes*60).formatted(.units(allowed:[.minutes]))) {
+                            player.sleep(minutes)
+                            choosing = false
+                        }.accessibilityIdentifier("SleepMinutes.\(minutes)")
+                    }
+                    if player.sleepUntil != nil {
+                        Button("Cancel timer",role:.destructive) {
+                            player.sleep(0)
+                            choosing = false
+                        }
+                    }
+                }
+                .navigationTitle("Sleep timer")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Cancel") { choosing = false } } }
+            }.presentationDetents([.medium,.large])
+        }
+    }
+}
+
 struct Preferences: View, Equatable {
     // The parent publishes playback position continuously. This sheet only needs
     // a new parent value when its player or account changes.
@@ -132,7 +173,7 @@ struct Preferences: View, Equatable {
                     }
                 } else {
                     Section {
-                        Button { dismiss(); connect() } label: { Label("Connect to Navidrome",systemImage:"server.rack") }
+                        Button { dismiss(); connect() } label: { Label("Connect your own server",systemImage:"server.rack") }
                         Button(action:connectDemo) { Label("Virtual demo server",systemImage:"music.note.list") }
                     } header: { Text("Server") } footer: { Text("Offline demo details") }
                 }
@@ -388,13 +429,12 @@ struct Preferences: View, Equatable {
                     }))
                     Text("Sends a separate now-playing notification to this server when playback starts.").font(.footnote) }
                 }
-                Picker(selection:Binding(get:{player.repeatOne ? 2 : player.repeatQueue ? 1:0},set:{ mode in
-                    player.repeatOne = mode == 2; player.repeatQueue = mode == 1; player.prepareNext()
-                })) { Text("Off").tag(0); Text("Queue").tag(1); Text("Song").tag(2) } label: { Label("Repeat",systemImage:"repeat") }
-                Menu {
-                    ForEach([15,30,45,60,90],id:\.self) { m in Button(Duration.seconds(m*60).formatted(.units(allowed:[.minutes]))) { player.sleep(m) } }
-                    Button("Cancel timer") { player.sleep(0) }
-                } label: { Label("Sleep timer",systemImage:"moon.zzz") }
+                Picker(selection:Binding(get:{player.repeatMode},set:{player.repeatMode = $0})) {
+                    ForEach(Player.RepeatMode.allCases,id:\.self) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                } label: { Label("Repeat",systemImage:"repeat") }
+                SleepTimerButton(player:player)
                 if let date = player.sleepUntil { Text(NSLocalizedString("Stops at ",comment:"") + date.formatted(date:.omitted,time:.shortened)) }
             }
         }
@@ -443,7 +483,7 @@ struct Preferences: View, Equatable {
     }
 
     private func feedback(_ label:String,_ icon:String,_ category:String,_ question:String) -> some View {
-        var url = URLComponents(string:"https://github.com/gruenwelt/openpod/issues/new")!
+        var url = URLComponents(string:"https://github.com/gruenwelt/open-pod/issues/new")!
         url.queryItems = [URLQueryItem(name:"title",value:"[\(category)] "),
                           URLQueryItem(name:"body",value:"This issue will be public. Leave out server addresses, passwords, tokens and personal details.\n\n"+question)]
         return Link(destination:url.url!) { Label(NSLocalizedString(label,comment:""),systemImage:icon) }
@@ -453,7 +493,7 @@ struct Preferences: View, Equatable {
             LabeledContent {
                 Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
             } label: { Label("Version",systemImage:"info.circle") }
-            Link(destination:URL(string:"https://github.com/gruenwelt/openpod")!) { Label("Source on GitHub",systemImage:"chevron.left.forwardslash.chevron.right") }
+            Link(destination:URL(string:"https://github.com/gruenwelt/open-pod")!) { Label("Source on GitHub",systemImage:"chevron.left.forwardslash.chevron.right") }
             NavigationLink {
                 ScrollView { Text((try? String(contentsOf:Bundle.main.url(forResource:"License",withExtension:"txt") ?? URL.documentsDirectory,encoding:.utf8)) ?? "MIT License").padding() }.navigationTitle("License").keepNavigationBarVisible()
             } label: { Label("MIT license",systemImage:"doc.text") }
@@ -666,10 +706,7 @@ struct RecentDownloadsButton:View {
                     if await cache.snapshot(server) != nil {
                         songs = try await cache.rows("Recently Added",server:server,plays:[])
                     } else {
-                        let library = try await server.allSongs()
-                        let dated = Server.orderedSongs(library,played:false)
-                        if dated.isEmpty && !library.isEmpty { songs = try await server.recentSongs(played:false) }
-                        else { songs = dated }
+                        songs = try await server.recentSongs(played:false)
                     }
                     let queued = Set(Transfers.shared.jobs.filter { $0.info.scope == server.scope && $0.failure == nil }.map { $0.info.song.id })
                     let media = Media.shared, source = server, hide = clean
@@ -686,13 +723,16 @@ struct RecentDownloadsButton:View {
             }
         } label:{
             HStack {
-                Label("Download All Recently Added",systemImage:"arrow.down.circle")
+                Label {
+                    Text(String(format:NSLocalizedString("Download latest %d songs",comment:""),Server.recentlyAddedLimit))
+                } icon: { Image(systemName:"arrow.down.circle") }
                 if running { ProgressView().controlSize(.small) }
             }
         }.disabled(offline || running)
-        .alert("Download All Recently Added",isPresented:Binding(get:{ !pending.isEmpty },set:{ if !$0 { pending=[] } }),presenting:pending) { songs in
+        .alert("Recently added",isPresented:Binding(get:{ !pending.isEmpty },set:{ if !$0 { pending=[] } }),presenting:pending) { songs in
             Button("Cancel",role:.cancel) {}
-            Button("Download original") {
+            Button(songs.count == 1 ? NSLocalizedString("Download original",comment:"") :
+                   String(format:NSLocalizedString("Download %d songs",comment:""),songs.count)) {
                 running = true
                 Task {
                     defer { running=false }
@@ -705,7 +745,12 @@ struct RecentDownloadsButton:View {
                 }
             }
         } message:{ songs in
-            Text(String(songs.count) + " " + NSLocalizedString(songs.count == 1 ? "Song":"Songs",comment:""))
+            let sizes = songs.compactMap(\.size)
+            let total = sizes.reduce(0.0) { $0 + Double($1) }
+            let size = sizes.count == songs.count && sizes.allSatisfy { $0 > 0 } && total < Double(Int64.max)
+                ? ByteCountFormatter.string(fromByteCount:Int64(total),countStyle:.file)
+                : NSLocalizedString("Size unknown",comment:"")
+            Text(String(songs.count) + " " + NSLocalizedString(songs.count == 1 ? "Song":"Songs",comment:"") + " · " + size)
         }
         .alert("Downloads",isPresented:Binding(get:{ message != nil },set:{ if !$0 { message=nil } })) {
             Button("OK") { message=nil }

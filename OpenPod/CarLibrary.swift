@@ -500,18 +500,7 @@ private struct AlbumAction {
     }
 
     private func cycleRepeatMode() {
-        if player.repeatOne {
-            player.repeatOne = false
-            player.repeatQueue = false
-        } else if player.repeatQueue {
-            player.repeatQueue = false
-            player.repeatOne = true
-        } else {
-            player.repeatQueue = true
-            player.repeatOne = false
-        }
-        player.prepareNext()
-        player.updateLockScreen()
+        player.cycleRepeat()
         updateNowPlaying()
     }
 
