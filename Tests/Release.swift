@@ -510,6 +510,12 @@ extension Release {
                 if expand.exists {
                     expand.tap()
                     auditButtonFrames("expanded")
+                    let timer = app.buttons["Sleep timer"].firstMatch
+                    XCTAssertGreaterThanOrEqual(timer.frame.width,43.9)
+                    XCTAssertGreaterThanOrEqual(timer.frame.height,43.9)
+                    timer.coordinate(withNormalizedOffset:CGVector(dx:0.1,dy:0.5)).tap()
+                    XCTAssertTrue(app.buttons["SleepMinutes.15"].waitForExistence(timeout:5))
+                    app.buttons["Cancel"].firstMatch.tap()
                     app.buttons["CollapsePlayback"].firstMatch.tap()
                 }
                 app.buttons["Radio"].firstMatch.tap()

@@ -14,7 +14,7 @@ struct SleepTimerButton:View {
         Button { choosing = true } label: {
             if iconOnly {
                 Image(systemName:player.sleepUntil == nil ? "moon.zzz":"moon.zzz.fill")
-                    .font(.title3).frame(width:44,height:44)
+                    .font(.title3).frame(width:44,height:44).contentShape(Rectangle())
             } else {
                 Label("Sleep timer",systemImage:"moon.zzz")
                     .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
@@ -239,9 +239,11 @@ struct Preferences: View, Equatable {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { dismiss() } label: {
                             Text("Done").fontWeight(.semibold)
+                                .padding(.horizontal,14).frame(minHeight:36)
+                                .foregroundStyle(.white).background(Color.accentColor,in:Capsule())
+                                .frame(minWidth:44,minHeight:44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
+                        .buttonStyle(.plain)
                     }
                 }
                 .overlay { if working { ProgressView().padding().background(.regularMaterial,in:Capsule()) } }
