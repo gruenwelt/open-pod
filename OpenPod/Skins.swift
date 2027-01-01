@@ -50,7 +50,9 @@ struct SkinPicker: View {
     private var preview:some View {
         PlayerFinish(index:skin).frame(height:vertical == .compact ? 90 : 148)
             .overlay {
-                WheelFace().overlay { Circle().fill(Color(white:0.94)).scaleEffect(0.28).shadow(radius:1) }
+                WheelFace()
+                    .overlay { Circle().fill(Color(white:0.94)).scaleEffect(0.28).shadow(radius:1) }
+                    .aspectRatio(1,contentMode:.fit)
                     .colorInvertIfDark(dark && wheel == 0).colorMultiply(Finish.tint(wheel,dark:dark)).padding(8)
             }.clipShape(RoundedRectangle(cornerRadius:20)).accessibilityHidden(true)
     }

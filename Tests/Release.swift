@@ -510,6 +510,12 @@ extension Release {
                 if expand.exists {
                     expand.tap()
                     auditButtonFrames("expanded")
+                    let timer = app.buttons["Sleep timer"].firstMatch
+                    XCTAssertGreaterThanOrEqual(timer.frame.width,43.9)
+                    XCTAssertGreaterThanOrEqual(timer.frame.height,43.9)
+                    timer.coordinate(withNormalizedOffset:CGVector(dx:0.1,dy:0.5)).tap()
+                    XCTAssertTrue(app.buttons["SleepMinutes.15"].waitForExistence(timeout:5))
+                    app.buttons["Cancel"].firstMatch.tap()
                     app.buttons["CollapsePlayback"].firstMatch.tap()
                 }
                 app.buttons["Radio"].firstMatch.tap()
@@ -597,5 +603,38 @@ extension Release {
             done.tap()
             app.terminate()
         }
+    }
+}
+
+@MainActor final class SleepTimerUI:XCTestCase {
+    func testScheduleAndCancelAfterRepeat() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)"]
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        app.buttons["Settings"].firstMatch.tap()
+        app.staticTexts["Audio & playback"].firstMatch.tap()
+        let repeatButton = app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Repeat,'")).firstMatch
+        for value in ["Song","Off"] {
+            repeatButton.tap()
+            app.buttons[value].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Repeat, " + value].waitForExistence(timeout:4))
+        }
+        let sleep = app.buttons["Sleep timer"].firstMatch
+        sleep.tap()
+        let duration = app.buttons["SleepMinutes.15"].firstMatch
+        XCTAssertTrue(duration.waitForExistence(timeout:5))
+        duration.tap()
+        XCTAssertTrue(duration.waitForNonExistence(timeout:5))
+        sleep.tap()
+        let cancel = app.buttons["Cancel timer"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout:5))
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout:5))
+        sleep.tap()
+        XCTAssertTrue(duration.waitForExistence(timeout:5))
+        XCTAssertFalse(cancel.exists)
+        app.buttons["Cancel"].firstMatch.tap()
     }
 }

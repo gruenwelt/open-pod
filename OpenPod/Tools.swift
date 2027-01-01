@@ -1,6 +1,16 @@
 import SwiftUI
 import UIKit
 
+extension View {
+    func ratingAccessibility(_ stars:Int,current:Int) -> some View {
+        let title = stars == 1 ? NSLocalizedString("Rate 1 star",comment:"") :
+            String(format:NSLocalizedString("Rate %d stars",comment:""),stars)
+        return accessibilityLabel(title)
+            .accessibilityValue("\(current) / 5")
+            .accessibilityAddTraits(stars == current ? .isSelected : [])
+    }
+}
+
 struct TrackTools:View {
     @ObservedObject var player:Player
     let s:Server
@@ -47,7 +57,7 @@ struct TrackTools:View {
                                 onRating(song.id,score)
                             }
                         } label:{ Image(systemName:i <= rating ? "star.fill":"star").foregroundStyle(.orange).frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).accessibilityLabel("Rate \(i) stars")
+                        .buttonStyle(.plain).ratingAccessibility(i,current:rating)
                     }
                 }
             }
@@ -73,7 +83,8 @@ struct TrackTools:View {
                     if let shareURL { ShareLink(item:shareURL) }
                     else {
                         Button("Create share link") { askShare = true }
-                            .confirmationDialog("Anyone with the link may listen until it expires or you revoke it.",isPresented:$askShare,titleVisibility:.visible) {
+                            .alert("Anyone with the link may listen until it expires or you revoke it.",isPresented:$askShare) {
+                                Button("Cancel",role:.cancel) {}
                                 Button("Create 24-hour link") { perform {
                                     let expires = String(Int(Date().addingTimeInterval(86400).timeIntervalSince1970*1000))
                                     shareURL = try await s.get("createShare",["id":song.id,"expires":expires]).shares?.share?.first?.link

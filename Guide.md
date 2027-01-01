@@ -6,7 +6,7 @@ On iPhone Duo, the wheel stays on the cover in either orientation. Unfold to see
 
 On first launch, watch the click wheel move through the sample library, select a song and adjust volume. The tour keeps the Arcade skin and red wheel on both devices. Tap **Skip** at any time or **Done** at the end. Replay it in Settings → Support → Show demo.
 
-Choose **Virtual demo server**, **Connect your own server** or **No thanks** after the offline tour. The demo plays three bundled songs and a simulated station without a network connection. If you decline, you can connect later in Settings. Choose **Settings → Server & library → Change server** to enter your own server address, username and password. Your saved login takes priority on future launches. **Disconnect** leaves the player signed out.
+Choose **Virtual demo server**, **Connect your own server** or **No thanks** after the offline tour. The demo plays three bundled songs and a simulated station without a network connection. In the demo or after disconnecting, choose **Settings → Connect your own server**. If already connected, choose **Settings → Server & library → Connect your own server** to enter your own server address, username and password. Your saved login takes priority on future launches. **Disconnect** leaves the player signed out.
 
 Under **Settings → Library & gestures → Now playing**, enable the visualizer separately for radio or songs. By default radio shows a note and songs display their cover when available. Lyrics take priority. Bars use measured levels where available and a repeating pattern otherwise. Reduce Motion stops the animation.
 
@@ -16,7 +16,7 @@ Under **Settings → Theme → Appearance**, choose System (the default), Light 
 
 ## Play and discover
 
-Choose Classic, Classic Reimagined or Contemporary under **Settings → Library layout**. In Contemporary, tap a Home song to play it and open its album. Switch between lists and artwork in Library views. Use the download button beside a song or download the recently added selection from Downloads.
+Choose Classic, Classic Reimagined or Contemporary under **Settings → Library layout**. In Contemporary, tap a Home song to play it and open its album. Switch between lists and artwork in Library views. Use the download button beside a song or use **Settings → Downloads → Download latest 24 songs**. The app uses the 24 most recently added dated songs, skips saved and queued tracks, and shows the remaining count and size before downloading.
 
 Group your stations by country or show them together. Turn on Radio Browser to search the public directory, listen before importing and add stations to your own server. Searches send your query, filters and any coordinates you enter to Radio Browser. The app does not request your device location.
 

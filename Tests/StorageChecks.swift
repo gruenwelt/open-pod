@@ -263,3 +263,42 @@ extension StorageChecks {
         XCTAssertNil(filters.parameters["is_https"])
     }
 }
+
+extension StorageChecks {
+    func testRecentSelectionIsBoundedAndDeterministic() {
+        let inputs = (1...30).map { day in
+            Record(id:String(day),created:String(format:"2026-03-%02dT12:00:00Z",day))
+        }
+        let newest = Server.recentlyAdded(inputs + [inputs[29],Record(id:"undated")])
+        XCTAssertEqual(newest.map(\.id),(7...30).reversed().map(String.init))
+        let sameDate = inputs.map { Record(id:$0.id,created:inputs[0].created) }
+        XCTAssertEqual(Server.recentlyAdded(sameDate).map(\.id),Server.recentlyAdded(sameDate.reversed()).map(\.id))
+        XCTAssertTrue(Server.recentlyAdded([Record(id:"no date")]).isEmpty)
+    }
+
+    func testWheelStationOrderMatchesFolder() {
+        let stations = ["DE_One","DE_Two","FR_Three"].map { Reply.Radio(id:$0,name:$0,streamUrl:"") }
+        let country = Page.radio(stations,folder:.country("DE"))
+        XCTAssertEqual(country.playableStations.map(\.id),["DE_One","DE_Two"])
+        XCTAssertEqual(country.stations.count,3)
+        let favorites = Page.radio(stations,folder:.favorites,favorites:["DE_One","FR_Three"])
+        XCTAssertEqual(favorites.playableStations.map(\.id),favorites.rows.map(\.id))
+        let recent = Page.radio(stations,folder:.recent,recent:["FR_Three","DE_Two"])
+        XCTAssertEqual(recent.playableStations.map(\.id),["FR_Three","DE_Two"])
+        XCTAssertTrue(Page.radio(stations,folder:.favorites).playableStations.isEmpty)
+    }
+
+    func testWheelEditionsAndRepeatCycle() {
+        let a = Record(id:"a",title:"Duet",artist:"Band",album:"Studio")
+        let b = Record(id:"b",title:"Duet",artist:"Band",album:"Live")
+        let c = Record(id:"c",title:"Duet",artist:"Band",album:"Live")
+        let unique = Record(id:"d",title:"Solo",artist:"Singer")
+        let page = Page(title:"Songs",rows:[a,b,c,unique],action:"songs")
+        XCTAssertEqual(Set([a,b,c].compactMap { page.subtitle($0) }).count,3)
+        XCTAssertTrue(page.subtitle(a)?.contains("Studio") == true)
+        XCTAssertEqual(page.subtitle(unique),"Singer")
+        XCTAssertEqual(Player.RepeatMode.off.next,.queue)
+        XCTAssertEqual(Player.RepeatMode.queue.next,.song)
+        XCTAssertEqual(Player.RepeatMode.song.next,.off)
+    }
+}
