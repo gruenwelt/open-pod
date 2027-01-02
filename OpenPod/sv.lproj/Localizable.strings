@@ -391,3 +391,10 @@
 "Backing track" = "Bakgrundsmusik";
 "Plain lyrics" = "Text utan tidskoder";
 "Checking lyrics" = "Kontrollerar låttexter";
+"Preparing AI model" = "Förbereder AI-modell";
+"Loading song" = "Läser in låt";
+"Removing vocals" = "Tar bort sång";
+"Play original" = "Spela originalet";
+"Original vocals" = "Originalsång";
+"Remove vocals on device" = "Ta bort sång på enheten";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Förberedda spår används i första hand. Övriga låtar bearbetas och cachas på enheten. Modellen hämtas en gång (32 MB).";

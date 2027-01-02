@@ -391,3 +391,10 @@
 "Backing track" = "Мінусівка";
 "Plain lyrics" = "Текст без часових міток";
 "Checking lyrics" = "Перевірка текстів";
+"Preparing AI model" = "Підготовка моделі ШІ";
+"Loading song" = "Завантаження пісні";
+"Removing vocals" = "Видалення вокалу";
+"Play original" = "Відтворити оригінал";
+"Original vocals" = "Оригінальний вокал";
+"Remove vocals on device" = "Видаляти вокал на пристрої";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Готові доріжки мають пріоритет. Решта пісень обробляється й кешується на цьому пристрої. Модель завантажується один раз (32 МБ).";

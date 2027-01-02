@@ -391,3 +391,10 @@
 "Backing track" = "Begeleiding";
 "Plain lyrics" = "Tekst zonder tijdcodes";
 "Checking lyrics" = "Songteksten controleren";
+"Preparing AI model" = "AI-model voorbereiden";
+"Loading song" = "Nummer laden";
+"Removing vocals" = "Zang verwijderen";
+"Play original" = "Origineel afspelen";
+"Original vocals" = "Originele zang";
+"Remove vocals on device" = "Zang op apparaat verwijderen";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Voorbereide nummers krijgen voorrang. Andere nummers worden op dit apparaat verwerkt en tijdelijk opgeslagen. Het model wordt één keer gedownload (32 MB).";

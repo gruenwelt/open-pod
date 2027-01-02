@@ -391,3 +391,10 @@
 "Backing track" = "Musik pengiring";
 "Plain lyrics" = "Lirik tanpa waktu";
 "Checking lyrics" = "Memeriksa lirik";
+"Preparing AI model" = "Menyiapkan model AI";
+"Loading song" = "Memuat lagu";
+"Removing vocals" = "Menghapus vokal";
+"Play original" = "Putar versi asli";
+"Original vocals" = "Vokal asli";
+"Remove vocals on device" = "Hapus vokal di perangkat";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Trek siap pakai yang cocok diutamakan. Lagu lain diproses dan disimpan sementara di perangkat ini. Model diunduh sekali (32 MB).";

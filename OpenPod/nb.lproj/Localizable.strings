@@ -391,3 +391,10 @@
 "Backing track" = "Komp";
 "Plain lyrics" = "Tekst uten tidskoder";
 "Checking lyrics" = "Sjekker sangtekster";
+"Preparing AI model" = "Klargjør KI-modell";
+"Loading song" = "Laster sang";
+"Removing vocals" = "Fjerner vokal";
+"Play original" = "Spill originalen";
+"Original vocals" = "Originalvokal";
+"Remove vocals on device" = "Fjern vokal på enheten";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Bruker klargjorte spor først. Andre sanger behandles og mellomlagres på enheten. Modellen lastes ned én gang (32 MB).";

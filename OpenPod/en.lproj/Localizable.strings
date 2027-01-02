@@ -391,3 +391,10 @@
 "Backing track" = "Backing track";
 "Plain lyrics" = "Plain lyrics";
 "Checking lyrics" = "Checking lyrics";
+"Preparing AI model" = "Preparing AI model";
+"Loading song" = "Loading song";
+"Removing vocals" = "Removing vocals";
+"Play original" = "Play original";
+"Original vocals" = "Original vocals";
+"Remove vocals on device" = "Remove vocals on device";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB).";

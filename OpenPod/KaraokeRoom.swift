@@ -24,6 +24,11 @@ struct KaraokeRoom:View {
     @State private var songs:[Record] = []
     @State private var availability:[String:KaraokeFiles.Availability] = [:]
     @State private var backing = Set<String>()
+    @State private var localBacking = Set<String>()
+    @AppStorage("karaokeAI") private var onDevice = true
+    private func hasBacking(_ song:Record) -> Bool {
+        backing.contains(song.id) || (onDevice && localBacking.contains(song.id))
+    }
     @State private var timedOnly = false
     @State private var backingOnly = false
     @State private var folderRevision = 0
@@ -84,7 +89,12 @@ struct KaraokeRoom:View {
             await loadSongs(server)
         }
         .task(id:folderRevision) {
-            guard let server,linked,!songs.isEmpty else { backing = []; return }
+            guard let server,!songs.isEmpty else { backing = []; localBacking = []; return }
+            let saved = await KaraokeAI.records(server)
+            guard !Task.isCancelled else { return }
+            let keys = Set(saved.map(KaraokeAI.key))
+            localBacking = Set(songs.filter { keys.contains(KaraokeAI.key($0)) }.map(\.id))
+            guard linked else { backing = []; return }
             do {
                 let found = try await KaraokeFiles.preparedIDs(songs,server:server)
                 try Task.checkCancellation()
@@ -106,7 +116,7 @@ struct KaraokeRoom:View {
             if panel == nil && !message.isEmpty { micIssue = message }
         }
         .onChange(of:scene) { _,state in
-            if state == .active && linked { folderRevision += 1 }
+            if state == .active { folderRevision += 1 }
             if state == .background { session.pause(); mic.stop() }
         }
         .onChange(of:player.playing) { _,playing in
@@ -158,7 +168,7 @@ struct KaraokeRoom:View {
 
     private func matches(_ song:Record) -> Bool {
         guard let status = availability[song.id], status != .missing else { return false }
-        return (!timedOnly || status == .timed) && (!backingOnly || backing.contains(song.id)) &&
+        return (!timedOnly || status == .timed) && (!backingOnly || hasBacking(song)) &&
             (query.isEmpty || (song.label+" "+song.credit).localizedStandardContains(query))
     }
 
@@ -167,7 +177,8 @@ struct KaraokeRoom:View {
         failed = false
         let offline = Options.enabled("localPlayback")
         do {
-            let found = offline ? Media.shared.offlineSongs(server) : try await server.allSongs()
+            var found = offline ? Media.shared.offlineSongs(server) : try await server.allSongs()
+            if offline && onDevice { found += await KaraokeAI.records(server) }
             try Task.checkCancellation()
             var seen = Set<String>()
             songs = found.filter { seen.insert($0.id).inserted && !(Options.enabled("hideExplicit") && $0.explicitStatus == "explicit") }
@@ -186,7 +197,7 @@ struct KaraokeRoom:View {
                     let term = query
                     let current = player.track?.id
                     let priority = pending.lazy.filter { item in
-                        term.isEmpty ? (item.id == current || backing.contains(item.id)) :
+                        term.isEmpty ? (item.id == current || hasBacking(item)) :
                             (item.label+" "+item.credit).localizedStandardContains(term)
                     }.prefix(3)
                     var batch = Array(priority)
@@ -246,7 +257,7 @@ struct KaraokeRoom:View {
 
     private func badges(_ song:Record) -> some View {
         let timed = availability[song.id] == .timed
-        let ready = backing.contains(song.id)
+        let ready = hasBacking(song)
         return HStack(spacing:9) {
             Image(systemName:timed ? "clock.fill" : "clock")
                 .foregroundStyle(timed ? mint : Color.white.opacity(0.28))
@@ -257,7 +268,7 @@ struct KaraokeRoom:View {
 
     private func songStatus(_ song:Record) -> Text {
         let label = availability[song.id] == .timed ? Text("Timed lyrics") : Text("Plain lyrics")
-        return backing.contains(song.id) ? label + Text(", ") + Text("Backing track") : label
+        return hasBacking(song) ? label + Text(", ") + Text("Backing track") : label
     }
 
     private func library(_ server:Server,embedded:Bool) -> some View {
@@ -325,7 +336,11 @@ struct KaraokeRoom:View {
                     }
                     songFilters
                     if folderFailed { Text("Unable to open folder.").font(.caption).foregroundStyle(rose) }
-                    if backingOnly && !linked && !embedded {
+                    if backingOnly && !linked && !embedded && filtered.isEmpty && !fetching && query.isEmpty {
+                        if onDevice && !server.isDemo {
+                            Text("Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB).")
+                                .font(.footnote).foregroundStyle(.secondary).padding(.top,8)
+                        }
                         Button { panel = .controls } label: {
                             Label("Choose prepared folder",systemImage:"folder").foregroundStyle(rose)
                         }.frame(minHeight:44)
@@ -389,7 +404,23 @@ struct KaraokeRoom:View {
                         }
                 }
                 LiveVoiceBar(mic:mic,session:session)
-                if session.loading { ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity) }
+                if session.loading {
+                    VStack(spacing:16) {
+                        switch session.preparation {
+                        case .model: ProgressView("Preparing AI model")
+                        case .source: ProgressView("Loading song")
+                        case .rendering(let value):
+                            ProgressView(value:value) {
+                                Text("Removing vocals")
+                            } currentValueLabel: { Text(value,format:.percent.precision(.fractionLength(0))) }
+                            .frame(maxWidth:300)
+                        case nil: ProgressView()
+                        }
+                        Button("Play original") {
+                            session.select(song,on:server,player:player,original:true)
+                        }.buttonStyle(.bordered)
+                    }.padding(.horizontal).frame(maxWidth:.infinity,maxHeight:.infinity)
+                }
                 else if !session.error.isEmpty {
                     VStack(spacing:12) {
                         Text(LocalizedStringKey(session.error))
@@ -474,10 +505,18 @@ struct KaraokeRoom:View {
                 if session.song != nil {
                     Section { MicControls(mic:mic,session:session) } header: { Text("Sound") }
                     Section {
-                        Label(session.hasStems ? "Vocal reduction" : "Center reduction",systemImage:"waveform")
-                        Slider(value:$session.reduction,in:0...1).disabled(!session.hasStems && !session.stereo)
-                            .accessibilityLabel("Vocal reduction")
-                        if !session.hasStems {
+                        if session.hasStems {
+                            HStack {
+                                Label("Original vocals",systemImage:"waveform")
+                                Spacer()
+                                Text(Double(session.originalVolume),format:.percent.precision(.fractionLength(0))).monospacedDigit()
+                            }
+                            Slider(value:$session.originalVolume,in:0...1)
+                                .accessibilityLabel("Original vocals")
+                        } else {
+                            Label("Center reduction",systemImage:"waveform")
+                            Slider(value:$session.reduction,in:0...1).disabled(!session.stereo)
+                                .accessibilityLabel("Vocal reduction")
                             Text(session.stereo ? "Reduces centered sounds, including some instruments." : "Stereo audio or prepared tracks required.").font(.footnote)
                         }
                         HStack {
@@ -496,6 +535,14 @@ struct KaraokeRoom:View {
                         }.disabled(session.loopStart != nil && session.loopEnd == nil && session.seconds < (session.loopStart ?? 0)+1)
                         if session.loopStart != nil && session.loopEnd == nil { Button("Clear loop") { session.clearLoop() } }
                     } header: { Text("Practice") }
+                }
+                if !server.isDemo {
+                    Section {
+                        Toggle("Remove vocals on device",isOn:$onDevice)
+                            .onChange(of:onDevice) { _,_ in reload += 1 }
+                    } footer: {
+                        Text("Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB).")
+                    }
                 }
                 Section {
                     Stepper("Text size: \(Int(textSize))",value:$textSize,in:20...48,step:2)

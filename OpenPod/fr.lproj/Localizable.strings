@@ -391,3 +391,10 @@
 "Backing track" = "Instrumental";
 "Plain lyrics" = "Paroles sans minutage";
 "Checking lyrics" = "Vérification des paroles";
+"Preparing AI model" = "Préparation du modèle d’IA";
+"Loading song" = "Chargement du morceau";
+"Removing vocals" = "Suppression des voix";
+"Play original" = "Lire l’original";
+"Original vocals" = "Voix d’origine";
+"Remove vocals on device" = "Supprimer les voix sur l’appareil";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Les pistes préparées correspondantes sont prioritaires. Les autres sont traitées et mises en cache sur cet appareil. Le modèle est téléchargé une seule fois (32 Mo).";

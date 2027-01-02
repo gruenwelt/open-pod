@@ -2,7 +2,7 @@
 
 ## On the phone
 
-The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches. A mint clock means line or word timing is available. A pink crossed-out microphone means the linked folder contains a matching prepared backing track and vocal file. Tap **Timed lyrics** or **Backing track** above the songs to filter, or select both. The refresh button rechecks the server. Online, the picker reuses results for a day and rechecks missing lyrics after an hour. Offline, it shows downloaded songs with cached lyrics.
+The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches. A mint clock means line or word timing is available. A pink crossed-out microphone means a matching backing track and vocal file are available on the phone or in the linked folder. Tap **Timed lyrics** or **Backing track** above the songs to filter, or select both. The refresh button rechecks the server. Online, the picker reuses results for a day and rechecks missing lyrics after an hour. Offline, it shows downloaded songs with cached lyrics.
 
 1. Choose **Karaoke** from the wheel, the library sidebar or Track tools. Try the virtual library for a short demonstration. When you select a song, regular playback pauses and your usual queue stays intact.
 2. Select **Solo** or **Duet**. In Duet, mint is A and pink is B. When singer metadata is missing, lines alternate. Hold a line to assign it to A, B or both for this song. A countdown appears up to five seconds before the first timed line.
@@ -11,7 +11,15 @@ The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches
 5. Tap the microphone to see your level and pitch, then tap **Hear my voice** to sing through the speaker. Tap **Mute voice** to keep just the meter and scoring, or tap the mic again to stop capture. The app never saves or uploads your microphone audio. Backgrounding, interruptions, unplugging a route or leaving karaoke stops capture. Use the **×** to exit.
 6. Use **+** to queue other tracks. At the end, the next starts automatically. The party queue lasts until you exit.
 
-With an ordinary stereo recording, **Center reduction** attenuates sounds shared by both channels, including some instruments. The control activates when compatible stereo samples arrive. It starts at zero. Prepared tracks instead start with **Vocal reduction** at 100%. Lower it to hear the singer again.
+### On-device vocal removal
+
+**Remove vocals on device** is on by default for your own server. Open Pod tries your optional linked folder first, then the on-device cache. For a new song it loads a saved copy or retrieves the recording from your server. It separates the audio locally and prepares a pitch guide. Keep the app open during preparation. Choose **Play original** to skip it. The virtual library continues to use its bundled tracks.
+
+In **Karaoke settings → Practice**, **Original vocals** starts at 0%. Raise it to mix the recorded singer back in. **Voice volume** controls your microphone. If preparation fails, Open Pod can still play the original song. **Center reduction** can soften the singer in stereo recordings and can affect instruments too.
+
+The first use needs the [MDX-Net Inst HQ 3 model](https://huggingface.co/gyoom/UVR-MDX-CoreML). If the model is missing, Open Pod downloads about 32 MB from Hugging Face and checks the package against pinned hashes. Only model files are requested from that host. Audio stays between your server and device. The Wi-Fi download preference applies to the model and song. The [model license](../OpenPod/MDX-LICENSE.txt) ships in the app.
+
+On-device preparation supports songs up to ten minutes, with a second decoded sample limit for high-resolution files. Thermal pressure, limited storage or unsupported audio can prevent separation. The app keeps completed pairs in a purgeable cache per server account. Offline playback needs cached lyrics and both audio files. Keep originals on your server. A linked folder is still useful for long songs or difficult live recordings.
 
 ### Live sound
 

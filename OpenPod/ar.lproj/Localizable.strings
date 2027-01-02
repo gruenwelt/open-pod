@@ -391,3 +391,10 @@
 "Backing track" = "موسيقى مرافقة";
 "Plain lyrics" = "كلمات بلا توقيت";
 "Checking lyrics" = "جارٍ فحص الكلمات";
+"Preparing AI model" = "تجهيز نموذج الذكاء الاصطناعي";
+"Loading song" = "جارٍ تحميل الأغنية";
+"Removing vocals" = "جارٍ عزل الغناء";
+"Play original" = "تشغيل الأصل";
+"Original vocals" = "الغناء الأصلي";
+"Remove vocals on device" = "إزالة الغناء على الجهاز";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "تُستخدم المسارات الجاهزة المطابقة أولًا. وإلا تُعالَج الأغاني وتُخزَّن مؤقتًا على هذا الجهاز. يُنزَّل النموذج مرة واحدة (32 م.ب.).";

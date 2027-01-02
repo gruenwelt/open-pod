@@ -391,3 +391,10 @@
 "Backing track" = "반주";
 "Plain lyrics" = "일반 가사";
 "Checking lyrics" = "가사 확인 중";
+"Preparing AI model" = "AI 모델 준비 중";
+"Loading song" = "노래 불러오는 중";
+"Removing vocals" = "보컬 제거 중";
+"Play original" = "원곡 재생";
+"Original vocals" = "원곡 보컬";
+"Remove vocals on device" = "기기에서 보컬 제거";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "준비된 트랙이 있으면 먼저 사용합니다. 나머지 곡은 이 기기에서 처리하고 캐시에 저장합니다. 모델은 한 번만 다운로드합니다(32MB).";

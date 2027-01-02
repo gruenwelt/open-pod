@@ -391,3 +391,10 @@
 "Backing track" = "Backingtrack";
 "Plain lyrics" = "Tekst uden timing";
 "Checking lyrics" = "Tjekker sangtekster";
+"Preparing AI model" = "Klargør AI-model";
+"Loading song" = "Indlæser sang";
+"Removing vocals" = "Fjerner vokal";
+"Play original" = "Afspil original";
+"Original vocals" = "Original vokal";
+"Remove vocals on device" = "Fjern vokal på enheden";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Bruger først klargjorte numre, der passer. Ellers behandles og gemmes sangene midlertidigt på enheden. Modellen hentes én gang (32 MB).";

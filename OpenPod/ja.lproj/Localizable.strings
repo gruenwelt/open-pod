@@ -391,3 +391,10 @@
 "Backing track" = "伴奏";
 "Plain lyrics" = "同期なしの歌詞";
 "Checking lyrics" = "歌詞を確認中";
+"Preparing AI model" = "AIモデルを準備中";
+"Loading song" = "曲を読み込み中";
+"Removing vocals" = "ボーカルを除去中";
+"Play original" = "原曲を再生";
+"Original vocals" = "原曲のボーカル";
+"Remove vocals on device" = "端末でボーカルを除去";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "準備済みのトラックを優先します。それ以外はこの端末で処理してキャッシュします。モデルのダウンロードは初回のみです（32 MB）。";

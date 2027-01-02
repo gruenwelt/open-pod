@@ -26,6 +26,11 @@ import Combine
     @Published var finished = false
     @Published var error = ""
     @Published var packWarning = false
+    @Published private(set) var preparation:KaraokePreparation?
+    var originalVolume:Float {
+        get { 1-reduction }
+        set { reduction = 1-max(0,min(1,newValue)) }
+    }
     @Published var speed:Float = 1 {
         didSet { if playing && !loading { audio.rate = speed } }
     }
@@ -115,6 +120,7 @@ import Combine
         result = ""
         error = ""
         packWarning = false
+        preparation = nil
         loading = true
         autoStart = true
         lyricsLoading = true
@@ -134,16 +140,23 @@ import Combine
                 var ready:AVPlayerItem?
                 if !original {
                     do {
-                        if let (pack,folder) = try await KaraokeFiles.prepared(record,server:source) {
-                            let (item,lead) = try await KaraokeFiles.composition(folder)
-                            await SoundControl.apply(item,meterOnly:true)
-                            guard !Task.isCancelled else { return }
-                            voice = lead
-                            hasStems = true
-                            if pack.pitch.filter({ $0 > 0 }).count >= 5 { reference = pack.pitch }
-                            ready = item
+                        if let pack = try await KaraokeFiles.prepared(record,server:source) {
+                            ready = try await attach(pack,token:token)
                         }
                     } catch { if !Task.isCancelled { packWarning = true } }
+                    try Task.checkCancellation()
+                    if ready == nil && KaraokeAI.enabled && !source.isDemo {
+                        do {
+                            let pair = try await KaraokeAI.prepare(record,server:source) { [weak self] step in
+                                Task { @MainActor in
+                                    guard let self, self.generation == token, self.loading else { return }
+                                    self.preparation = step
+                                }
+                            }
+                            ready = try await attach(pair,token:token)
+                            packWarning = false
+                        } catch { if !Task.isCancelled { packWarning = true } }
+                    }
                 }
                 try Task.checkCancellation()
                 if ready == nil {
@@ -177,11 +190,24 @@ import Combine
                         } else { self.next(player) }
                     }
                 loading = false
+                preparation = nil
                 if autoStart { resume() }
             } catch {
                 if !Task.isCancelled { fail() }
             }
         }
+    }
+
+    private func attach(_ pair:(KaraokeFiles.Pack,URL),token:UUID) async throws -> AVPlayerItem {
+        let (pack,folder) = pair
+        let (item,lead) = try await KaraokeFiles.composition(folder)
+        await SoundControl.apply(item,meterOnly:true)
+        try Task.checkCancellation()
+        guard generation == token else { throw CancellationError() }
+        voice = lead
+        hasStems = true
+        if pack.pitch.filter({ $0 > 0 }).count >= 5 { reference = pack.pitch }
+        return item
     }
 
     private func fail() {
@@ -247,6 +273,7 @@ import Combine
     private func stopSong() {
         generation = UUID()
         loader?.cancel()
+        preparation = nil
         textTask?.cancel()
         end = nil
         pause()

@@ -391,3 +391,10 @@
 "Backing track" = "Nhạc đệm";
 "Plain lyrics" = "Lời chưa đồng bộ";
 "Checking lyrics" = "Đang kiểm tra lời bài hát";
+"Preparing AI model" = "Đang chuẩn bị mô hình AI";
+"Loading song" = "Đang tải bài hát";
+"Removing vocals" = "Đang tách giọng hát";
+"Play original" = "Phát bản gốc";
+"Original vocals" = "Giọng hát gốc";
+"Remove vocals on device" = "Tách giọng hát trên thiết bị";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Ưu tiên bản nhạc đã chuẩn bị. Các bài khác được xử lý và lưu vào bộ nhớ đệm trên thiết bị này. Mô hình chỉ tải một lần (32 MB).";

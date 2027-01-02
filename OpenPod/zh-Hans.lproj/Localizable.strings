@@ -391,3 +391,10 @@
 "Backing track" = "伴奏";
 "Plain lyrics" = "普通歌词";
 "Checking lyrics" = "正在检查歌词";
+"Preparing AI model" = "正在准备 AI 模型";
+"Loading song" = "正在加载歌曲";
+"Removing vocals" = "正在消除人声";
+"Play original" = "播放原曲";
+"Original vocals" = "原唱音量";
+"Remove vocals on device" = "在设备上消除人声";
+"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "优先使用已准备好的匹配音轨。其他歌曲会在此设备上处理并缓存。模型只需下载一次（32 MB）。";
