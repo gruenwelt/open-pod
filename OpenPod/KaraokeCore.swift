@@ -105,17 +105,30 @@ struct SingingScore {
     private(set) var totals = [0.0,0.0]
     private(set) var samples = [0,0]
     private var lastBin = -1
+    private(set) var hits = [0,0]
+    private(set) var streak = [0,0]
+    private(set) var best = [0,0]
+    func accuracy(_ channel:Int)->Int? {
+        guard percent(channel) != nil else {return nil}
+        return Int((100 * Double(hits[channel]) / Double(samples[channel])).rounded())
+    }
     mutating func record(bin:Int, target:Double, voices:[VocalReading], part:Singer, split:Bool) {
         guard bin >= 0, bin != lastBin, target.isFinite, (65...1100).contains(target),
               voices.count >= (split ? 2 : 1) else { return }
+        if bin != lastBin+1 { streak = [0,0] }
         lastBin = bin
         for channel in 0..<(split ? 2 : 1) {
             if split && ((channel == 0 && part == .b) || (channel == 1 && part == .a)) { continue }
             samples[channel] += 1
             let hz = voices[channel].frequency
-            guard hz > 0 else { continue }
+            guard hz.isFinite, hz > 0 else { streak[channel] = 0; continue }
             let octaves = log2(hz / target)
             let cents = abs(octaves-octaves.rounded()) * 1200
+            if cents <= 50 {
+                hits[channel] += 1
+                streak[channel] += 1
+                best[channel] = max(best[channel],streak[channel])
+            } else { streak[channel] = 0 }
             totals[channel] += max(0,min(100,125-cents))
         }
     }

@@ -19,7 +19,7 @@ struct KaraokeModelCatalog: Decodable {
 
     func compatible(with current: Release) -> Bool {
       guard version > current.version, version < 10000,
-        (1...max(current.size,512_000_000)).contains(size), Self.hex(sha256, 64), Self.hex(upstream, 40),
+        (1...(current.size > 512_000_000 ? 1_800_000_000 : 512_000_000)).contains(size), Self.hex(sha256, 64), Self.hex(upstream, 40),
         files.map(\.path) == current.files.map(\.path)
       else { return false }
       var end = 0

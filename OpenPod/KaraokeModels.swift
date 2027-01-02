@@ -4,7 +4,7 @@ import SwiftUI
 enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
   typealias Release = KaraokeModelCatalog.Release
   case vocals, timing, turbo, qwen
-  var direct: Bool { self == .turbo || self == .qwen }
+  var multipart: Bool { self == .turbo || self == .qwen }
   var id: String { rawValue }
   var name: String {
     switch self {
@@ -20,14 +20,14 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
   }
   var current: Release? {
     guard let initial = KaraokeModelCatalog.bundled?.models[id] else { return nil }
-    guard !direct, let data = try? Data(contentsOf: receipt),
+    guard let data = try? Data(contentsOf: receipt),
       let saved = try? JSONDecoder().decode(Release.self, from: data),
       saved.compatible(with: initial)
     else { return initial }
     return saved
   }
   private func location(_ version: Int) -> URL {
-    if direct {
+    if multipart {
       return URL.applicationSupportDirectory.appendingPathComponent(
         "OpenPod-\(id)-v\(version)", isDirectory: true)
     }
@@ -141,6 +141,21 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     }
   }
 
+  static func fits(_ size: Int, available: Int64?) -> Bool {
+    guard let available else { return true }
+    return size > 0 && available > 64_000_000 && Int64(size) <= (available - 64_000_000) / 2
+  }
+  fileprivate func uninstall() throws {
+    let fm = FileManager.default
+    let path = root
+    if fm.fileExists(atPath: path.path) { try fm.removeItem(at: path) }
+    if self == .vocals {
+      try? fm.removeItem(
+        at: URL.cachesDirectory.appendingPathComponent(
+          path.deletingPathExtension().lastPathComponent + ".mlmodelc"))
+    }
+    try? fm.removeItem(at: receipt)
+  }
   fileprivate func install(_ release: Release) async throws {
     guard !Options.enabled("localPlayback") else { throw URLError(.notConnectedToInternet) }
     guard let active = current, release == active || release.compatible(with: active) else {
@@ -157,10 +172,12 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     try stage.setResourceValues(values)
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
-    if direct {
-      guard release == active else { throw self }
-      try await mirror(release, into: stage, from: session)
-    } else {
+    let capacity = try? stage.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]
+    ).volumeAvailableCapacityForImportantUsage
+    guard Self.fits(release.size, available: capacity) else {
+      throw CocoaError(.fileWriteOutOfSpace)
+    }
+    do {
       do {
         let archive = try await fetch(github(release.version), from: session)
         defer { try? fm.removeItem(at: archive) }
@@ -177,7 +194,15 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     }
     if release.version > active.version {
       // Check Core ML compatibility before switching away from a working version.
-      if self == .vocals {
+      if multipart {
+        guard #available(iOS 18, *) else { throw self }
+        if self == .qwen {
+          let network = try QwenNetwork(stage)
+          _ = try network.tokens("test")
+        } else {
+          try await KaraokeTranscriber.validate(stage)
+        }
+      } else if self == .vocals {
         let compiled = try await MLModel.compileModel(at: stage)
         defer { try? fm.removeItem(at: compiled) }
         try validateUpdate(compiled)
@@ -197,7 +222,7 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
 
 @MainActor final class KaraokeDownloads: ObservableObject {
   static let shared = KaraokeDownloads()
-  enum State { case checking, missing, downloading, ready, failed }
+  enum State { case checking, missing, downloading, ready, failed, noSpace }
   @Published private(set) var states: [KaraokeModelAsset: State] = [:]
   @Published private(set) var updates: [KaraokeModelAsset: KaraokeModelAsset.Release] = [:]
   @Published private(set) var failedUpdates = Set<KaraokeModelAsset>()
@@ -207,7 +232,7 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     guard let catalog = try? await KaraokeModelCatalog.published(), !Task.isCancelled else {
       return
     }
-    for asset in KaraokeModelAsset.allCases where !asset.direct {
+    for asset in KaraokeModelAsset.allCases {
       guard let release = catalog.models[asset.id], let current = asset.current else { continue }
       updates[asset] = release.compatible(with: current) ? release : nil
     }
@@ -218,7 +243,7 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     guard !Task.isCancelled, tasks[asset] == nil else { return }
     if ready {
       states[asset] = .ready
-    } else if states[asset] != .failed {
+    } else if states[asset] != .failed && states[asset] != .noSpace {
       states[asset] = .missing
     }
   }
@@ -239,14 +264,28 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
           states[asset] = .ready
           if !Task.isCancelled { failedUpdates.insert(asset) }
         } else {
-          states[asset] = Task.isCancelled ? .missing : .failed
+          states[asset] =
+            Task.isCancelled
+            ? .missing : ((error as? CocoaError)?.code == .fileWriteOutOfSpace ? .noSpace : .failed)
         }
       }
     }
   }
+  func remove(_ asset: KaraokeModelAsset) throws {
+    guard tasks[asset] == nil else { throw CocoaError(.fileWriteUnknown) }
+    try asset.uninstall()
+    states[asset] = .missing
+    failedUpdates.remove(asset)
+    NotificationCenter.default.post(name: .karaokeModelRemoved, object: nil)
+  }
   fileprivate func cancel(_ asset: KaraokeModelAsset) { tasks[asset]?.cancel() }
 }
+extension Notification.Name {
+  static let karaokeModelRemoved = Notification.Name("OpenPod.model.removed")
+}
 struct KaraokeModelSettings: View {
+  @State private var remove: KaraokeModelAsset?
+  @State private var failedRemoval = false
   @ObservedObject private var downloads = KaraokeDownloads.shared
   @AppStorage("localPlayback") private var offline = false
   @AppStorage("karaokeTimingPreference") private var timingPreference = "auto"
@@ -304,13 +343,26 @@ struct KaraokeModelSettings: View {
       }
       Section {
         Text(
-          "Whisper and Qwen download from Hugging Face. Other models use GitHub with a Hugging Face backup. Processing runs on your iPhone."
+          "Downloads use GitHub with Hugging Face as a backup. Audio and lyrics stay on your iPhone during processing."
         )
         .font(.footnote).foregroundStyle(.secondary)
       }
-    }.navigationTitle("AI models").navigationBarTitleDisplayMode(.inline)
-      .task(id: offline) { if !offline { await downloads.refresh() } }
-      .refreshable { await downloads.refresh() }
+    }
+    .confirmationDialog(
+      "Delete model?",
+      isPresented: Binding(get: { remove != nil }, set: { if !$0 { remove = nil } }),
+      presenting: remove
+    ) { asset in
+      Button("Delete", role: .destructive) {
+        do { try downloads.remove(asset) } catch { failedRemoval = true }
+      }
+    } message: { asset in
+      Text(verbatim: asset.name)
+    }
+    .alert("Couldn’t delete file.", isPresented: $failedRemoval) { Button("OK") {} }
+    .navigationTitle("AI models").navigationBarTitleDisplayMode(.inline)
+    .task(id: offline) { if !offline { await downloads.refresh() } }
+    .refreshable { await downloads.refresh() }
   }
   @ViewBuilder private func controls(_ asset: KaraokeModelAsset) -> some View {
     switch downloads.states[asset] ?? .checking {
@@ -318,6 +370,8 @@ struct KaraokeModelSettings: View {
     case .ready:
       Label("Downloaded", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         .accessibilityIdentifier("Installed." + asset.rawValue)
+      Button("Delete model", role: .destructive) { remove = asset }.buttonStyle(.bordered)
+        .accessibilityIdentifier("Delete." + asset.rawValue)
       if let update = downloads.updates[asset] {
         if downloads.failedUpdates.contains(asset) {
           Text("Download failed. Check your connection or try again later.").font(.footnote)
@@ -338,7 +392,8 @@ struct KaraokeModelSettings: View {
         Button("Cancel") { downloads.cancel(asset) }.buttonStyle(.bordered).accessibilityIdentifier(
           "Cancel." + asset.rawValue)
       }
-    case .failed, .missing:
+    case .failed, .missing, .noSpace:
+      if downloads.states[asset] == .noSpace { Text("Free up storage and try again.") }
       let failed = downloads.states[asset] == .failed
       if offline {
         Text("Offline mode is on.").font(.footnote)

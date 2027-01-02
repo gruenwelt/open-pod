@@ -54,10 +54,18 @@ actor KaraokeFolder {
   enum TimingSave { case local, synced, pending }
   func accept(_ lyrics: Reply.Lyrics, song: Record, server: Server) throws -> TimingSave {
     try Task.checkCancellation()
-    guard !server.isDemo, KaraokeFiles.Availability(lyrics) == .timed else {
+    guard !server.isDemo, KaraokeFiles.Availability(lyrics) != .missing else {
       throw CocoaError(.fileReadCorruptFile)
     }
     let words = Words(id: KaraokeAI.key(song), date: Date(), lyrics: lyrics, generated: true)
+    let prior =
+      correction(song, server)?.lyrics
+      ?? (try? read(Reply.Lyrics.self, KaraokeFiles.lyricURL(song, server)))
+    if let prior {
+      try fm.createDirectory(at: Self.undoRoot(server), withIntermediateDirectories: true)
+      try JSONEncoder().encode(prior).write(
+        to: Self.undoRoot(server).appendingPathComponent(words.id), options: .atomic)
+    }
     try store(words, song, server)
     guard let config = Self.options(server), config.lyrics else { return .local }
     do {
@@ -289,7 +297,7 @@ actor KaraokeFolder {
     if let files = try? fm.contentsOfDirectory(atPath: Self.correctionRoot(server).path) {
       let keys = Set(files)
       for song in songs where keys.contains(KaraokeAI.key(song)) {
-        if correction(song, server) != nil { localStatuses[song.id] = .timed }
+        if let current = correction(song, server) { localStatuses[song.id] = .init(current.lyrics) }
       }
     }
     guard let config = Self.options(server), config.lyrics else { return localStatuses }
@@ -378,7 +386,7 @@ actor KaraokeFolder {
       }
       if saved.generated == true {
         guard saved.date.timeIntervalSinceNow < 86400,
-          KaraokeFiles.Availability(saved.lyrics) == .timed
+          KaraokeFiles.Availability(saved.lyrics) != .missing
         else { throw CocoaError(.fileReadCorruptFile) }
         if edited == nil || saved.date > (edited?.date ?? .distantPast) {
           try store(saved, song, server)
@@ -392,7 +400,7 @@ actor KaraokeFolder {
       }
       if local == nil
         || (KaraokeFiles.Availability(local) == .plain
-          && KaraokeFiles.Availability(saved.lyrics) == .timed)
+          && KaraokeFiles.Availability(saved.lyrics).timedLyrics)
       {
         try fm.createDirectory(
           at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -516,6 +524,7 @@ private struct KaraokeFolderSettings: View {
   @State private var choosing = false
   @State private var busy = false
   @State private var done = false
+  @State private var readOnly = false
   @AppStorage private var failed: Bool
   init(server: Server) {
     self.server = server
@@ -601,7 +610,9 @@ private struct KaraokeFolderSettings: View {
         }
       }
       if busy { ProgressView() }
-      if failed {
+      if failed && readOnly {
+        Text("This folder is read-only in Files. Choose a writable folder.").foregroundStyle(.orange)
+      } else if failed {
         Text("Check folder access and retry. Local copies are still available.").foregroundStyle(
           .orange)
       }
@@ -619,9 +630,155 @@ private struct KaraokeFolderSettings: View {
           do {
             config = try await KaraokeFolder.shared.connect(
               folder, server: server, choices: config ?? draft)
-          } catch { failed = true }
+            readOnly = false
+          } catch {
+            readOnly = (error as? CocoaError)?.code == .fileWriteVolumeReadOnly
+            failed = true
+          }
         }
       } catch { if (error as? CocoaError)?.code != .userCancelled { failed = true } }
     }
+  }
+}
+extension KaraokeFolder {
+  static func undoRoot(_ server: Server) -> URL {
+    correctionRoot(server).appendingPathComponent("Previous")
+  }
+  func previous(_ song: Record, _ server: Server) -> Reply.Lyrics? {
+    try? read(Reply.Lyrics.self, Self.undoRoot(server).appendingPathComponent(KaraokeAI.key(song)))
+  }
+
+  struct LocalItem: Identifiable {
+    let song: Record
+    let audio: Bool
+    let bytes: Int64
+    var id: String { (audio ? "track." : "words.") + KaraokeAI.key(song) }
+  }
+  static func size(_ root: URL) -> Int64 {
+    let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
+    guard let info = try? root.resourceValues(forKeys: keys), info.isSymbolicLink != true else {
+      return 0
+    }
+    if info.isRegularFile == true { return Int64(info.fileSize ?? 0) }
+    let files =
+      (try? FileManager.default.contentsOfDirectory(
+        at: root, includingPropertiesForKeys: Array(keys))) ?? []
+    return files.reduce(0) { $0 + size($1) }
+  }
+  func inventory(_ server: Server) async -> [LocalItem] {
+    var items = await KaraokeAI.records(server).map { song in
+      LocalItem(
+        song: song, audio: true,
+        bytes: Self.size(KaraokeAI.root(server).appendingPathComponent(KaraokeAI.key(song))))
+    }
+    for file
+      in (try? fm.contentsOfDirectory(
+        at: Self.correctionRoot(server), includingPropertiesForKeys: nil)) ?? []
+    {
+      guard file.lastPathComponent != "Previous", let value = try? read(Correction.self, file),
+        KaraokeAI.key(value.song) == file.lastPathComponent
+      else { continue }
+      items.append(
+        LocalItem(
+          song: value.song, audio: false,
+          bytes: Self.size(file)
+            + Self.size(Self.undoRoot(server).appendingPathComponent(file.lastPathComponent))))
+    }
+    return items.sorted { $0.bytes > $1.bytes }
+  }
+  func discard(_ item: LocalItem, server: Server) throws {
+    let key = KaraokeAI.key(item.song)
+    guard !server.isDemo, !key.isEmpty else { throw CocoaError(.fileWriteUnknown) }
+    if item.audio {
+      guard let (_, url) = KaraokeAI.cached(item.song, server: server) else { return }
+      try fm.removeItem(at: url)
+    } else {
+      try fm.removeItem(at: Self.correctionRoot(server).appendingPathComponent(key))
+      let undo = Self.undoRoot(server).appendingPathComponent(key)
+      if fm.fileExists(atPath: undo.path) { try fm.removeItem(at: undo) }
+      UserDefaults.standard.removeObject(forKey: Self.shiftKey(item.song, server) + ".alignedAt")
+    }
+  }
+}
+
+struct KaraokeStorage: View {
+  let server: Server
+  @State private var items = [KaraokeFolder.LocalItem]()
+  @State private var sizes = [KaraokeModelAsset: Int64]()
+  @State private var target: KaraokeFolder.LocalItem?
+  @State private var failed = false
+  @State private var loading = true
+  var body: some View {
+    List {
+      Section {
+        NavigationLink {
+          KaraokeModelSettings()
+        } label: {
+          LabeledContent(
+            "AI models", value: sizes.values.reduce(0, +).formatted(.byteCount(style: .file)))
+        }
+        LabeledContent(
+          "Backing tracks",
+          value: items.filter(\.audio).map(\.bytes).reduce(0, +).formatted(.byteCount(style: .file))
+        )
+        LabeledContent(
+          "Lyrics",
+          value: items.filter { !$0.audio }.map(\.bytes).reduce(0, +).formatted(
+            .byteCount(style: .file)))
+      } footer: {
+        Text("Deletes local copies only. Shared files can return when you sync.")
+      }
+      if loading { ProgressView() }
+      ForEach(items) { item in
+        HStack {
+          Image(systemName: item.audio ? "music.note" : "text.alignleft")
+          VStack(alignment: .leading) {
+            Text(item.song.label)
+            Text(item.song.credit).font(.caption).foregroundStyle(.secondary)
+          }
+          Spacer()
+          Text(item.bytes.formatted(.byteCount(style: .file))).font(.caption)
+          Button(role: .destructive) {
+            target = item
+          } label: {
+            Label("Delete", systemImage: "trash").labelStyle(.iconOnly).frame(width: 44, height: 44)
+          }.buttonStyle(.borderless)
+        }
+      }
+    }.navigationTitle("Karaoke storage")
+      .task { await update() }
+      .confirmationDialog(
+        "Delete local copy?",
+        isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
+        presenting: target
+      ) { item in
+        Button("Delete", role: .destructive) {
+          Task {
+            do {
+              try await KaraokeFolder.shared.discard(item, server: server)
+              await update()
+            } catch { failed = true }
+          }
+        }.accessibilityIdentifier("ConfirmDeleteLocal")
+      } message: { item in
+        Text(item.song.label)
+      }
+      .alert("Couldn’t delete file.", isPresented: $failed) { Button("OK") {} }
+  }
+  private func update() async {
+    items = await KaraokeFolder.shared.inventory(server)
+    sizes = await Task.detached {
+      Dictionary(
+        uniqueKeysWithValues: KaraokeModelAsset.allCases.map { asset in
+          var size = KaraokeFolder.size(asset.root)
+          if asset == .vocals {
+            size += KaraokeFolder.size(
+              URL.cachesDirectory.appendingPathComponent(
+                asset.root.deletingPathExtension().lastPathComponent + ".mlmodelc"))
+          }
+          return (asset, size)
+        })
+    }.value
+    loading = false
   }
 }

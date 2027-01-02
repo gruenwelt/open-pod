@@ -81,7 +81,8 @@ enum KaraokeFiles {
 
 extension KaraokeFiles {
     enum Availability: String, Codable {
-        case missing, plain, timed
+        case missing, plain, timed, words
+        var timedLyrics:Bool { self == .timed || self == .words }
 
         init(_ lyrics: Reply.Lyrics?) {
             guard let lyrics else { self = .missing; return }
@@ -89,7 +90,13 @@ extension KaraokeFiles {
             guard !lines.isEmpty, !(lines.count == 1 && ["instrumental","[instrumental]","(instrumental)"]
                 .contains(lines[0].text.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()))
             else { self = .missing; return }
-            self = lines.contains { $0.start != nil } ? .timed : .plain
+            if lines.allSatisfy({ line in
+                line.start != nil && line.cues.contains { cue in
+                    guard let time = cue.start, time.isFinite else {return false}
+                    return line.highlight(at:time) != nil
+                }
+            }) { self = .words }
+            else { self = lines.contains { $0.start != nil } ? .timed : .plain }
         }
     }
 

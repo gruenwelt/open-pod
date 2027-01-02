@@ -86,7 +86,10 @@ enum KaraokeAI {
         if let hit = cached(song,server:server) { return hit }
         guard (song.duration ?? 0) <= 600 else { throw ConnectionIssue("Invalid audio") }
         let fm = FileManager.default
+        try KaraokeDraft.check()
         let folder = root(server)
+        let available = try? URL.cachesDirectory.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+        guard KaraokeModelAsset.fits(Int(max(song.size ?? 0,64_000_000)),available:available) else {throw CocoaError(.fileWriteOutOfSpace)}
         let id = key(song)
         let work = folder.appendingPathComponent("."+UUID().uuidString)
         let stems = work.appendingPathComponent("stems")

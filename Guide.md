@@ -73,3 +73,6 @@ To choose your own phrase, open Shortcuts, tap +, search for Open Pod, choose Pl
 **Keep offline** saves a copy at its cached quality, even without a connection. In **Settings → Downloads**, **Downloaded** includes originals and kept copies. **Cached** lists temporary songs. Turning on **Offline mode** stops playback and cancels pending downloads. Switch it off in Downloads to return to the regular menu. Export offline audio to Files before deleting Open Pod. Gapless playback prepares the next track in the player. Save ahead and Save behind control how many tracks are stored on Wi-Fi.
 
 Add profile saves the current settings under a custom name. Station artwork selected in the editor is local to this device and account. Shared links lists existing Navidrome listening links and lets you revoke them.
+## Karaoke
+
+Open **Settings → Karaoke** for optional AI downloads, storage and folder sync. In Karaoke, use the song menu to prepare a track, edit its lyrics or add it to your karaoke favorites. See the [karaoke guide](Karaoke.md) for word timing, playback, scoring and playlists.

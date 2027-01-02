@@ -5,7 +5,38 @@ import Combine
     let audio = AVPlayer()
     let mic = KaraokeMic()
     @Published var song:Record?
-    @Published var queue:[Record] = []
+    @Published var collection=KaraokeCollection()
+    @Published var completed:KaraokeRun?
+    private var library:Server?
+    private var restoring=false
+    func restoreQueue(_ songs:[Record],_ server:Server) {
+        guard library?.scope != server.scope else {return}
+        library=server
+        collection=KaraokeCollection.load(server)
+        let map=Dictionary(songs.map{($0.id,$0)},uniquingKeysWith:{a,_ in a})
+        restoring=true
+        queue=collection.queue.compactMap{map[$0]}
+        restoring=false
+    }
+    func favorite(_ song:Record,_ server:Server) {
+        if !collection.favorites.insert(song.id).inserted {collection.favorites.remove(song.id)}
+        collection.save(server)
+    }
+    @Published var queue:[Record] = [] {
+        didSet {
+            if let library,!restoring {
+                collection.queue=queue.map(\.id)
+                collection.save(library)
+            }
+        }
+    }
+    private func complete(_ song:Record,_ source:Server) {
+        if library == nil { collection=KaraokeCollection.load(source) }
+        let run=KaraokeRun(song:song,score:score,split:split)
+        completed=run
+        collection.record(run)
+        collection.save(source)
+    }
     @Published var lines:[SingingLine] = []
     @Published var duet = false {
         didSet {
@@ -123,7 +154,7 @@ import Combine
         guard lines.indices.contains(index),let t = lines[index].start else { return }
         seek((t-offset-timing)/1000)
     }
-    func resetScore() { score = SingingScore(); result = "" }
+    func resetScore() { score = SingingScore(); result = ""; completed=nil }
     func clearLoop() { loopStart = nil; loopEnd = nil }
     func markLoop() {
         if let start = loopStart {
@@ -241,12 +272,14 @@ import Combine
                         guard let self,self.generation == token, self.playing else { return }
                         if let a = self.loopStart,self.loopEnd != nil {
                             self.seek(a); self.resume()
-                        } else if self.queue.isEmpty {
+                        } else {
+                            self.complete(record,source)
+                            if !self.queue.isEmpty { self.next(player);return }
                             self.playing = false; self.finished = true
                             self.seconds = self.duration
                             self.result = self.score.summary(split:self.split)
                             self.mic.stop()
-                        } else { self.next(player) }
+                        }
                     }
                 loading = false
                 preparation = nil

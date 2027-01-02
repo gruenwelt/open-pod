@@ -8,6 +8,8 @@ struct KaraokeAction: Identifiable {
   let ready: Bool
   let timed: Bool
   var draft = false
+  var selected = Set<Int>()
+  var confirmedPlan = false
 
   // The list badge may be stale. Use the actual pair found when the sheet opens.
   func requiredModels(hasPair: Bool, qwen: Bool = false, anchors: Bool = true)
@@ -28,6 +30,7 @@ struct KaraokeActionView: View {
   let pause: () -> Void
   let play: () -> Void
   let refresh: () -> Void
+  var advance: (() -> Void)? = nil
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scene
   @State private var task: Task<Void, Never>?
@@ -129,6 +132,7 @@ struct KaraokeActionView: View {
             Text("Choose a song up to ten minutes long.")
           } else {
             if request.timing {
+              if !request.selected.isEmpty { Text("Changes apply only to the selected lines.") }
               KaraokeTimingPicker(selection: $timingPreference)
               if qwen {
                 Text(
@@ -216,7 +220,18 @@ struct KaraokeActionView: View {
       for asset in request.requiredModels(hasPair: found, qwen: qwen, anchors: anchors) {
         await downloads.check(asset)
       }
-      if !Task.isCancelled { hasPair = found }
+      if !Task.isCancelled {
+        hasPair = found
+        if request.confirmedPlan && ((song.duration ?? 0) <= 600) && missing.isEmpty
+          && (!request.ready || found) && !(request.draft && replacing)
+        {
+          if !request.timing && !request.draft && found {
+            advance?()
+          } else {
+            start(createPair: !found)
+          }
+        }
+      }
     }
     .task(id: qwen) {
       guard hasPair != nil, request.timing, canTime, !server.isDemo else { return }
@@ -226,7 +241,7 @@ struct KaraokeActionView: View {
     .onReceive(
       NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)
     ) { _ in
-      if KaraokeDraft.hot && !saving && (request.draft || (request.timing && qwen)) {
+      if KaraokeDraft.hot && !saving && task != nil {
         heatStopped = true
         task?.cancel()
         Task { await transcriber.release() }
@@ -286,6 +301,7 @@ struct KaraokeActionView: View {
           finished = "Saved on this iPhone. Check folder access and use Sync now to retry."
         }
         refresh()
+        if !UserDefaults.standard.bool(forKey: KaraokeFolder.failureKey(server)) { advance?() }
       } catch {
         if request.draft { saveError = true } else { finished = "Couldn’t save word timing." }
       }
@@ -304,7 +320,7 @@ struct KaraokeActionView: View {
       do {
         var lyrics: Reply.Lyrics?
         var timingModel: URL?
-        if request.draft || (request.timing && qwen) { try KaraokeDraft.check() }
+        try KaraokeDraft.check()
         if request.timing {
           guard #available(iOS 18, *) else { return }
           let raw = await KaraokeFiles.lyrics(song, server: server)
@@ -376,6 +392,7 @@ struct KaraokeActionView: View {
             finished = "Saved on this iPhone. Check folder access and use Sync now to retry."
           } else {
             finished = "Backing track ready."
+            advance?()
           }
           return
         }
@@ -396,10 +413,12 @@ struct KaraokeActionView: View {
         }
         try Task.checkCancellation()
         voice = url
-        preview = result
+        preview = try KaraokeRevision.restrict(result, to: request.selected, original: lyrics)
       } catch {
         if heatStopped || (error as? KaraokeDraft.Failure) == .hot {
           finished = "Your iPhone is warm. Let it cool, then try again."
+        } else if (error as? CocoaError)?.code == .fileWriteOutOfSpace {
+          finished = "Free up storage and try again."
         } else if Task.isCancelled {
           finished = "Cancelled"
         } else {

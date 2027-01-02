@@ -44,7 +44,7 @@ import XCTest
         tap("Duet")
         let first = app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Golden Hour")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout:8))
-        XCTAssertTrue((first.value as? String)?.contains("Timed lyrics") == true)
+        XCTAssertTrue((first.value as? String)?.contains("Word timing") == true)
         for id in ["SongTiming","SongBacking"] {
             let item=app.buttons[id].firstMatch
             XCTAssertTrue(item.isHittable)

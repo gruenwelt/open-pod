@@ -23,6 +23,10 @@ struct KaraokeRoom:View {
     @State private var action:KaraokeAction?
     @State private var transcriber = KaraokeTranscriber()
     @State private var generating = false
+    @State private var filter:SingingFilter = .all
+    @State private var editing:Record?
+    @State private var planner:KaraokePlan?
+    @State private var history=false
     @State private var missingOnly = true
     @State private var started = false
     @State private var oldIdle = false
@@ -111,6 +115,9 @@ struct KaraokeRoom:View {
             Task { await transcriber.release() }
             UIApplication.shared.isIdleTimerDisabled = oldIdle
         }
+        .onReceive(NotificationCenter.default.publisher(for:.karaokeModelRemoved)) { _ in
+            Task { await transcriber.release() }
+        }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in
             Task { await transcriber.release() }
         }
@@ -175,13 +182,20 @@ struct KaraokeRoom:View {
     private func lyricStatus(_ song:Record) -> KaraokeFiles.Availability {
         let local = availability[song.id] ?? .missing
         let saved = sharedLyrics[song.id] ?? .missing
-        return local == .missing || saved == .timed ? saved : local
+        return saved == .missing ? local : saved
     }
 
     private func matches(_ song:Record) -> Bool {
         let status = lyricStatus(song)
         guard status != .missing else { return false }
-        return (!timedOnly || status == .timed) && (!backingOnly || hasBacking(song)) &&
+        switch filter {
+        case .all:break
+        case .ready:guard status == .words && hasBacking(song) else {return false}
+        case .favorites:guard session.collection.favorites.contains(song.id) else{return false}
+        case .recent:guard session.collection.runs.contains(where:{$0.songID==song.id}) else{return false}
+        case .queue:guard session.queue.contains(where:{$0.id==song.id}) else{return false}
+        }
+        return (!timedOnly || status.timedLyrics) && (!backingOnly || hasBacking(song)) &&
             (query.isEmpty || (song.label+" "+song.credit).localizedStandardContains(query))
     }
 
@@ -196,6 +210,7 @@ struct KaraokeRoom:View {
             var seen = Set<String>()
             songs = found.filter { seen.insert($0.id).inserted && !(Options.enabled("hideExplicit") && $0.explicitStatus == "explicit") }
                 .sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
+            session.restoreQueue(songs,server)
             let saved = await KaraokeFiles.cachedStatuses(songs,server:server,offline:offline)
             try Task.checkCancellation()
             availability = saved
@@ -269,13 +284,13 @@ struct KaraokeRoom:View {
     }
 
     private func badges(_ song:Record) -> some View {
-        let timed = lyricStatus(song) == .timed
+        let timed = lyricStatus(song).timedLyrics
         let ready = hasBacking(song)
         return HStack(spacing:0) {
             icon(timed ? "clock.fill":"clock",timed ? "Redo word timing":"Generate word timing") {
                 action=KaraokeAction(song:song,timing:true,ready:ready,timed:timed)
-            }.foregroundStyle(timed ? availableGreen : Color.white.opacity(0.55))
-                .accessibilityValue(Text(song.label)).accessibilityIdentifier("SongTiming")
+            }.foregroundStyle(lyricStatus(song) == .words ? availableGreen : timed ? Color.yellow : Color.white.opacity(0.55))
+                .accessibilityValue(Text(song.label)).accessibilityIdentifier("SongTiming").accessibilityHint(lyricStatus(song) == .words ? "Word timing" : timed ? "Line timing" : "Generate word timing")
             icon(ready ? "mic.slash.fill":"mic.slash",ready ? "Backing track":"Remove vocals") {
                 action=KaraokeAction(song:song,timing:false,ready:ready,timed:timed)
             }.foregroundStyle(ready ? availableGreen : Color.white.opacity(0.55))
@@ -284,15 +299,24 @@ struct KaraokeRoom:View {
     }
 
     private func songStatus(_ song:Record) -> Text {
-        let label = lyricStatus(song) == .timed ? Text("Timed lyrics") : Text("Plain lyrics")
+        let label = lyricStatus(song) == .words ? Text("Word timing") : lyricStatus(song).timedLyrics ? Text("Line timing") : Text("Plain lyrics")
         return hasBacking(song) ? label + Text(", ") + Text("Backing track") : label
     }
 
+    private func filteredSongs()->[Record] {
+        if filter == .queue {return session.queue.filter(matches)}
+        if filter == .recent {
+            let map=Dictionary(songs.map{($0.id,$0)},uniquingKeysWith:{a,_ in a})
+            var seen=Set<String>()
+            return session.collection.runs.compactMap{seen.insert($0.songID).inserted ? map[$0.songID] : nil}.filter(matches)
+        }
+        return songs.filter(matches)
+    }
     private func library(_ server:Server,embedded:Bool) -> some View {
         let filtered = generating ? songs.filter { song in
             (!missingOnly || (lyricStatus(song) == .missing && (availability[song.id] != nil || Options.enabled("localPlayback")))) &&
             (query.isEmpty || (song.label+" "+song.credit).localizedStandardContains(query))
-        } : songs.filter(matches)
+        } : filteredSongs()
         return VStack(spacing:12) {
             HStack {
                 icon(embedded ? "chevron.down" : "xmark", "Done") {
@@ -313,6 +337,20 @@ struct KaraokeRoom:View {
                 if !query.isEmpty { icon("xmark.circle.fill","Clear") { query="" } }
             }.padding(.horizontal,14).frame(height:46)
                 .background(.white.opacity(0.09),in:RoundedRectangle(cornerRadius:15)).padding(.horizontal,18)
+            if !generating && !server.isDemo {
+                HStack {
+                    Menu {
+                        Picker("Filters",selection:$filter) {
+                            ForEach(SingingFilter.allCases,id:\.self) { mode in Text(mode.title).tag(mode) }
+                        }
+                    } label: {Label(filter.title, systemImage:"line.3.horizontal.decrease.circle").lineLimit(1)}.accessibilityIdentifier("SingingFilter")
+                    Spacer()
+                    icon("clock.arrow.circlepath","Score history"){history=true}.disabled(session.collection.runs.isEmpty)
+                    icon("checklist","Prepare playlist"){
+                        planner=KaraokePlan(songs:filter == .all && query.isEmpty ? session.queue : filtered,chooseList:true)
+                    }.accessibilityIdentifier("PrepareList")
+                }.foregroundStyle(mint).padding(.horizontal,18)
+            }
             ScrollView {
                 LazyVStack(alignment:.leading,spacing:0) {
                     if generating {
@@ -325,7 +363,7 @@ struct KaraokeRoom:View {
                             .padding(.bottom,10).accessibilityIdentifier("OnlyMissingLyrics")
                         Text("Choose a song to create an editable draft. Nothing is generated until you confirm.")
                             .font(.footnote).foregroundStyle(.secondary).padding(.bottom,10)
-                    } else if query.isEmpty {
+                    } else if query.isEmpty && filter == .all {
                         if !embedded {
                             HStack {
                                 VStack(alignment:.leading,spacing:5) {
@@ -371,7 +409,12 @@ struct KaraokeRoom:View {
                         }
                         heading("Songs")
                     }
-                    if !generating { songFilters }
+                    if !generating {
+                        songFilters
+                        if !server.isDemo && filter == .ready {
+                            Text("A green clock means word timing. Yellow means line timing.").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     if !generating && backingOnly && askRemoval && !server.isDemo && !embedded && filtered.isEmpty && !fetching && !failed && query.isEmpty {
                         Text("Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.")
                             .font(.footnote).foregroundStyle(.secondary).padding(.top,8)
@@ -384,7 +427,7 @@ struct KaraokeRoom:View {
                         if generating {
                             Button {
                                 action = KaraokeAction(song:song,timing:false,ready:hasBacking(song),
-                                    timed:lyricStatus(song) == .timed, draft:true)
+                                    timed:lyricStatus(song).timedLyrics, draft:true)
                             } label: {
                                 HStack {
                                     songLabel(song,server)
@@ -395,6 +438,15 @@ struct KaraokeRoom:View {
                     }
                 }.buttonStyle(.plain).padding(.horizontal,20).padding(.bottom,28)
             }.scrollDismissesKeyboard(.immediately)
+        }
+        .sheet(isPresented:$history){
+            KaraokeHistory(collection:session.collection,songs:songs){choose($0,server)}
+        }
+        .sheet(item:$editing,onDismiss:{folderRevision+=1}) {song in
+            KaraokeEditor(song:song,server:server,pause:pauseForTools,refresh:{reload+=1;folderRevision+=1;if session.song?.id == song.id {session.refreshLyrics(song,server)}})
+        }
+        .sheet(item:$planner,onDismiss:{folderRevision+=1;reload+=1}) {plan in
+            KaraokePreparationView(plan:plan,server:server,transcriber:transcriber,pause:pauseForTools)
         }
         .sheet(item:$action,onDismiss:{folderRevision+=1}) { request in
             KaraokeActionView(request:request,server:server,transcriber:transcriber,pause:{
@@ -412,6 +464,11 @@ struct KaraokeRoom:View {
             }).preferredColorScheme(.dark).tint(mint)
         }
     }
+    private func pauseForTools(){
+        if player.playing {player.toggle()}
+        session.pause()
+        mic.stop()
+    }
     private func heading(_ title:LocalizedStringKey) -> some View {
         Text(title).font(.headline).foregroundStyle(mint).padding(.top,10).padding(.bottom,5)
     }
@@ -419,6 +476,11 @@ struct KaraokeRoom:View {
         HStack(spacing:12) {
             CoverThumb(server:server,record:song,symbol:"music.note")
                 .frame(width:42,height:42).background(.white.opacity(0.08),in:RoundedRectangle(cornerRadius:10))
+                .overlay(alignment:.bottomTrailing){
+                    if hasBacking(song) && lyricStatus(song) == .words {
+                        Image(systemName:"star.fill").font(.caption).foregroundStyle(.yellow).padding(3).background(night,in:Circle()).accessibilityLabel("Karaoke ready")
+                    }
+                }
             VStack(alignment:.leading,spacing:3) {
                 Text(song.label).font(.body.weight(.medium)).lineLimit(1)
                 if !song.credit.isEmpty { Text(song.credit).font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1) }
@@ -440,6 +502,16 @@ struct KaraokeRoom:View {
                 else { session.queue.append(song) }
             }.foregroundStyle(added ? mint : Color.white.opacity(0.76))
                 .accessibilityValue(Text(song.label))
+            if !server.isDemo {
+                Menu {
+                    Button {planner=KaraokePlan(songs:[song])} label:{Label("Prepare for karaoke",systemImage:"checklist")}.accessibilityIdentifier("PrepareTrack")
+                    Button {editing=song} label:{Label("Edit lyrics",systemImage:"pencil")}.accessibilityIdentifier("EditLyrics")
+                    Button {session.favorite(song,server)} label:{
+                        if session.collection.favorites.contains(song.id) {Label("Remove from favorites",systemImage:"heart.slash")}
+                        else {Label("Add to favorites",systemImage:"heart")}
+                    }
+                }label:{Image(systemName:"ellipsis").frame(width:40,height:44)}.accessibilityLabel("More options").accessibilityValue(Text(song.label)).accessibilityIdentifier("SongOptions")
+            }
         }.overlay(alignment:.bottom) { Divider().overlay(.white.opacity(0.08)) }
     }
 
@@ -477,11 +549,16 @@ struct KaraokeRoom:View {
                         Button("Retry") { session.select(song,on:server,player:player,original:true) }.buttonStyle(.bordered)
                     }.frame(maxWidth:.infinity,maxHeight:.infinity)
                 } else if session.finished {
-                    VStack(spacing:14) {
-                        Image(systemName:"music.mic").font(.largeTitle).foregroundStyle(mint)
-                        Text("Song complete").font(.title.bold())
-                        Text(session.result).font(.title2.monospacedDigit())
-                        Button("Choose a song") { panel = .songs }.buttonStyle(.bordered)
+                    ScrollView {
+                        VStack(spacing:14) {
+                            Text("Song complete").font(.title.bold())
+                            if let run=session.completed {KaraokeSummary(run:run,best:session.collection.best[KaraokeCollection.key(run)])}
+                            HStack{
+                                Button("Sing again"){session.select(song,on:server,player:player)}
+                                Button("Choose a song"){panel = .songs}
+                            }.buttonStyle(.bordered)
+                            if !session.queue.isEmpty {Button("Play next"){session.next(player)}}
+                        }.padding(.horizontal,24)
                     }.frame(maxWidth:.infinity,maxHeight:.infinity)
                 } else if session.lyricsLoading {
                     ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity)

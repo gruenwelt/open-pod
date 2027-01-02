@@ -489,9 +489,9 @@ final class StorageChecks:XCTestCase {
         }
         XCTAssertEqual(restored?.0.id,info.id)
         let statuses = await service.lyricStatuses([track],server:server)
-        XCTAssertEqual(statuses[track.id],.timed)
+        XCTAssertEqual(statuses[track.id],.words)
         let words = await service.opened(track,server:server)
-        XCTAssertEqual(KaraokeFiles.Availability(words),.timed)
+        XCTAssertEqual(KaraokeFiles.Availability(words),.words)
         XCTAssertEqual(KaraokeFolder.adjustment(track,server),300)
         let moved = folder.appendingPathComponent("temporarily-missing")
         try fm.moveItem(at:root,to:moved)
@@ -923,5 +923,68 @@ extension StorageChecks {
         let rows = try KaraokeDraft.lines([(200,1100,"Blue garden"),(2000,3100,"Green fields")],duration:4000)
         XCTAssertEqual(try QwenTiming.anchors(SingingLine.lines(plain),rows),[200,2000])
         XCTAssertThrowsError(try QwenTiming.anchors(SingingLine.lines(plain),[]))
+    }
+}
+extension StorageChecks {
+    func testReadinessAndReview() throws {
+        let song=Record(id:UUID().uuidString,title:"test")
+        let plain=Reply.Lyrics(line:[.init(value:"One",start:100),.init(value:"Two",start:600)],offset:100)
+        let complete=Reply.Lyrics(cueLine:[.init(index:0,value:"One",start:90,cue:[.init(start:90,end:280,byteStart:0,byteEnd:2)]),.init(index:1,value:"Two",start:500,cue:[.init(start:500,end:700,byteStart:0,byteEnd:2)])],line:[.init(value:"One",start:90),.init(value:"Two",start:500)])
+        XCTAssertEqual(KaraokeFiles.Availability(complete),.words)
+        let test=try KaraokeRevision.restrict(.init(lyrics:complete,changedLines:[]),to:[0],original:plain)
+        XCTAssertEqual(test.changedLines,[0])
+        XCTAssertEqual(test.lyrics.cueLine?.first?.start,190)
+        XCTAssertEqual(test.lyrics.line?.last?.start,600)
+        XCTAssertEqual(KaraokeFiles.Availability(test.lyrics),.timed)
+        for status in [KaraokeFiles.Availability.missing,.plain,.timed,.words] {
+            for audio in [true,false] {
+                let step=KaraokePlan.Step(song:song,status:status,audio:audio)
+                XCTAssertEqual(step.ready,status == .words && audio)
+                XCTAssertEqual(step.action.draft,status == .missing)
+                XCTAssertEqual(step.action.timing,status == .timed || status == .plain)
+            }
+        }
+        let lines=SingingLine.lines(complete)
+        let edited=try KaraokeRevision.edited(complete,lines:lines,texts:["One","Three"],times:[90,800],duration:2)
+        XCTAssertEqual(edited.cueLine?.first?.cue?.count,1)
+        XCTAssertEqual(edited.cueLine?.last?.cue?.count,0)
+        XCTAssertEqual(SingingLine.lines(edited).last?.text,"Three")
+        XCTAssertThrowsError(try KaraokeRevision.edited(complete,lines:lines,texts:["One","Two"],times:[600,400],duration:2))
+    }
+    func testScoreHistory() throws {
+        var score=SingingScore()
+        let song=Record(id:UUID().uuidString)
+        let good=VocalReading(level:0.6,frequency:440)
+        let miss=VocalReading(level:0.1,frequency:0)
+        for i in 0..<10 {score.record(bin:i,target:440,voices:[good,i==4 ? miss:good],part:.both,split:true)}
+        let run=KaraokeRun(song:song,score:score,split:true)
+        XCTAssertEqual(run.streak,[10,5])
+        XCTAssertEqual(run.pitch,[100,90])
+        XCTAssertEqual(run.overall,95)
+        var library=KaraokeCollection()
+        library.queue=[song.id]
+        library.favorites.insert(song.id)
+        library.record(run)
+        let copy=try JSONDecoder().decode(KaraokeCollection.self,from:JSONEncoder().encode(library))
+        XCTAssertEqual(copy.queue,[song.id])
+        XCTAssertEqual(copy.best[KaraokeCollection.key(run)],95)
+        XCTAssertTrue(copy.favorites.contains(song.id))
+        XCTAssertEqual(copy.runs.count,1)
+    }
+    func testModelSafety() throws {
+        XCTAssertFalse(KaraokeDraft.mustCool(.nominal))
+        XCTAssertFalse(KaraokeDraft.mustCool(.fair))
+        XCTAssertTrue(KaraokeDraft.mustCool(.serious))
+        XCTAssertTrue(KaraokeDraft.mustCool(.critical))
+        XCTAssertFalse(KaraokeModelAsset.fits(1_000_000_000,available:1_000_000_000))
+        XCTAssertTrue(KaraokeModelAsset.fits(1_000_000_000,available:3_000_000_000))
+        let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {try? FileManager.default.removeItem(at:file)}
+        try Data([0,1,2]).write(to:file)
+        XCTAssertThrowsError(try KaraokeModelCatalog.Release.verify(file,size:3,hash:String(repeating:"0",count:64)))
+        for asset in KaraokeModelAsset.allCases {
+            let model=try XCTUnwrap(asset.current)
+            XCTAssertTrue(asset.github(model.version).absoluteString.hasPrefix("https://github.com/gruenwelt/open-pod/releases/download/"))
+        }
     }
 }

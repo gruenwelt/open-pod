@@ -2,18 +2,32 @@
 
 ## On the phone
 
-The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches. A green clock means line or word timing is available. A green crossed-out microphone means a matching backing track and vocal file are available on the phone or in the linked folder. Tap **Timed lyrics** or **Backing track** above the songs to filter, or select both. The refresh button rechecks the server. Online, the picker reuses results for a day and rechecks missing lyrics after an hour. Offline, it shows downloaded songs with cached lyrics.
+The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches. A yellow clock indicates line timing or partial word timing. A green clock indicates word cues on every visible line. A star means that both word timing and the backing track are available. A green crossed-out microphone means a matching backing track and vocal file are available on the phone or in the linked folder. Tap **Timed lyrics** or **Backing track** above the songs to filter, or select both. The refresh button rechecks the server. Online, the picker reuses results for a day and rechecks missing lyrics after an hour. Offline, it shows downloaded songs with cached lyrics.
 
 1. Choose **Karaoke** from the wheel, the library sidebar or Track tools. Try the virtual library for a short demonstration. When you select a song, regular playback pauses and your usual queue stays intact.
 2. Select **Solo** or **Duet**. In Duet, mint is A and pink is B. When singer metadata is missing, lines alternate. Hold a line to assign it to A, B or both for this song. A countdown appears up to five seconds before the first timed line.
 3. Tap a timed line to jump there. Text scrolls with the song when timestamps are available. Individual words light up only when there are word timings. Scroll plain lyrics yourself. Offline mode can reuse previously viewed karaoke lyrics while they remain cached.
 4. Use **Settings → Karaoke → Lyric text size** to change the font size. During a song, open **Karaoke settings → Practice** to adjust speed or shift existing lyric timing. Positive timing values bring the lyrics forward. To rehearse, set the loop start, let at least a second play, then set the loop end. Clear the loop to continue.
 5. Tap the microphone to see your level and pitch, then tap **Hear my voice** to sing through the speaker. Tap **Mute voice** to keep just the meter and scoring, or tap the mic again to stop capture. The app never saves or uploads your microphone audio. Backgrounding, interruptions, unplugging a route or leaving karaoke stops capture. Tap **×** during a song to stop playback and the mic and return to the Karaoke song list. Your queue, search, filters and Solo or Duet selection stay in place. Tap **×** on the list to leave Karaoke.
-6. Use **+** to queue other tracks. At the end, the next starts automatically. The party queue lasts until you exit.
+6. Use **+** to queue other tracks. At the end, the next starts automatically. The party queue and karaoke favorites are saved on this phone for the signed-in library.
 
 ### Song list actions
 
-Tap the crossed-out microphone beside a song to confirm vocal removal without starting playback. A green microphone opens a prompt to play the existing backing track. Tap the clock to generate word timing for plain lyrics or redo existing timestamps. A green clock can mean either line or word timing. These actions require your own library.
+Tap the crossed-out microphone beside a song to confirm vocal removal without starting playback. A green microphone opens a prompt to play the existing backing track. Tap the clock to generate word timing for plain lyrics or redo existing timestamps. Use the **Karaoke ready** filter for songs with a star. These actions require your own library.
+
+### Your songs and scores
+
+Open the filter beside the history button to choose **Karaoke favorites**, **Recently sung**, **Karaoke ready** or **Party queue**. The song menu (…) lets you favorite a track for karaoke without changing your music favorites in Navidrome. The history button shows up to 500 performances on this phone. A completed song advances the party queue automatically. At the end you can sing again or choose another song.
+
+For scored performances, pitch accuracy is the proportion of scored samples within 50 cents of the reference pitch, allowing octave changes. Best streak measures consecutive accurate 100 ms intervals. The overall score averages the available channel scores. Personal bests for shared and separate inputs are stored independently.
+
+### Prepare one song or a playlist
+
+Tap **… → Prepare for karaoke** beside a song or the checklist above the list for a playlist. Select a Navidrome playlist or use the party queue or filtered selection. The app lists missing steps before you start. Prepared songs are skipped. Keep the screen open and review drafts and proposed word timings when prompted. Cancel to stop the remaining work. You can reopen preparation to check what remains. A partial timing result may still need corrections.
+
+### Edit lyrics and timing
+
+Tap **… → Edit lyrics** to correct text. Start playback and tap **Tap to sync** as each line begins. Tap a line time to select that line and move the playback position. Save edits before selecting individual lines for a timing retry. The aligner uses the song as context and applies accepted changes only to matching selected lines. Changed lines lose outdated word highlights until you retime them. Under **…**, use **Undo last edit** for the previous saved copy, or **Restore from Navidrome** to fetch the current server version. Review and confirm the replacement. These actions change the karaoke copy and can sync to the chosen folder.
 
 ### On-device vocal removal
 
@@ -31,11 +45,13 @@ Open **Settings → Karaoke → AI models** and download the models you need. Th
 - **Generate lyrics** uses [Whisper Large v3 Turbo](https://huggingface.co/argmaxinc/whisperkit-coreml) in the compressed 626 MB format, about 630 MB including the tokenizer.
 - **Multilingual word timing** uses [Qwen3 ForcedAligner 0.6B INT8](https://huggingface.co/aufklarer/Qwen3-ForcedAligner-0.6B-CoreML-INT8), about 1.08 GB. It places existing words against the vocal recording.
 
-Whisper and Qwen require iOS 18 or later. Each is a separate optional download from a pinned Hugging Face revision. Open Pod verifies each file before installation. It only loads the model after confirmation. Whisper can stay in memory during the session and is released on exit, backgrounding, memory pressure or before running separation or Qwen. Keep the app open while processing. If the phone gets too warm, wait for it to cool before retrying.
+Whisper and Qwen require iOS 18 or later. Each is a separate optional download. Open Pod verifies each file before installation. It only loads the model after confirmation. Whisper can stay in memory during the session and is released on exit, backgrounding, memory pressure or before running separation or Qwen. Keep the app open while processing. If the phone gets too warm, wait for it to cool before retrying.
 
-For vocal removal and English wav2vec timing the phone downloads models from [Open Pod’s GitHub release](https://github.com/gruenwelt/open-pod/releases/tag/karaoke-models-v1.0). If GitHub is unavailable or the archive fails verification, the app tries the corresponding model on Hugging Face. It checks the ZIP and every model file against the expected size and SHA-256 digest. If both sources fail, retry later. The download respects offline mode and your Wi-Fi preference. Song audio, lyrics and Navidrome credentials stay out of these requests.
+The phone downloads all four models from [Open Pod’s GitHub release](https://github.com/gruenwelt/open-pod/releases/tag/karaoke-models-v1.0). If GitHub is unavailable or the archive fails verification, the app tries the corresponding model on Hugging Face. It checks the ZIP and every model file against the expected size and SHA-256 digest. If both sources fail, retry later. The download respects offline mode and your Wi-Fi preference. Song audio, lyrics and Navidrome credentials stay out of these requests.
 
-When you open **AI models** online, the app checks [open-pod.de](https://open-pod.de/karaoke-models.json) for compatible vocal removal and wav2vec versions. Pull down to refresh. Tap **Update** to install an available version. The phone checks the new model with a test prediction before switching. If the update fails, the previous copy remains available. Each phone keeps its own models for offline use. The original download links and checksums ship with the app so you can still download the initial versions if the website is unavailable.
+When you open **AI models** online, the app checks [open-pod.de](https://open-pod.de/karaoke-models.json) for compatible versions of all four models. Pull down to refresh. Tap **Update** to install an available version. The phone checks that the updated models can load and checks the vocal separation and wav2vec processors with test predictions before switching. If the update fails, the previous copy remains available. Each phone keeps its own models for offline use. The original download links and checksums ship with the app so you can still download the initial versions if the website is unavailable.
+
+Open **Settings → Karaoke → Karaoke storage** to review model, audio and lyric storage. Delete local generated audio or corrections separately, or open **AI models** to remove a model. Deleting a correction also removes the local undo copy. Shared files remain in the selected folder and can be restored by syncing. Disconnect the folder first to keep its contents from returning.
 
 ### Preparing audio
 

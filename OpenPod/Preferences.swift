@@ -810,7 +810,10 @@ private struct KaraokePreferences:View {
                     Label("AI models", systemImage:"arrow.down.circle")
                 }.accessibilityIdentifier("KaraokeModels")
             }
-            if let server { KaraokeFolderLink(server:server) }
+            if let server {
+                if !server.isDemo { NavigationLink { KaraokeStorage(server:server) } label: { Label("Karaoke storage",systemImage:"internaldrive") }.accessibilityIdentifier("KaraokeStorage") }
+                KaraokeFolderLink(server:server)
+            }
             Section {
                 Stepper(value:$textSize,in:20...48,step:2) {
                     LabeledContent("Lyric text size",value:String(Int(textSize)))

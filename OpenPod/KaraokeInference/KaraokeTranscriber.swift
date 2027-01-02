@@ -10,7 +10,8 @@ struct KaraokeDraftLine: Identifiable {
 
 enum KaraokeDraft {
   enum Failure: Error { case noVocals, hot, busy, length }
-  static var hot: Bool { ProcessInfo.processInfo.thermalState.rawValue >= 2 }
+  static func mustCool(_ state:ProcessInfo.ThermalState)->Bool {state == .serious || state == .critical}
+  static var hot: Bool { mustCool(ProcessInfo.processInfo.thermalState) }
   static func check() throws {
     try Task.checkCancellation()
     if hot { throw Failure.hot }
@@ -83,6 +84,11 @@ actor KaraokeTranscriber {
   private var busy = false
   private var revision = 0
   var loaded: Bool { model != nil }
+
+  static func validate(_ url: URL) async throws {
+    let config = WhisperKitConfig(modelFolder:url.path,tokenizerFolder:url,verbose:false,prewarm:false,load:true,download:false)
+    _ = try await WhisperKit(config)
+  }
 
   func release() {
     revision += 1

@@ -13,4 +13,4 @@ The checked-in `OpenPod/karaoke-models.json` is the baseline for fresh installs 
 
 ## Optional lyric models
 
-The preview downloads Whisper Turbo and Qwen3 directly from pinned Hugging Face revisions. They use per-file checksums from the bundled catalog and do not participate in website updates. To reproduce their catalog entries, append the local Turbo and Qwen Core ML directories to the packaging command above. Keep the generated archives outside the repository. Adding a new revision for these models currently requires a client update.
+Whisper Turbo and Qwen3 use GitHub Releases and the website catalog. Their v1 supplemental catalog and checksums are karaoke-lyrics-models.json and Lyrics-SHA256SUMS.txt. The website serves the combined file as karaoke-models.json. To reproduce their catalog entries, append the local Turbo and Qwen Core ML directories to the packaging command above. Keep the generated archives outside the repository. Preserve the exact filenames and tensor layouts when publishing compatible updates. A change to the tokenizer source or model architecture requires a client update.
