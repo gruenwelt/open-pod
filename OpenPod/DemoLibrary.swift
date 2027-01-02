@@ -75,7 +75,14 @@ actor DemoLibrary {
                 marks.append(.init(entry:song,position:Double(args["position"] ?? "") ?? 0))
             }
         case "scrobble": break
-        case "ping","getMusicFolders","getLyricsBySongId","getArtistInfo2": break
+        case "getLyricsBySongId":
+            #if DEBUG
+            if id == "1", let data = ProcessInfo.processInfo.environment["POD_TEST_LYRICS"]?.data(using:.utf8) {
+                result.lyricsList = try JSONDecoder().decode(Reply.LyricsList.self,from:data)
+            }
+            #endif
+            break
+        case "ping","getMusicFolders","getArtistInfo2": break
         case "getInternetRadioStations":
             result.internetRadioStations = .init(internetRadioStation:[
                 .init(id:"sample",name:"Open Pod Radio [Demo]",streamUrl:"openpod-demo://radio",coverArt:"demo-radio")

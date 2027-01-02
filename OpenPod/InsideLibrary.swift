@@ -1716,8 +1716,7 @@ private struct PlaybackLyrics:View {
         }.task {
             do {
                 let reply = try await server.get("getLyricsBySongId",["id":song.id])
-                let versions=reply.lyricsList?.structuredLyrics?.filter { $0.line?.isEmpty == false } ?? []
-                result=versions.first { $0.line?.contains { $0.start != nil } == true } ?? versions.first
+                result=reply.lyricsList?.preferred
                 if result == nil { message=NSLocalizedString("No lyrics available.",comment:"") }
             } catch { message=error.localizedDescription }
         }

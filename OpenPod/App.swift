@@ -974,12 +974,11 @@ struct Deck: View {
     @ViewState private var shortcutHelp:ShortcutHelp?
     @ViewState private var angle: Double?
     @ViewState private var volumeUntil: Date?
-    /// Derived from the current track so radio and offline playback can never
-    /// leave the previous song's cover on screen. `.id` on the image view
-    /// forces AsyncImage to drop its cached content when the URL changes.
-    private var artwork: URL? {
-        guard !offline, let server, let cover = player.track?.coverArt, !cover.isEmpty else { return nil }
-        return server.url("getCoverArt",["id":cover,"size":String(Options.number("art",600))])
+    @State private var frontLyrics: (key:String, lyrics:Reply.Lyrics)?
+    private var frontLyricsKey:String? {
+        guard showLyrics, page.action == "playing", !player.radio, !offline,
+              let server, let song = player.track else { return nil }
+        return server.scope + "|" + song.id
     }
     var page: Page { pages.last! }
     var ink:Color { dark ? Color(red:0.81,green:0.87,blue:1) : Color(red:0.19,green:0.17,blue:0.36) }
@@ -1339,7 +1338,7 @@ struct Deck: View {
             .overlay(RoundedRectangle(cornerRadius:expanded ? 13 : 8).strokeBorder(Color(white:0.46),lineWidth:2.6))
     }
 
-    @ViewBuilder private func display(expanded:Bool,showClock:Bool,header:CGFloat,rowHeight:CGFloat,scrolls:Bool) -> some View {
+    private func displayHeader(showClock:Bool,header:CGFloat) -> some View {
         VStack(spacing:0) {
             HStack(spacing:1) {
                 if showClock {
@@ -1370,45 +1369,84 @@ struct Deck: View {
                 }.frame(width:player.track == nil ? 51 : 72,alignment:.trailing)
             }.frame(height:header).padding(.horizontal,4)
             Rectangle().frame(height:1)
+        }
+    }
+
+    private var playbackTime: some View {
+        Text(String(format:"%d:%02d   /   %d:%02d",Int(player.seconds)/60,Int(player.seconds)%60,Int(player.duration)/60,Int(player.duration)%60)).monospacedDigit()
+    }
+
+    @ViewBuilder private func transport(lyrics:Bool) -> some View {
+        if let deadline = volumeUntil {
+            HStack {
+                Image(systemName:player.outputVolume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                ProgressView(value:player.outputVolume).tint(ink)
+                Text(player.outputVolume.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
+            }.padding(.horizontal,8).frame(height:44)
+            .task(id:deadline) {
+                do { try await Task.sleep(for:.seconds(max(0,deadline.timeIntervalSinceNow))) } catch { return }
+                if volumeUntil == deadline { volumeUntil = nil }
+            }.onDisappear { volumeUntil = nil }
+        } else if player.radio {
+            Text(server?.isDemo == true ? "Demo" : "Live radio").font(.caption)
+        } else {
+            Slider(value:Binding(get:{player.seconds},set:{player.seek($0)}),in:0...max(1,player.duration))
+                .accessibilityLabel("Playback position")
+            if !lyrics { playbackTime }
+        }
+    }
+
+    private func lyricsFooter(_ song:Record,expanded:Bool) -> some View {
+        HStack(spacing:0) {
+            TrackPress(action:{toolsFor=song},hold:{feedback.press(); toolsFor=song}) {
+                VStack(spacing:1) {
+                    MovingLabel(value:song.label,size:expanded ? 17 : 14,bold:true)
+                    playbackTime.font(.caption)
+                }.frame(minHeight:44)
+            }
+            Button { showLyrics = false } label: {
+                Image(systemName:"xmark.circle.fill").font(.title2)
+                    .frame(width:44,height:44).contentShape(Rectangle())
+            }.accessibilityLabel("Hide lyrics")
+        }
+    }
+
+    @ViewBuilder private func display(expanded:Bool,showClock:Bool,header:CGFloat,rowHeight:CGFloat,scrolls:Bool) -> some View {
+        let key = frontLyricsKey
+        let lyrics = key != nil && key == frontLyrics?.key ? frontLyrics?.lyrics : nil
+        VStack(spacing:0) {
+            if lyrics == nil { displayHeader(showClock:showClock,header:header) }
             if page.action == "playing", let song = player.track {
-                if !player.radio, showLyrics, let server {
-                    CoverLyrics(player:player,server:server,song:song,artwork:artwork).frame(maxWidth:.infinity,maxHeight:.infinity)
-                } else if player.radio ? radioMeter : songMeter {
-                    PlaybackMeter(player:player)
-                } else if let image = player.artwork {
-                    Image(uiImage:image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius:7))
-                        .padding(.vertical,4).frame(maxWidth:.infinity,maxHeight:.infinity)
+                if let lyrics, let lines = lyrics.line {
+                    CoverLyrics(player:player,lines:lines,offset:lyrics.offset ?? 0)
+                        .id(key)
+                    transport(lyrics:true)
+                    lyricsFooter(song,expanded:expanded)
                 } else {
-                    Image(systemName:"music.note").font(.system(size:54)).frame(maxWidth:.infinity,maxHeight:.infinity)
-                }
-                if showStars,!player.radio {
-                    Text(String(repeating:"★",count:min(5,max(0,song.userRating ?? 0)))+String(repeating:"☆",count:5-min(5,max(0,song.userRating ?? 0)))).font(.caption)
-                }
-                if player.radio {
-                    MovingLabel(value:song.label,size:expanded ? 19 : 16,bold:true)
-                    if let now = player.radioNowPlaying { MovingLabel(value:now,size:13).foregroundStyle(.secondary) }
-                    else if showInfo { MovingLabel(value:song.credit,size:expanded ? 15 : 13).foregroundStyle(.secondary) }
-                } else {
-                    TrackPress(action:{toolsFor=song},hold:{feedback.press(); toolsFor=song}) {
-                        VStack(spacing:0) {
-                            MovingLabel(value:song.label,size:expanded ? 19 : 16,bold:true)
-                            if showInfo { MovingLabel(value:song.credit,size:expanded ? 15 : 13).foregroundStyle(.secondary) }
-                        }.frame(minHeight:expanded ? 44 : 28)
+                    if player.radio ? radioMeter : songMeter {
+                        PlaybackMeter(player:player)
+                    } else if let image = player.artwork {
+                        Image(uiImage:image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius:7))
+                            .padding(.vertical,4).frame(maxWidth:.infinity,maxHeight:.infinity)
+                    } else {
+                        Image(systemName:"music.note").font(.system(size:54)).frame(maxWidth:.infinity,maxHeight:.infinity)
                     }
-                }
-                if let deadline = volumeUntil {
-                    HStack {
-                        Image(systemName:player.outputVolume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        ProgressView(value:player.outputVolume).tint(ink)
-                        Text(player.outputVolume.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
-                    }.padding(.horizontal,8).frame(height:44)
-                    .task(id:deadline) {
-                        do { try await Task.sleep(for:.seconds(max(0,deadline.timeIntervalSinceNow))) } catch { return }
-                        if volumeUntil == deadline { volumeUntil = nil }
-                    }.onDisappear { volumeUntil = nil }
-                } else if player.radio { Text(server?.isDemo == true ? "Demo" : "Live radio").font(.caption) } else {
-                Slider(value:Binding(get:{player.seconds},set:{player.seek($0)}),in:0...max(1,player.duration))
-                Text(String(format:"%d:%02d   /   %d:%02d",Int(player.seconds)/60,Int(player.seconds)%60,Int(player.duration)/60,Int(player.duration)%60)).monospacedDigit()
+                    if showStars,!player.radio {
+                        Text(String(repeating:"★",count:min(5,max(0,song.userRating ?? 0)))+String(repeating:"☆",count:5-min(5,max(0,song.userRating ?? 0)))).font(.caption)
+                    }
+                    if player.radio {
+                        MovingLabel(value:song.label,size:expanded ? 19 : 16,bold:true)
+                        if let now = player.radioNowPlaying { MovingLabel(value:now,size:13).foregroundStyle(.secondary) }
+                        else if showInfo { MovingLabel(value:song.credit,size:expanded ? 15 : 13).foregroundStyle(.secondary) }
+                    } else {
+                        TrackPress(action:{toolsFor=song},hold:{feedback.press(); toolsFor=song}) {
+                            VStack(spacing:0) {
+                                MovingLabel(value:song.label,size:expanded ? 19 : 16,bold:true)
+                                if showInfo { MovingLabel(value:song.credit,size:expanded ? 15 : 13).foregroundStyle(.secondary) }
+                            }.frame(minHeight:expanded ? 44 : 28)
+                        }
+                    }
+                    transport(lyrics:false)
                 }
             } else if page.action == "emptyPlaylist" || page.action == "emptyLists" {
                 PlaylistHint(noLists:page.action == "emptyLists")
@@ -1487,6 +1525,13 @@ struct Deck: View {
                 }
             }
         }.foregroundStyle(ink)
+        .task(id:key) {
+            frontLyrics = nil
+            guard let key, let server, let song = player.track else { return }
+            let reply = try? await server.get("getLyricsBySongId",["id":song.id])
+            guard !Task.isCancelled, let lyrics = reply?.lyricsList?.preferred else { return }
+            frontLyrics = (key, lyrics)
+        }
     }
     func silver(_ v:Double) -> Color { Color(red:v,green:v+0.02,blue:v+0.035) }
     var wheel: some View {

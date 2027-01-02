@@ -77,7 +77,15 @@ struct Reply: Decodable {
             lines.lastIndex { ($0.start ?? .infinity) <= seconds * 1000 + offset }
         }
     }
-    struct LyricsList: Decodable { var structuredLyrics:[Lyrics]? }
+    struct LyricsList: Decodable {
+        var structuredLyrics:[Lyrics]?
+        var preferred:Lyrics? {
+            let versions = structuredLyrics?.filter { lyrics in
+                lyrics.line?.contains { !$0.value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty } == true
+            } ?? []
+            return versions.first { $0.line?.contains { $0.start != nil } == true } ?? versions.first
+        }
+    }
     struct Share:Decodable,Identifiable {
         let id,url:String
         var description:String?
