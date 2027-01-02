@@ -3,6 +3,123 @@ import AVFoundation
 @testable import OpenPod
 
 final class StorageChecks:XCTestCase {
+    func testKaraokePitch() {
+        for rate in [44100.0,48000.0] {
+            for hz in [110.0,220.0,440.0,660.0] {
+                let samples = (0..<2048).map { Float(0.3*sin(2*Double.pi*hz*Double($0)/rate)) }
+                let input = VocalReading.measure(samples,rate:rate)
+                XCTAssertEqual(input.frequency,hz,accuracy:hz*0.03)
+                XCTAssertGreaterThan(input.level,0.2)
+                if hz == 440 { XCTAssertEqual(input.note,"A4") }
+            }
+        }
+        let silence = VocalReading.measure(Array(repeating:0,count:2048),rate:48000)
+        XCTAssertEqual(silence.frequency,0)
+        XCTAssertEqual(silence.level,0)
+    }
+
+    func testKaraokeScoring() {
+        let voices = [VocalReading(frequency:220),VocalReading(frequency:330)]
+        var shared = SingingScore(), split = SingingScore()
+        for bin in 0..<18 {
+            let part:Singer = bin < 6 ? .a : bin < 12 ? .b : .both
+            for _ in 0..<2 {
+                shared.record(bin:bin,target:440,voices:voices,part:part,split:false)
+                split.record(bin:bin,target:440,voices:voices,part:part,split:true)
+            }
+        }
+        XCTAssertEqual(shared.samples,[18,0])
+        XCTAssertNil(shared.percent(1))
+        XCTAssertEqual(shared.summary(split:false),"100%")
+        XCTAssertEqual(split.samples,[12,12])
+        XCTAssertEqual(split.percent(0),100)
+        XCTAssertEqual(split.percent(1),0)
+        split.record(bin:20,target:0,voices:voices,part:.both,split:true)
+        XCTAssertEqual(split.samples,[12,12])
+    }
+
+    func testKaraokeLyrics() throws {
+        let payload = #"""
+        {"structuredLyrics":[{"line":[{"value":"plain text"}]},{
+          "agents":[{"id":"one","role":"main"},{"id":"two","role":"main"}],
+          "line":[{"value":"hé 🌙","start":100},{"value":"next","start":900}],
+          "cueLine":[{"index":0,"agentId":"two","value":"hé 🌙","start":100,"cue":[
+            {"start":100,"end":300,"byteStart":0,"byteEnd":2},
+            {"start":300,"end":700,"byteStart":4,"byteEnd":7},
+            {"start":700,"end":800,"byteStart":5,"byteEnd":8}]}]}]}
+        """#
+        let list = try JSONDecoder().decode(Reply.LyricsList.self,from:Data(payload.utf8))
+        let lines = SingingLine.lines(try XCTUnwrap(list.singingVersion))
+        let first = try XCTUnwrap(lines.first)
+        XCTAssertEqual(first.part,.b)
+        XCTAssertNil(SingingLine.current(lines,at:99))
+        XCTAssertEqual(SingingLine.current(lines,at:900),1)
+        XCTAssertEqual(first.text[try XCTUnwrap(first.highlight(at:100))],"hé")
+        XCTAssertEqual(first.text[try XCTUnwrap(first.highlight(at:300))],"🌙")
+        XCTAssertNil(first.highlight(at:710))
+        XCTAssertNil(first.highlight(at:810))
+        let demo = SingingLine.lines(KaraokeFiles.demo)
+        XCTAssertEqual(demo.prefix(3).map(\.part),[.a,.b,.a])
+    }
+
+    @MainActor func testKaraokeLoop() {
+        let session = KaraokeSession()
+        session.duration = 24
+        session.seconds = 5
+        session.markLoop()
+        session.seconds = 5.2
+        session.markLoop()
+        XCTAssertNil(session.loopEnd)
+        session.seconds = 10
+        session.markLoop()
+        XCTAssertEqual(session.loopEnd,10)
+        XCTAssertEqual(session.seconds,5)
+        session.markLoop()
+        XCTAssertNil(session.loopStart)
+        session.close()
+    }
+
+    @MainActor func testKaraokeCompanion() async throws {
+        // Optional end-to-end fixture from the documented demo preparation command.
+        let folder = URL.documentsDirectory.appendingPathComponent("CompanionFixture")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath:folder.path),"Prepare the demo fixture first")
+        let server = try Server("https://karaoke.invalid","fixture","fixture")
+        defer { UserDefaults.standard.removeObject(forKey:KaraokeFiles.folderKey(server)) }
+        try KaraokeFiles.link(folder,server:server)
+        var song = DemoLibrary.tracks[0]
+        song.path = "virtual/track.mp3"
+        song.size = Int64(try DemoLibrary.audio(song.id).resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0)
+        let found = try await KaraokeFiles.prepared(song,server:server)
+        let (pack,cache) = try XCTUnwrap(found)
+        XCTAssertEqual(pack.pitch.count,240)
+        let (item,_) = try await KaraokeFiles.composition(cache)
+        let tracks = try await item.asset.loadTracks(withMediaType:.audio)
+        XCTAssertEqual(tracks.count,2)
+        let player = Player()
+        let session = KaraokeSession()
+        defer { session.close() }
+        session.select(song,on:server,player:player)
+        for _ in 0..<60 {
+            try await Task.sleep(for:.milliseconds(100))
+            session.tick()
+            if session.seconds > 0.1 { break }
+        }
+        XCTAssertTrue(session.hasStems)
+        XCTAssertGreaterThan(session.seconds,0.1)
+        XCTAssertEqual(session.reduction,1)
+        XCTAssertEqual(session.audio.currentItem?.audioMix?.inputParameters.count,1)
+        session.reduction = 0.4
+        let mix = try XCTUnwrap(session.audio.currentItem?.audioMix?.inputParameters.first)
+        var volume:Float = 0
+        XCTAssertTrue(mix.getVolumeRamp(for:.zero,startVolume:&volume,endVolume:nil,timeRange:nil))
+        XCTAssertEqual(volume,0.6,accuracy:0.01)
+        song.duration = 300
+        do {
+            _ = try await KaraokeFiles.prepared(song,server:server)
+            XCTFail("Should reject a version mismatch")
+        } catch is ConnectionIssue {}
+    }
+
     @MainActor func testVirtualServer() async throws {
         let demo = Server.demo
         let songs = try await demo.allSongs()

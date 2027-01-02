@@ -12,6 +12,8 @@
     float *sample;
     unsigned used, rate;
     _Atomic(float) bars[10];
+    _Atomic(float) center;
+    _Atomic(bool) stereo;
     _Atomic(uint64_t) stamp;
 }
 @end
@@ -19,6 +21,12 @@
 - (void)dealloc { free(sample); }
 @end
 static char meterKey;
+BOOL PodReduceCenter(AVPlayerItem *item, float amount) {
+    PodLevels *m = objc_getAssociatedObject(item, &meterKey);
+    if (!m) return NO;
+    atomic_store(&m->center, fmaxf(0, fminf(1, amount)));
+    return atomic_load(&m->stereo);
+}
 NSArray<NSNumber *> *PodReadLevels(AVPlayerItem *item) {
     PodLevels *meter = objc_getAssociatedObject(item, &meterKey);
     if (!meter) return @[];
@@ -94,7 +102,7 @@ static void process(MTAudioProcessingTapRef tap,CMItemCount frames,MTAudioProces
     if(MTAudioProcessingTapGetSourceAudio(tap,frames,buffers,outFlags,NULL,actual)!=noErr) return;
     PodDSP *d=MTAudioProcessingTapGetStorage(tap);
     if(!d->valid) return;
-    if (*actual<=0) return;
+    if (*actual<=0 || !buffers->mNumberBuffers) return;
     PodLevels * __unsafe_unretained meter = (__bridge PodLevels *)d->meter;
     if(buffers->mNumberBuffers && os_unfair_lock_trylock(&meter->gate)){
         AudioBuffer first=buffers->mBuffers[0];
@@ -106,6 +114,26 @@ static void process(MTAudioProcessingTapRef tap,CMItemCount frames,MTAudioProces
                 meter->sample[meter->used++]=((float*)first.mData)[k*stride];
         }
         os_unfair_lock_unlock(&meter->gate);
+    }
+    // Remove only the shared stereo component, retaining some center to avoid
+    // silencing dual-mono recordings. Handles planar and interleaved Float32.
+    AudioBuffer *left = &buffers->mBuffers[0];
+    AudioBuffer *right = buffers->mNumberBuffers == 2 ? &buffers->mBuffers[1] : left;
+    unsigned stride = left->mNumberChannels;
+    BOOL stereo = left->mData && right->mData &&
+        ((buffers->mNumberBuffers == 1 && stride == 2) ||
+         (buffers->mNumberBuffers == 2 && stride == 1 && right->mNumberChannels == 1));
+    atomic_store(&meter->stereo,stereo);
+    float reduction = atomic_load(&meter->center);
+    if (stereo && reduction > 0) {
+        float *l = left->mData;
+        float *r = (float *)right->mData + (stride == 2 ? 1 : 0);
+        size_t count = MIN(*actual,MIN(left->mDataByteSize,right->mDataByteSize)/(stride*sizeof(float)));
+        for (size_t n=0; n<count; n++) {
+            size_t i = n*stride;
+            float mid = (l[i]+r[i])*0.425f*reduction;
+            l[i] -= mid; r[i] -= mid;
+        }
     }
     double peaks[10]={0};
     unsigned base=0;

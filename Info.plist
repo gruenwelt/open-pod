@@ -11,6 +11,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Show live singing levels and measure pitch for karaoke. Your voice stays on this device and is never saved.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connect to your Navidrome server on your local network.</string>
 	<key>UIBackgroundModes</key>

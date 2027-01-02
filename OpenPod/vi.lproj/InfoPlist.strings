@@ -1,1 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Kết nối với máy chủ Navidrome trên mạng cục bộ của bạn.";
+"NSMicrophoneUsageDescription" = "Hiển thị âm lượng và cao độ khi hát karaoke. Giọng của bạn chỉ được xử lý trên thiết bị này và không được lưu.";

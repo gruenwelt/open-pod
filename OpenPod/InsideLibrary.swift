@@ -137,6 +137,7 @@ enum LibraryLayout:String {
 }
 
 struct InsideLibrary: View {
+    @Binding var karaoke:Bool
     @ObservedObject var player: Player
     let server: Server?
     @Bindable var position:LibraryPosition
@@ -225,6 +226,7 @@ struct InsideLibrary: View {
     private func openSource(_ name:String,home:Bool = false) {
         showSources = false
         showSearch = false
+        if name == "Karaoke" { karaoke = true; return }
         searching = false
         showShelves = home
         artist = ""; album = ""; query = ""
@@ -645,7 +647,7 @@ struct InsideLibrary: View {
 
     func source(_ key:String,_ name:String,_ icon:String,_ color:Color) -> some View {
         let selected = layout == .contemporary && selection == "Radio" && radioFolder == .favorites ? key == "Favorite radio" : key == selection
-        return Button { if layout == .contemporary { openSource(key) } else { choose(key) } } label:{
+        return Button { if layout == .contemporary || key == "Karaoke" { openSource(key) } else { choose(key) } } label:{
             HStack(spacing:7) {
                 if let server, let list = playlists.first(where:{ "list:"+$0.id == key }), list.coverArt != nil {
                     CoverThumb(server:server,record:list,symbol:icon)
@@ -666,6 +668,7 @@ struct InsideLibrary: View {
                 LazyVStack(alignment:.leading,spacing:0) {
                     source("Navidrome",server?.isDemo == true ? "Demo" : "Navidrome","music.note.house.fill",.yellow)
                     source("Radio","Radio","antenna.radiowaves.left.and.right",.orange)
+                    source("Karaoke","Karaoke","music.mic",.purple)
                     source("Queue","Play Queue","ipod",.gray)
                     if server?.isDemo != true { source("Downloads","Downloads","arrow.down.circle.fill",.blue) }
                     HStack {

@@ -1,0 +1,251 @@
+import AVFoundation
+import Combine
+
+@MainActor final class KaraokeSession: ObservableObject {
+    let audio = AVPlayer()
+    let mic = KaraokeMic()
+    @Published var song:Record?
+    @Published var queue:[Record] = []
+    @Published var lines:[SingingLine] = []
+    @Published var duet = false {
+        didSet {
+            if oldValue != duet {
+                if !duet && mic.split { mic.stop() }
+                resetScore()
+            }
+        }
+    }
+    @Published var assignments:[Int:Singer] = [:]
+    @Published var seconds = 0.0
+    @Published var duration = 0.0
+    @Published var playing = false
+    @Published var loading = false
+    @Published var lyricsLoading = false
+    private var autoStart = false
+    private var seekID = UUID()
+    @Published var finished = false
+    @Published var error = ""
+    @Published var packWarning = false
+    @Published var speed:Float = 1 {
+        didSet { if playing && !loading { audio.rate = speed } }
+    }
+    private var preparedReduction:Float = 1
+    private var centerReduction:Float = 0
+    @Published var reduction:Float = 0 {
+        didSet {
+            if hasStems { preparedReduction = reduction } else { centerReduction = reduction }
+            updateMix()
+        }
+    }
+    @Published var stereo = false
+    @Published var reference = [Double]()
+    @Published var score = SingingScore()
+    @Published var timing = 0.0
+    @Published var loopStart:Double?
+    @Published var loopEnd:Double?
+    @Published private(set) var hasStems = false
+    private var voice:AVCompositionTrack?
+    private var offset = 0.0
+    private var loader:Task<Void,Never>?
+    private var textTask:Task<Void,Never>?
+    private var seeking = false
+    private var generation = UUID()
+    private var server:Server?
+    private var end:AnyCancellable?
+    private var splitObserver:AnyCancellable?
+
+    init() {
+        splitObserver = mic.$split.removeDuplicates().dropFirst().sink { [weak self] _ in
+            guard let self, !self.finished else { return }
+            self.resetScore()
+        }
+    }
+    @Published var result = ""
+    var split:Bool { duet && mic.split }
+    var lyricTime:Double { seconds*1000 + offset + timing }
+    var current:Int? { SingingLine.current(lines,at:lyricTime) }
+    var timed:Bool { lines.contains { $0.start != nil } }
+    var canScore:Bool { !reference.isEmpty }
+    var countdown:Int? {
+        guard playing, let first = lines.first?.start else { return nil }
+        let wait = first-lyricTime
+        return wait > 0 && wait <= 5000 ? Int(ceil(wait/1000)) : nil
+    }
+    func part(_ index:Int) -> Singer {
+        guard lines.indices.contains(index) else { return .both }
+        return assignments[index] ?? lines[index].part
+    }
+    func jumpToLine(_ index:Int) {
+        guard lines.indices.contains(index),let t = lines[index].start else { return }
+        seek((t-offset-timing)/1000)
+    }
+    func resetScore() { score = SingingScore(); result = "" }
+    func clearLoop() { loopStart = nil; loopEnd = nil }
+    func markLoop() {
+        if let start = loopStart {
+            if loopEnd != nil { clearLoop() }
+            else if seconds >= start+1 { loopEnd = seconds; seek(start) }
+        } else { loopStart = seconds }
+    }
+
+    func select(_ record:Record, on source:Server, player:Player, original:Bool = false) {
+        if player.playing { player.toggle() }
+        stopSong()
+        server = source
+        song = record
+        seconds = 0
+        duration = max(0,record.duration ?? 0)
+        lines = []
+        assignments = [:]
+        timing = 0
+        offset = 0
+        finished = false
+        result = ""
+        error = ""
+        packWarning = false
+        loading = true
+        autoStart = true
+        lyricsLoading = true
+        resetScore()
+        let token = generation
+        textTask = Task { [weak self] in
+            let lyrics = await KaraokeFiles.lyrics(record,server:source)
+            guard let self, !Task.isCancelled, self.generation == token else { return }
+            self.lyricsLoading = false
+            guard let lyrics else { return }
+            self.offset = lyrics.offset ?? 0
+            self.lines = SingingLine.lines(lyrics)
+        }
+        loader = Task { [weak self] in
+            guard let self else { return }
+            do {
+                var ready:AVPlayerItem?
+                if !original {
+                    do {
+                        if let (pack,folder) = try await KaraokeFiles.prepared(record,server:source) {
+                            let (item,lead) = try await KaraokeFiles.composition(folder)
+                            guard !Task.isCancelled else { return }
+                            voice = lead
+                            hasStems = true
+                            if pack.pitch.filter({ $0 > 0 }).count >= 5 { reference = pack.pitch }
+                            ready = item
+                        }
+                    } catch { if !Task.isCancelled { packWarning = true } }
+                }
+                try Task.checkCancellation()
+                if ready == nil {
+                    let item = try await Media.shared.playbackItem(source,record)
+                    await SoundControl.apply(item,meterOnly:true)
+                    ready = item
+                }
+                guard let item = ready,!Task.isCancelled,generation == token else { return }
+                if autoStart && !mic.running {
+                    if #available(iOS 27, *) {
+                        let session = AVAudioSession.sharedInstance()
+                        if session.category != .playback { try session.setCategory(.playback) }
+                        _ = try await session.activate(options:[])
+                        guard !Task.isCancelled, generation == token else { return }
+                    } else { try player.activateSession() }
+                }
+                item.audioTimePitchAlgorithm = .timeDomain
+                audio.replaceCurrentItem(with:item)
+                reduction = hasStems ? preparedReduction : centerReduction
+                end = NotificationCenter.default.publisher(for:AVPlayerItem.didPlayToEndTimeNotification,object:item)
+                    .receive(on:DispatchQueue.main).sink { [weak self] _ in
+                        guard let self,self.generation == token, self.playing else { return }
+                        if let a = self.loopStart,self.loopEnd != nil {
+                            self.seek(a); self.resume()
+                        } else if self.queue.isEmpty {
+                            self.playing = false; self.finished = true
+                            self.seconds = self.duration
+                            self.result = self.score.summary(split:self.split)
+                            self.mic.stop()
+                        } else { self.next(player) }
+                    }
+                loading = false
+                if autoStart { resume() }
+            } catch {
+                if !Task.isCancelled { fail() }
+            }
+        }
+    }
+
+    private func fail() {
+        loading = false
+        pause()
+        mic.stop()
+        error = "Couldn’t play this track."
+    }
+    private func updateMix() {
+        guard let item = audio.currentItem else { return }
+        if let voice {
+            let parameters = AVMutableAudioMixInputParameters(track:voice)
+            parameters.setVolume(1-reduction,at:.zero)
+            let mix = AVMutableAudioMix()
+            mix.inputParameters = [parameters]
+            item.audioMix = mix
+        } else {
+            stereo = PodReduceCenter(item,reduction)
+        }
+    }
+    func next(_ player:Player) {
+        guard let server, !queue.isEmpty else { return }
+        select(queue.removeFirst(),on:server,player:player)
+    }
+    func seek(_ target:Double) {
+        guard !loading, duration > 0, target.isFinite else { return }
+        let token = generation
+        seeking = true
+        let request = UUID()
+        seekID = request
+        seconds = min(duration,max(0,target))
+        finished = false
+        audio.seek(to:CMTime(seconds:seconds,preferredTimescale:600),toleranceBefore:.zero,toleranceAfter:.zero) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.generation == token,self.seekID == request else { return }
+                self.seeking = false
+            }
+        }
+    }
+    func pause() { autoStart = false; audio.pause(); playing = false }
+    func resume() {
+        guard audio.currentItem != nil, error.isEmpty else { return }
+        if finished { resetScore(); seek(0) }
+        audio.playImmediately(atRate:speed)
+        playing = true
+    }
+    func tick() {
+        guard let item = audio.currentItem, !seeking, !loading, error.isEmpty else { return }
+        if item.status == .failed { fail(); return }
+        let time = audio.currentTime().seconds
+        if !stereo && !hasStems { stereo = PodReduceCenter(item,reduction) }
+        if item.duration.seconds.isFinite, item.duration.seconds > 0 { duration = item.duration.seconds }
+        guard playing, time.isFinite, time >= 0 else { return }
+        if let a = loopStart, let b = loopEnd, time >= b { seek(a); return }
+        seconds = time
+        let bin = Int(time*10)
+        if mic.fresh, audio.rate > 0, reference.indices.contains(bin) {
+            let singer = timed ? (current.map(part) ?? .both) : .both
+            score.record(bin:bin,target:reference[bin],voices:mic.readings,part:singer,split:split)
+        }
+    }
+    private func stopSong() {
+        generation = UUID()
+        loader?.cancel()
+        textTask?.cancel()
+        end = nil
+        pause()
+        audio.replaceCurrentItem(with:nil)
+        voice = nil
+        hasStems = false
+        stereo = false
+        reference = []
+        clearLoop()
+        seeking = false
+    }
+    func close() {
+        stopSong()
+        mic.stop()
+        song = nil
+    }
+}

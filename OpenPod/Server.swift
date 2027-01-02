@@ -69,8 +69,24 @@ struct Reply: Decodable {
     }
     struct Stations: Decodable { var internetRadioStation:[Radio]? }
     struct Bio: Decodable { var biography,largeImageUrl:String?; var similarArtist:[Record]? }
-    struct Line: Decodable { let value:String; var start:Double? }
-    struct Lyrics: Decodable {
+    struct Line: Codable { let value:String; var start,end:Double? }
+    struct Cue: Codable {
+        var start,end:Double?
+        var byteStart,byteEnd:Int?
+        var value:String?
+    }
+    struct CueLine: Codable {
+        var index:Int
+        var agentId:String?
+        var value:String
+        var start,end:Double?
+        var cue:[Cue]?
+    }
+    struct Agent: Codable { var id:String; var role:String? }
+    struct Lyrics: Codable {
+        var kind:String?
+        var cueLine:[CueLine]?
+        var agents:[Agent]?
         var line:[Line]?
         var offset:Double?
         static func active(_ lines:[Line],seconds:Double,offset:Double) -> Int? {
@@ -158,7 +174,7 @@ struct Server: Codable {
     func endDemo() {
         guard isDemo else { return }
         local.session.invalidateAndCancel()
-        for prefix in ["resume.","radioFavorites.","folder."] {
+        for prefix in ["resume.","radioFavorites.","folder.","karaoke.folder."] {
             UserDefaults.standard.removeObject(forKey:prefix+scope)
         }
     }

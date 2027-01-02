@@ -942,6 +942,7 @@ struct Deck: View {
     private var dark:Bool { scheme == .dark }
     @ViewState private var preferences = false
     @ViewState private var demoTour = ProcessInfo.processInfo.arguments.contains("-practiceWheel")
+    @State private var karaoke = false
     @ViewState private var showAirPlay = false
     @ViewState private var prefsRevision = 0
     @ViewState private var libraryPosition = LibraryPosition()
@@ -963,7 +964,7 @@ struct Deck: View {
     static func menu(_ title:String,_ items:[String],_ cursor:Int = 0) -> Page {
         Page(title:title,rows:items.map { Record(id:$0,name:$0) },action:"menu",cursor:cursor)
     }
-    @ViewState private var pages = [Deck.menu("Open Pod",["Playlists","Browse","Favorites","Radio","Search","Now playing","AirPlay","Settings"],1)]
+    @ViewState private var pages = [Deck.menu("Open Pod",["Playlists","Browse","Favorites","Radio","Search","Now playing","Karaoke","AirPlay","Settings"],1)]
     @ViewState private var busy = false
     @ViewState private var searching = false
     @ViewState private var query = ""
@@ -1018,7 +1019,7 @@ struct Deck: View {
                 let full = CGSize(width:bounds.size.width + safe.leading + safe.trailing,
                                   height:bounds.size.height + safe.top + safe.bottom)
                 if DuoLayout.phoneLandscape(full) {
-                    InsideLibrary(player:player, server:server, position:libraryPosition, settingsRevision:prefsRevision,
+                    InsideLibrary(karaoke:$karaoke, player:player, server:server, position:libraryPosition, settingsRevision:prefsRevision,
                         connect:{ signingIn = true },
                         preferences:{ preferences = true }, favoriteChanged:applyFavorite,
                         showNowPlaying:now, phoneLandscape:true).id(server?.scope)
@@ -1027,7 +1028,7 @@ struct Deck: View {
                 } else {
                     GeometryReader { geo in
                         if DuoLayout.showsLibrary(geo.size) {
-                            InsideLibrary(player:player, server:server, position:libraryPosition, settingsRevision:prefsRevision,
+                            InsideLibrary(karaoke:$karaoke, player:player, server:server, position:libraryPosition, settingsRevision:prefsRevision,
                                 connect:{ signingIn = true },
                                 preferences:{ preferences = true }, favoriteChanged:applyFavorite,
                                 showNowPlaying:now).id(server?.scope)
@@ -1088,6 +1089,10 @@ struct Deck: View {
             player.reset(); preferences = false; pages = [pages[0]]
         }
         .onChange(of: appearance) { _, value in PodTheme.applyToWindows(value) }
+        .accessibilityHidden(karaoke)
+        .fullScreenCover(isPresented:$karaoke) {
+            KaraokeRoom(player:player,server:server)
+        }
         .sheet(isPresented:$showAirPlay) {
             VStack(spacing:12) {
                 Text("AirPlay").font(.headline)
@@ -1745,6 +1750,7 @@ struct Deck: View {
             pages.append(Self.menu(item,["Artists","Albums","Songs","Genres"] + (server?.isDemo == true ? [] : ["Downloads"]) + ["Recently added","Recently played","Most played","Shuffle songs"] + (server?.isDemo == false && !offline ? ["Explore"] : [])))
         case "Explore": explore = true
         case "Favorites": pages.append(Self.menu(item,["Favorite songs","Favorite albums","Favorite artists"]))
+        case "Karaoke": karaoke = true
         case "AirPlay": showAirPlay = true
         case "Settings": preferences = true
         case "Track tools":
@@ -1901,6 +1907,7 @@ enum SavedHosts {
 }
 
 struct OfflineShelf: View {
+    @State private var karaoke = false
     @ObservedObject var player:Player
     let server:Server
     @AppStorage("localPlayback") var offline = true
@@ -1909,6 +1916,8 @@ struct OfflineShelf: View {
         NavigationStack {
             List {
                 Toggle("Offline mode",isOn:$offline)
+                Button { karaoke = true } label: { Label("Karaoke",systemImage:"music.mic") }
+                    .fullScreenCover(isPresented:$karaoke) { KaraokeRoom(player:player,server:server) }
                 LocalTracks(server:server,player:player,query:query) {}
             }
             .navigationTitle("Downloads")

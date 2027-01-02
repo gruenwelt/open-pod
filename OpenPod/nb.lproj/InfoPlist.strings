@@ -1,1 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Koble til Navidrome-serveren på lokalnettverket ditt.";
+"NSMicrophoneUsageDescription" = "Viser lydnivå og tonehøyde under karaoke. Stemmen din forblir på enheten og lagres aldri.";

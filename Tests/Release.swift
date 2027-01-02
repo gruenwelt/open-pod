@@ -30,6 +30,86 @@ import XCTest
         photo.lifetime = .keepAlways
         add(photo)
     }
+    func testKaraoke() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-localPlayback","NO"]
+        app.launch()
+        func tap(_ name:String) {
+            let item = app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@",name)).firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout:8),name)
+            item.tap()
+        }
+        tap("Karaoke")
+        tap("Duet")
+        tap("Add to queue")
+        snap("KaraokeLibrary")
+        tap("Golden Hour")
+        XCTAssertTrue(app.buttons["End karaoke"].waitForExistence(timeout:6))
+        sleep(5)
+        snap("KaraokeStage")
+        tap("Play or pause")
+        app.sliders["Playback position"].adjust(toNormalizedSliderPosition:0.5)
+        tap("Karaoke settings")
+        XCTAssertTrue(app.buttons["Set loop start"].waitForExistence(timeout:6))
+        sleep(1)
+        snap("KaraokeControls")
+        tap("Set loop start")
+        tap("Clear loop")
+        tap("Done")
+        sleep(1)
+        tap("Party queue")
+        XCTAssertTrue(app.staticTexts["Party queue"].firstMatch.waitForExistence(timeout:5))
+        tap("Done")
+        sleep(1)
+        tap("Next")
+        XCTAssertTrue(app.staticTexts["City Lights"].firstMatch.waitForExistence(timeout:5))
+        tap("End karaoke")
+        XCTAssertTrue(app.buttons["Browse"].firstMatch.waitForExistence(timeout:5))
+    }
+    func testKaraokeLandscape() {
+        continueAfterFailure = false
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-localPlayback","NO","-libraryLayout","classic"]
+        app.launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let entry = app.buttons["Karaoke"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout:8))
+        entry.tap()
+        let song = app.buttons["Sea Glass"].firstMatch
+        XCTAssertTrue(song.waitForExistence(timeout:6))
+        song.tap()
+        sleep(5)
+        snap("KaraokeLandscape")
+        let play = app.buttons["KaraokePlayback"]
+        XCTAssertTrue(play.isHittable)
+        play.tap()
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.buttons["End karaoke"].waitForExistence(timeout:5))
+        app.buttons["End karaoke"].tap()
+    }
+    func testKaraokeMicDenied() {
+        continueAfterFailure = false
+        app.resetAuthorizationStatus(for:.microphone)
+        defer { app.resetAuthorizationStatus(for:.microphone) }
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-localPlayback","NO"]
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        for label in ["Karaoke","Golden Hour","Microphone"] {
+            let item = app.buttons[label].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout:8))
+            item.tap()
+        }
+        let springboard = XCUIApplication(bundleIdentifier:"com.apple.springboard")
+        let reject = springboard.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Don'")).firstMatch
+        XCTAssertTrue(reject.waitForExistence(timeout:6))
+        reject.tap()
+        let explanation = app.alerts.firstMatch
+        XCTAssertTrue(explanation.waitForExistence(timeout:6))
+        explanation.buttons["OK"].tap()
+        XCTAssertTrue(app.buttons["KaraokePlayback"].isEnabled)
+        app.buttons["End karaoke"].tap()
+    }
     func testTourHolds() {
         app.launchArguments=["-practiceWheel","-welcomeComplete","YES","-demoChoice","allow","-appearance","Light","-AppleLanguages","(en)"]
         app.launch()

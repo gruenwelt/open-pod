@@ -6,6 +6,12 @@ A SwiftUI player for Navidrome on iPhone. Use the click wheel in portrait, then 
 
 On CarPlay, open Home for recent songs and stations, Library for downloads and playlists, or Radio to tune in. Use Siri to play favorites. Choose Classic, Classic Reimagined or Contemporary. Browse cover art or use the sortable table. Hold the center button during live radio to save a broadcast title or identify a song with Shazam. Open Pod is free of ads.
 
+## Karaoke preview
+
+Choose **Karaoke** on the wheel or in the library sidebar. For a specific song, use **Track tools → Karaoke**. Select **Solo** or **Duet**. Tap a title to sing now, or use **+** to add it to a separate party queue. The virtual library has timed practice words.
+
+Karaoke works with the existing Navidrome library. The optional [Mac companion and setup guide](Companion/README.md) provides separate backing tracks and a pitch guide for scoring. Microphone analysis is opt-in and stays on the phone.
+
 ## Privacy
 
 The tour, virtual demo library and sample radio run offline. Open Pod has no advertising, analytics or developer telemetry. Saved credentials use Keychain. Your server and any stations you play handle their own requests. Radio Browser receives search filters when enabled. Shazam receives an audio signature for recognition. Optional iCloud sync uses your Apple account. See the [privacy policy](https://open-pod.de/privacy.html).

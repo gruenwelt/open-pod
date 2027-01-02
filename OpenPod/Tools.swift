@@ -24,6 +24,7 @@ struct TrackTools:View {
     @ViewState var bio:Reply.Bio?
     @ViewState var related = [Record]()
     @AppStorage("lyricsOnCover") private var showFrontLyrics = false
+    @State private var karaoke = false
     @ViewState var lyrics:Reply.Lyrics?
     @State private var shareURL:URL?
     @State private var askShare = false
@@ -120,6 +121,7 @@ struct TrackTools:View {
                 if player.track?.id == song.id, !player.radio {
                     Toggle("Lyrics on front screen",isOn:$showFrontLyrics)
                 }
+                Button { karaoke = true } label: { Label("Karaoke",systemImage:"music.mic") }
                 Button("Lyrics") { perform {
                     let result = try await s.get("getLyricsBySongId",["id":song.id])
                     lyrics = result.lyricsList?.preferred
@@ -155,6 +157,7 @@ struct TrackTools:View {
                 }
             }
         }.navigationTitle("Track tools").navigationBarTitleDisplayMode(.inline)
+            .fullScreenCover(isPresented:$karaoke) { KaraokeRoom(player:player,server:s,initial:song) }
             .sheet(item:$playlist) { scope in AddToPlaylistView(server:s,collection:scope) { _,_ in onLibraryChange() } }
             .toolbar {
                 if showsDone { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } } }

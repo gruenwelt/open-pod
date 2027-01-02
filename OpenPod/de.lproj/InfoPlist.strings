@@ -1,1 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Mit dem Navidrome-Server in deinem lokalen Netzwerk verbinden.";
+"NSMicrophoneUsageDescription" = "Zeigt beim Karaoke den Pegel und die Tonhöhe an. Deine Stimme bleibt auf diesem Gerät und wird nie gespeichert.";

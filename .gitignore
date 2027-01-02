@@ -3,6 +3,8 @@ DerivedData/
 .DS_Store
 *.xcuserstate
 .env
+.venv-karaoke/
+__pycache__/
 
 PodChecks.xcodeproj/
 *.xcresult/

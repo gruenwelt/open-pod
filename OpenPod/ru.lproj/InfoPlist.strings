@@ -1,1 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Подключитесь к серверу Navidrome в локальной сети.";
+"NSMicrophoneUsageDescription" = "Показывает громкость и высоту голоса в караоке. Голос обрабатывается на устройстве и не сохраняется.";

@@ -1,0 +1,47 @@
+# Open Pod karaoke
+
+## On the phone
+
+1. Choose **Karaoke** from the wheel, the library sidebar or Track tools. Try the virtual library for a short demonstration. When you select a song, regular playback pauses and your usual queue stays intact.
+2. Select **Solo** or **Duet**. In Duet, mint is A and pink is B. When singer metadata is missing, lines alternate. Hold a line to assign it to A, B or both for this song. A countdown appears up to five seconds before the first timed line.
+3. Tap a timed line to jump there. Text scrolls with the song when Navidrome supplies timestamps. Individual words light up only when there are word timings. Scroll plain lyrics yourself. Offline mode can reuse previously viewed karaoke lyrics while they remain cached.
+4. Open **Karaoke settings** to adjust speed, text size or lyric timing. Positive timing values bring the lyrics forward. To rehearse, set the loop start, let at least a second play, then set the loop end. Clear the loop to continue.
+5. The mic is off initially. Tap the microphone for a live level and pitch estimate. The app does not record, transmit or amplify your voice. The phone plays the music. Backgrounding, interruptions, unplugging a route or leaving karaoke stops microphone capture. Use the **×** to exit.
+6. Use **+** to queue other tracks. At the end, the next starts automatically. The party queue lasts until you exit.
+
+With an ordinary stereo recording, **Center reduction** attenuates sounds shared by both channels, including some instruments. The control activates when compatible stereo samples arrive. It starts at zero. Prepared tracks instead start with **Vocal reduction** at 100%. Lower it to hear the singer again.
+
+### Scoring
+
+Scoring requires the microphone and a prepared track with a usable pitch guide. One phone mic gives a shared score for the dominant pitch, even in Duet. For two scores, connect a USB audio interface or receiver that delivers two independent channels. Assign A to left and B to right on the receiver. Select **Duet**, turn on the mic, then enable **Two separate USB microphones** in settings. Check the two meters by singing individually. A receiver that mixes both singers into one channel cannot identify them separately.
+
+The phone compares pitch with a single estimated vocal melody in 100 ms intervals. It accepts octave shifts and ignores gaps in the guide. Unpitched input during a scored interval counts as a miss. With separate inputs only the assigned channel is scored on a solo line. On shared lines both are compared to the same melody. Scores start after five valid reference intervals. Changing singers or split mode resets the score. Harmony, speaker bleed, mic latency and separation artifacts can affect the estimate. Use low speaker volume or wired headphones to reduce bleed.
+
+## Optional local preparation
+
+This works with stock Navidrome. Keep your existing lyrics provider. No Navidrome plugin, server credentials, database access or new network endpoint is needed. The companion reads audio files you provide and writes to a separate folder. Only process music you are authorized to use. Keep the output private and outside all indexed music folders.
+
+On a Mac with Python 3.12 and FFmpeg (including ffprobe), run these commands from the repository root. The first preparation downloads the Demucs htdemucs model. Inference runs locally on the CPU. Allow space for two AAC files per song and temporary working files. Long files require more memory.
+
+```sh
+python3.12 -m venv .venv-karaoke
+source .venv-karaoke/bin/activate
+python -m pip install -r Companion/requirements.txt
+python -m unittest discover -s Companion
+python Companion/prepare.py OpenPod/Tour.bundle /tmp/open-pod-demo --limit 1
+```
+
+The example prepares the first bundled demo track. Copy that output folder to a private location accessible in Files on the iPhone. Choose **Karaoke settings → Choose prepared folder** and open **Golden Hour** in the virtual library to test the mix. The demo uses practice text over instrumentals, so there may be no pitch score. To run the optional iOS integration test, copy that same folder into the test app’s Documents directory as **CompanionFixture**.
+
+For your own library, replace both paths below. The source can be a read-only mount of your server’s music directory. Pick a separate output per library. Start with one track, verify it in the app, then run the watch command.
+
+```sh
+python Companion/prepare.py "/Volumes/Music" "/Volumes/Karaoke" --limit 1
+python Companion/prepare.py "/Volumes/Music" "/Volumes/Karaoke" --watch 900
+```
+
+Keep the process running on a machine that can see the music files, or schedule the command without `--watch` for repeated single passes. A watch pass checks again 900 seconds after the last pass finishes. New or changed files are processed, while completed files with unchanged relative path, byte count, modification time and recipe version are skipped. Move finished downloads into the source folder atomically where possible. Failed tracks are retried on later passes. Source files are never changed. Old versions of output files are retained. Run only one writer per output folder.
+
+Make the output folder available in Files, for example via a private file share. Select it in karaoke settings while connected to the matching Navidrome account. Keep it accessible when starting a song. The phone copies the two audio files into its purgeable cache before playback. **Disconnect folder** forgets the folder permission. It does not erase the output or clear existing cache files.
+
+The app looks up the relative file path first. When Navidrome supplies a virtual path, it uses the completed scan’s catalog of unique title and file size pairs, then checks the duration within two seconds. Unmatched and ambiguous entries fall back to regular playback. If a prepared track fails to play, **Retry** uses the original. The companion creates no lyrics, word timestamps or separate harmony guides.
