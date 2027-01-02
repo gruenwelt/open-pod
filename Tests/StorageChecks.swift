@@ -231,6 +231,96 @@ final class StorageChecks:XCTestCase {
         XCTAssertNil(KaraokeAI.cached(song,server:server))
     }
 
+    func testWordAlignment() throws {
+        let lyric=Reply.Lyrics(line:[.init(value:"Red light blue night again",start:91000)])
+        let alphabet=Array("-|ETAONIHSRDLUMWCFGYPBVK'XJQZ")
+        var frames=[Float]()
+        for letter in "RED|LIGHT|BLUE|NIGHT|AGAIN" {
+            for symbol in ["-" as Character,letter,"-"] {
+                var block = [Float](repeating:-16,count:29)
+                block[try XCTUnwrap(alphabet.firstIndex(of:symbol))]=0
+                frames+=block
+            }
+        }
+        let result=try KaraokeAlignment.align(lyric,frames)
+        XCTAssertTrue(result.reliable)
+        XCTAssertEqual(result.words,5)
+        let line=try XCTUnwrap(SingingLine.lines(result.lyrics).first)
+        XCTAssertEqual(line.start,20)
+        XCTAssertEqual(line.cues[1].byteStart,4)
+        XCTAssertEqual(line.cues[1].byteEnd,8)
+        XCTAssertEqual(line.cues[1].start,260)
+        let empty=try KaraokeAlignment.align(lyric,[Float](repeating:-15,count:frames.count))
+        XCTAssertFalse(empty.reliable)
+    }
+
+    @MainActor func testGeneratedWordSync() async throws {
+        let fm=FileManager.default
+        let server=try Server("https://timing.invalid",UUID().uuidString,"fixture")
+        let folder=URL.documentsDirectory.appendingPathComponent(UUID().uuidString)
+        let track=Record(id:UUID().uuidString,title:"Fixture",album:"Demo",duration:30)
+        let url=KaraokeFiles.lyricURL(track,server)
+        try fm.createDirectory(at:folder,withIntermediateDirectories:true)
+        try fm.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
+        let original=Reply.Lyrics(line:[.init(value:"Demo text",start:12000)])
+        try JSONEncoder().encode(original).write(to:url)
+        let root=KaraokeFolder.correctionRoot(server)
+        let store=KaraokeFolder.shared
+        defer {
+            KaraokeFolder.set(nil,for:server)
+            for path in [root,folder,url.deletingLastPathComponent()] {try? fm.removeItem(at:path)}
+        }
+        var config=try await store.connect(folder,server:server)
+        KaraokeFolder.storeAdjustment(1000,track,server)
+        let result=try await store.accept(KaraokeFiles.demo,song:track,server:server)
+        XCTAssertEqual(KaraokeFolder.adjustment(track,server),0)
+        KaraokeFolder.storeAdjustment(100,track,server)
+        XCTAssertEqual(KaraokeFolder.adjustment(track,server),100)
+        XCTAssertEqual(result,.local)
+        XCTAssertTrue(try fm.contentsOfDirectory(atPath:folder.path).isEmpty)
+        config.lyrics=true
+        config.audio=false
+        KaraokeFolder.set(config,for:server)
+        try await store.sync(server)
+        let dir=folder.appendingPathComponent(KaraokeFolder.albumName(track,server)).appendingPathComponent(KaraokeFolder.itemName(track))
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath:dir.path),["Lyrics.json"])
+        try fm.removeItem(at:root)
+        try JSONEncoder().encode(original).write(to:url)
+        let imported=await store.opened(track,server:server)
+        XCTAssertEqual(imported?.cueLine?.first?.start,3000)
+        XCTAssertEqual(try JSONDecoder().decode(Reply.Lyrics.self,from:Data(contentsOf:url)).line?.first?.start,12000)
+        var changed=KaraokeFiles.demo
+        changed.cueLine?[0].start=3200
+        let saved=try await store.accept(changed,song:track,server:server)
+        XCTAssertEqual(saved,.synced)
+        try fm.removeItem(at:root)
+        _=await store.opened(track,server:server)
+        KaraokeFolder.set(nil,for:server)
+        let local=await store.opened(track,server:server)
+        XCTAssertEqual(local?.cueLine?.first?.start,3200)
+    }
+
+    func testLocalTimingModel() async throws {
+        guard #available(iOS 18,*) else {throw XCTSkip("Requires iOS 18")}
+        let dir=URL.documentsDirectory.appendingPathComponent("AlignmentFixture")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath:dir.path),"Optional local audio fixture")
+        let reference=try JSONDecoder().decode(Reply.Lyrics.self,from:Data(contentsOf:dir.appendingPathComponent("reference.json")))
+        let lines=SingingLine.lines(reference)
+        let plain=Reply.Lyrics(line:lines.map { .init(value:$0.text) })
+        try KaraokeTiming.validate(plain)
+        let result=try await KaraokeTiming.run(plain,voice:dir.appendingPathComponent("voice.m4a"),model:dir.appendingPathComponent("Wav2Vec2CTC.mlmodelc")) {_ in}
+        var errors=[Double]()
+        for (generated,ref) in zip(SingingLine.lines(result.lyrics),lines) {
+            for cue in generated.cues {
+                if let original=ref.cues.first(where:{$0.byteStart==cue.byteStart})?.start, let start=cue.start {errors.append(abs(original-start))}
+            }
+        }
+        XCTAssertGreaterThan(errors.count,100)
+        XCTAssertLessThan(errors.sorted()[errors.count/2],200)
+        print("Aligned",errors.count,"words, median difference",errors.sorted()[errors.count/2],"ms")
+    }
+
+
     @MainActor func testKaraokeFolderSync() async throws {
         let fm = FileManager.default
         let server = try Server("https://karaoke.invalid",UUID().uuidString,"fixture")

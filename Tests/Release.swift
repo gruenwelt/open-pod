@@ -45,6 +45,16 @@ import XCTest
         let first = app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Golden Hour")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout:8))
         XCTAssertTrue((first.value as? String)?.contains("Timed lyrics") == true)
+        for id in ["SongTiming","SongBacking"] {
+            let item=app.buttons[id].firstMatch
+            XCTAssertTrue(item.isHittable)
+            item.tap()
+            let close=app.buttons["CloseKaraokeAction"].firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout:6))
+            close.tap()
+            XCTAssertTrue(first.waitForExistence(timeout:6))
+            XCTAssertFalse(app.buttons["End karaoke"].exists)
+        }
         tap("Timed lyrics")
         XCTAssertTrue(first.exists)
         tap("Backing track")

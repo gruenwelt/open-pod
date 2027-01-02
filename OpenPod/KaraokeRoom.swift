@@ -19,6 +19,7 @@ struct KaraokeRoom:View {
     @Environment(\.scenePhase) private var scene
     @StateObject private var session = KaraokeSession()
     @State private var panel:KaraokePanel?
+    @State private var action:KaraokeAction?
     @State private var started = false
     @State private var oldIdle = false
     @State private var songs:[Record] = []
@@ -260,12 +261,16 @@ struct KaraokeRoom:View {
     private func badges(_ song:Record) -> some View {
         let timed = lyricStatus(song) == .timed
         let ready = hasBacking(song)
-        return HStack(spacing:9) {
-            Image(systemName:timed ? "clock.fill" : "clock")
-                .foregroundStyle(timed ? availableGreen : Color.white.opacity(0.28))
-            Image(systemName:ready ? "mic.slash.fill" : "mic.slash")
-                .foregroundStyle(ready ? availableGreen : Color.white.opacity(0.28))
-        }.font(.system(size:15,weight:.medium)).accessibilityHidden(true)
+        return HStack(spacing:0) {
+            icon(timed ? "clock.fill":"clock",timed ? "Redo word timing":"Generate word timing") {
+                action=KaraokeAction(song:song,timing:true,ready:ready,timed:timed)
+            }.foregroundStyle(timed ? availableGreen : Color.white.opacity(0.55))
+                .accessibilityValue(Text(song.label)).accessibilityIdentifier("SongTiming")
+            icon(ready ? "mic.slash.fill":"mic.slash",ready ? "Backing track":"Remove vocals") {
+                action=KaraokeAction(song:song,timing:false,ready:ready,timed:timed)
+            }.foregroundStyle(ready ? availableGreen : Color.white.opacity(0.55))
+                .accessibilityValue(Text(song.label)).accessibilityIdentifier("SongBacking")
+        }
     }
 
     private func songStatus(_ song:Record) -> Text {
@@ -318,12 +323,13 @@ struct KaraokeRoom:View {
                             heading("Party queue")
                             ForEach(session.queue.indices.filter { matches(session.queue[$0]) },id:\.self) { i in
                                 let song = session.queue[i]
-                                HStack {
+                                HStack(spacing:0) {
                                     Button {
                                         guard session.queue.indices.contains(i) else { return }
                                         choose(session.queue.remove(at:i),server)
                                     } label: { songLabel(song,server) }
                                     .accessibilityValue(songStatus(song))
+                                    badges(song)
                                     icon("minus.circle","Remove") {
                                         if session.queue.indices.contains(i) { session.queue.remove(at:i) }
                                     }
@@ -345,6 +351,20 @@ struct KaraokeRoom:View {
                 }.buttonStyle(.plain).padding(.horizontal,20).padding(.bottom,28)
             }.scrollDismissesKeyboard(.immediately)
         }
+        .sheet(item:$action,onDismiss:{folderRevision+=1}) { request in
+            KaraokeActionView(request:request,server:server,pause:{
+                if player.playing {player.toggle()}
+                session.pause()
+                mic.stop()
+            },play:{
+                choose(request.song,server)
+            },refresh:{
+                folderRevision+=1
+                if session.song?.id == request.song.id {
+                    session.refreshLyrics(request.song,server)
+                }
+            }).preferredColorScheme(.dark).tint(mint)
+        }
     }
     private func heading(_ title:LocalizedStringKey) -> some View {
         Text(title).font(.headline).foregroundStyle(mint).padding(.top,10).padding(.bottom,5)
@@ -358,17 +378,17 @@ struct KaraokeRoom:View {
                 if !song.credit.isEmpty { Text(song.credit).font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1) }
             }
             Spacer(minLength:4)
-            badges(song)
         }.frame(minHeight:60).contentShape(Rectangle())
     }
     private func row(_ song:Record,_ server:Server) -> some View {
         let added = session.queue.contains { $0.id == song.id }
-        return HStack {
+        return HStack(spacing:0) {
             Button {
                 session.queue.removeAll { $0.id == song.id }
                 choose(song,server)
             } label: { songLabel(song,server) }
                 .accessibilityLabel(Text(song.label)).accessibilityValue(songStatus(song)).accessibilityHint("Play")
+            badges(song)
             icon(added ? "checkmark.circle.fill" : "plus.circle",added ? "Remove from queue" : "Add to queue") {
                 if added { session.queue.removeAll { $0.id == song.id } }
                 else { session.queue.append(song) }

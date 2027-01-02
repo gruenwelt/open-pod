@@ -6,10 +6,14 @@ The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches
 
 1. Choose **Karaoke** from the wheel, the library sidebar or Track tools. Try the virtual library for a short demonstration. When you select a song, regular playback pauses and your usual queue stays intact.
 2. Select **Solo** or **Duet**. In Duet, mint is A and pink is B. When singer metadata is missing, lines alternate. Hold a line to assign it to A, B or both for this song. A countdown appears up to five seconds before the first timed line.
-3. Tap a timed line to jump there. Text scrolls with the song when Navidrome supplies timestamps. Individual words light up only when there are word timings. Scroll plain lyrics yourself. Offline mode can reuse previously viewed karaoke lyrics while they remain cached.
+3. Tap a timed line to jump there. Text scrolls with the song when timestamps are available. Individual words light up only when there are word timings. Scroll plain lyrics yourself. Offline mode can reuse previously viewed karaoke lyrics while they remain cached.
 4. Use **Settings → Karaoke → Lyric text size** to change the font size. During a song, open **Karaoke settings → Practice** to adjust speed or shift existing lyric timing. Positive timing values bring the lyrics forward. To rehearse, set the loop start, let at least a second play, then set the loop end. Clear the loop to continue.
 5. Tap the microphone to see your level and pitch, then tap **Hear my voice** to sing through the speaker. Tap **Mute voice** to keep just the meter and scoring, or tap the mic again to stop capture. The app never saves or uploads your microphone audio. Backgrounding, interruptions, unplugging a route or leaving karaoke stops capture. Use the **×** to exit.
 6. Use **+** to queue other tracks. At the end, the next starts automatically. The party queue lasts until you exit.
+
+### Song list actions
+
+Tap the crossed-out microphone beside a song to confirm vocal removal without starting playback. A green microphone opens a prompt to play the existing backing track. Tap the clock to generate word timing for plain lyrics or redo existing timestamps. A green clock can mean either line or word timing. These actions require your own library.
 
 ### On-device vocal removal
 
@@ -47,10 +51,18 @@ Scoring requires the microphone and a prepared track with a usable pitch guide. 
 
 The phone compares pitch with a single estimated vocal melody in 100 ms intervals. It accepts octave shifts and ignores gaps in the guide. Unpitched input during a scored interval counts as a miss. With separate inputs only the assigned channel is scored on a solo line. On shared lines both are compared to the same melody. Scores start after five valid reference intervals. Changing singers or split mode resets the score. Harmony, speaker bleed, mic latency and separation artifacts can affect the estimate. Use low speaker volume or wired headphones to reduce bleed.
 
-### Word timing
+### On-device word timing
+
+On iOS 18 or later, choose a song up to ten minutes long with existing English lyrics. Tap its clock and confirm. If the vocals have not been separated, the confirmation covers both vocal removal and alignment. Keep Open Pod in the foreground. The first run downloads the [wav2vec 2.0 Base 960h Core ML model](https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml) from Hugging Face, about 189 MB. Open Pod checks its files against pinned hashes. The [MIT license](OpenPod/Wav2Vec2-LICENSE.txt) ships in the app. No lyrics or song audio are sent to the model host.
+
+The phone matches the supplied words to the isolated voice, ignoring the old timestamps. It cannot supply missing lyrics. Overlapping voices, ad-libs, repeated lines or a different recording can produce errors. Weak matches are rejected. Use **Preview vocals** and the position slider to check several verses and choruses. Choose **Use these timings** to save or **Cancel** to keep the previous timing. The backing track created during preparation can still be reused.
+
+Accepted results take priority over Navidrome timestamps in Karaoke and start without the previous manual timing shift. You can adjust the shift again during playback. To share the result, turn on **Settings → Karaoke → Save folder & sync → Lyrics & timestamps** and select the same folder and server account on both phones. New approvals write **Lyrics.json** automatically. Tap **Sync now** for older corrections or after a folder becomes accessible again. Refresh Karaoke on the receiving phone and open the song. The newest accepted timing wins. No server files are edited.
+
+### Navidrome word timing
 
 Open **Settings → Karaoke → nd-lyrics** to read the server plugin’s setup instructions. Select **Best sync level** in the plugin to prefer word timing. The link opens documentation and leaves the server configuration unchanged.
 
 Open Pod requests enhanced lyrics from Navidrome. A compatible source can provide word cues in TTML or enhanced LRC. Check which song details the providers receive before enabling them. Navidrome may select local text ahead of plugins. Test with one song and check the lyric source order before changing server-wide preferences.
 
-Always match the exact recording. A live performance, studio version and duet can have different timing even if they have the same number of lines. The app can shift existing timestamps by up to five seconds per song. It cannot generate new line or word timestamps from plain lyrics.
+Always match the exact recording. A live performance, studio version and duet can have different timing even if they have the same number of lines. The manual timing control shifts existing timestamps by up to five seconds per song.

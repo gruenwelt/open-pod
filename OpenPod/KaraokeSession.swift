@@ -132,6 +132,19 @@ import Combine
         } else { loopStart = seconds }
     }
 
+    func refreshLyrics(_ record:Record,_ source:Server) {
+        let token=generation
+        textTask?.cancel()
+        textTask=Task { [weak self] in
+            guard let lyrics=await KaraokeFolder.shared.opened(record,server:source),
+                  let self,!Task.isCancelled,generation==token,song?.id==record.id else {return}
+            lyricsLoading=false
+            timing=KaraokeFolder.adjustment(record,source)
+            offset=lyrics.offset ?? 0
+            lines=SingingLine.lines(lyrics)
+        }
+    }
+
     func select(_ record:Record, on source:Server, player:Player, original:Bool = false) {
         if player.playing { player.toggle() }
         stopSong()

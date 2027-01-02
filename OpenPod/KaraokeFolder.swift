@@ -27,6 +27,51 @@ actor KaraokeFolder {
     let id: String
     let date: Date
     let lyrics: Reply.Lyrics
+    var generated: Bool?
+  }
+  // Corrections have their own durable storage. A server refresh only updates the original.
+  private struct Correction: Codable {
+    let song: Record
+    let words: Words
+  }
+  static func correctionRoot(_ server: Server) -> URL {
+    URL.applicationSupportDirectory.appendingPathComponent("KaraokeTiming/" + server.scope)
+  }
+  private func correction(_ song: Record, _ server: Server) -> Words? {
+    let key = KaraokeAI.key(song)
+    let url = Self.correctionRoot(server).appendingPathComponent(key)
+    guard let stored = try? read(Correction.self, url), stored.words.id == key else { return nil }
+    return stored.words
+  }
+  private func store(_ words: Words, _ song: Record, _ server: Server) throws {
+    let root = Self.correctionRoot(server)
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    try JSONEncoder().encode(Correction(song: song, words: words)).write(
+      to: root.appendingPathComponent(words.id), options: .atomic)
+    // An offset chosen for the previous timestamps must not move the new cues.
+    UserDefaults.standard.set(words.date, forKey: Self.shiftKey(song, server) + ".alignedAt")
+  }
+  enum TimingSave { case local, synced, pending }
+  func accept(_ lyrics: Reply.Lyrics, song: Record, server: Server) throws -> TimingSave {
+    try Task.checkCancellation()
+    guard !server.isDemo, KaraokeFiles.Availability(lyrics) == .timed else {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    let words = Words(id: KaraokeAI.key(song), date: Date(), lyrics: lyrics, generated: true)
+    try store(words, song, server)
+    guard let config = Self.options(server), config.lyrics else { return .local }
+    do {
+      try access(server, config: config, write: true) { root in
+        guard let dir = try songFolder(root, song, server, create: true) else {
+          throw CocoaError(.fileWriteUnknown)
+        }
+        _ = try mergeWords(song, server, dir)
+      }
+      return .synced
+    } catch {
+      report(error, server)
+      return .pending
+    }
   }
   private let fm = FileManager.default
   private static func preference(_ server: Server) -> String { "karaoke.save.v1." + server.scope }
@@ -240,24 +285,33 @@ actor KaraokeFolder {
   }
 
   func lyricStatuses(_ songs: [Record], server: Server) -> [String: KaraokeFiles.Availability] {
-    guard let config = Self.options(server), config.lyrics else { return [:] }
+    var localStatuses = [String: KaraokeFiles.Availability]()
+    if let files = try? fm.contentsOfDirectory(atPath: Self.correctionRoot(server).path) {
+      let keys = Set(files)
+      for song in songs where keys.contains(KaraokeAI.key(song)) {
+        if correction(song, server) != nil { localStatuses[song.id] = .timed }
+      }
+    }
+    guard let config = Self.options(server), config.lyrics else { return localStatuses }
     do {
       return try access(server, config: config, write: false) { root in
         let names = Set(try fm.contentsOfDirectory(atPath: root.path))
-        var statuses = [String: KaraokeFiles.Availability]()
+        var statuses = localStatuses
         for song in songs where names.contains(Self.albumName(song, server)) {
           try Task.checkCancellation()
           guard let dir = try? songFolder(root, song, server, create: false),
             let shared = try? read(Words.self, dir.appendingPathComponent("Lyrics.json")),
             shared.id == KaraokeAI.key(song)
           else { continue }
-          statuses[song.id] = KaraokeFiles.Availability(shared.lyrics)
+          if statuses[song.id] == nil {
+            statuses[song.id] = KaraokeFiles.Availability(shared.lyrics)
+          }
         }
         return statuses
       }
     } catch {
       report(error, server)
-      return [:]
+      return localStatuses
     }
   }
 
@@ -269,7 +323,14 @@ actor KaraokeFolder {
     return try? JSONDecoder().decode(Shift.self, from: data)
   }
   static func adjustment(_ song: Record, _ server: Server) -> Double {
-    shift(song, server)?.milliseconds ?? 0
+    guard let value = shift(song, server) else { return 0 }
+    if let date = UserDefaults.standard.object(forKey: shiftKey(song, server) + ".alignedAt")
+      as? Date,
+      value.date <= date
+    {
+      return 0
+    }
+    return value.milliseconds
   }
   static func storeAdjustment(_ ms: Double, _ song: Record, _ server: Server) {
     guard ms.isFinite, abs(ms) <= 5000 else { return }
@@ -309,10 +370,25 @@ actor KaraokeFolder {
       (try? cache.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
       ?? .distantPast
     let key = KaraokeAI.key(song)
+    let edited = correction(song, server)
     if fm.fileExists(atPath: external.path) {
       let saved = try read(Words.self, external)
       guard saved.id == key, KaraokeFiles.Availability(saved.lyrics) != .missing else {
         throw CocoaError(.fileReadCorruptFile)
+      }
+      if saved.generated == true {
+        guard saved.date.timeIntervalSinceNow < 86400,
+          KaraokeFiles.Availability(saved.lyrics) == .timed
+        else { throw CocoaError(.fileReadCorruptFile) }
+        if edited == nil || saved.date > (edited?.date ?? .distantPast) {
+          try store(saved, song, server)
+          return saved.lyrics
+        }
+        if edited?.date == saved.date { return edited?.lyrics }
+      }
+      if let edited {
+        try JSONEncoder().encode(edited).write(to: external, options: .atomic)
+        return edited.lyrics
       }
       if local == nil
         || (KaraokeFiles.Availability(local) == .plain
@@ -327,6 +403,10 @@ actor KaraokeFolder {
       if try JSONEncoder.sorted.encode(saved.lyrics) == JSONEncoder.sorted.encode(local) {
         return local
       }
+    }
+    if let edited {
+      try JSONEncoder().encode(edited).write(to: external, options: .atomic)
+      return edited.lyrics
     }
     if let local, KaraokeFiles.Availability(local) != .missing {
       try JSONEncoder().encode(Words(id: key, date: stamp, lyrics: local)).write(
@@ -345,6 +425,7 @@ actor KaraokeFolder {
         hasAudio
         || (config.lyrics
           && (try? fileSize(KaraokeFiles.lyricURL(song, server), limit: 8_000_000)) != nil)
+        || (config.lyrics && correction(song, server) != nil)
         || (config.timing && Self.shift(song, server) != nil)
       guard let dir = try songFolder(root, song, server, create: create) else { return nil }
       if hasAudio { try exportAudio(song, server, dir) }
@@ -355,10 +436,11 @@ actor KaraokeFolder {
   func opened(_ song: Record, server: Server) -> Reply.Lyrics? {
     guard !server.isDemo else { return nil }
     remember(song, server)
-    guard let config = Self.options(server) else { return nil }
-    do { return try exchange(song, server, config, includeAudio: false) } catch {
+    let fallback = correction(song, server)?.lyrics
+    guard let config = Self.options(server) else { return fallback }
+    do { return try exchange(song, server, config, includeAudio: false) ?? fallback } catch {
       report(error, server)
-      return nil
+      return fallback
     }
   }
   func saveAudio(_ song: Record, server: Server) {
@@ -373,6 +455,12 @@ actor KaraokeFolder {
   func sync(_ server: Server) async throws {
     guard let config = Self.options(server), config.any else { return }
     var songs = await KaraokeAI.records(server)
+    if config.lyrics,
+      let corrections = try? fm.contentsOfDirectory(
+        at: Self.correctionRoot(server), includingPropertiesForKeys: nil)
+    {
+      songs += corrections.compactMap { try? read(Correction.self, $0).song }
+    }
     let files =
       (try? fm.contentsOfDirectory(at: local(server), includingPropertiesForKeys: nil)) ?? []
     songs += files.compactMap { try? read(Record.self, $0) }
