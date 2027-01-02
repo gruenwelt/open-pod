@@ -67,6 +67,38 @@ import XCTest
         tap("End karaoke")
         XCTAssertTrue(app.buttons["Browse"].firstMatch.waitForExistence(timeout:5))
     }
+    func testSettingsDoneAndKaraokeSource() {
+        continueAfterFailure = false
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)",
+                               "-libraryLayout","contemporary","-appearance","Dark","-localPlayback","NO"]
+        app.launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let settings = app.buttons["Settings"].firstMatch
+        for (dx,dy) in [(0.0,0.0),(-19.0,0.0),(19.0,0.0),(0.0,-20.0),(0.0,20.0)] {
+            XCTAssertTrue(settings.waitForExistence(timeout:8))
+            settings.tap()
+            let done = app.navigationBars.buttons["Done"].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout:6))
+            sleep(1)
+            if dx == 0 && dy == 0 { snap("SettingsDone") }
+            XCTAssertTrue(done.isHittable)
+            done.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
+                .withOffset(CGVector(dx:dx,dy:dy)).tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout:4))
+        }
+        let source = app.buttons["Source"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout:6))
+        source.tap()
+        let entry = app.buttons["Karaoke"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout:6))
+        sleep(1)
+        snap("KaraokeSource")
+        entry.tap()
+        XCTAssertTrue(app.buttons["Duet"].firstMatch.waitForExistence(timeout:6))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Duet"].firstMatch.waitForNonExistence(timeout:4))
+    }
     func testKaraokeLandscape() {
         continueAfterFailure = false
         app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-localPlayback","NO","-libraryLayout","classic"]

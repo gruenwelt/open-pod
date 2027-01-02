@@ -236,14 +236,9 @@ struct Preferences: View, Equatable {
                 aboutSection
             }.listStyle(.insetGrouped).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { dismiss() } label: {
-                            Text("Done").fontWeight(.semibold)
-                                .padding(.horizontal,14).frame(minHeight:36)
-                                .foregroundStyle(.white).background(Color.accentColor,in:Capsule())
-                                .frame(minWidth:44,minHeight:44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                            .buttonStyle(.borderedProminent)
                     }
                 }
                 .overlay { if working { ProgressView().padding().background(.regularMaterial,in:Capsule()) } }
