@@ -396,5 +396,7 @@
 "Removing vocals" = "جارٍ عزل الغناء";
 "Play original" = "تشغيل الأصل";
 "Original vocals" = "الغناء الأصلي";
-"Remove vocals on device" = "إزالة الغناء على الجهاز";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "تُستخدم المسارات الجاهزة المطابقة أولًا. وإلا تُعالَج الأغاني وتُخزَّن مؤقتًا على هذا الجهاز. يُنزَّل النموذج مرة واحدة (32 م.ب.).";
+"Ask to remove vocals" = "السؤال قبل إزالة الغناء";
+"Remove vocals from this song?" = "هل تريد إزالة الغناء من هذه الأغنية؟";
+"Remove vocals" = "إزالة الغناء";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "تعمل مسارات المرافقة الجاهزة فورًا. لا تُنشأ مسارات جديدة على الجهاز إلا عند اختيار إزالة الغناء.";

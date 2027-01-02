@@ -396,5 +396,7 @@
 "Removing vocals" = "ボーカルを除去中";
 "Play original" = "原曲を再生";
 "Original vocals" = "原曲のボーカル";
-"Remove vocals on device" = "端末でボーカルを除去";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "準備済みのトラックを優先します。それ以外はこの端末で処理してキャッシュします。モデルのダウンロードは初回のみです（32 MB）。";
+"Ask to remove vocals" = "ボーカルを除去する前に確認";
+"Remove vocals from this song?" = "この曲からボーカルを除去しますか？";
+"Remove vocals" = "ボーカルを除去";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "既存の伴奏はすぐに再生されます。「ボーカルを除去」を選んだ場合のみ、この端末で新しい伴奏を作成します。";

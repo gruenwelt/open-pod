@@ -396,5 +396,7 @@
 "Removing vocals" = "Eliminando voces";
 "Play original" = "Reproducir original";
 "Original vocals" = "Voz original";
-"Remove vocals on device" = "Eliminar voces en el dispositivo";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Se usan primero las pistas preparadas que coincidan. Las demás se procesan y guardan en la caché del dispositivo. El modelo se descarga una vez (32 MB).";
+"Ask to remove vocals" = "Preguntar antes de eliminar voces";
+"Remove vocals from this song?" = "¿Eliminar las voces de esta canción?";
+"Remove vocals" = "Eliminar voces";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Las pistas instrumentales disponibles se reproducen de inmediato. Solo se crean nuevas en este dispositivo si eliges Eliminar voces.";

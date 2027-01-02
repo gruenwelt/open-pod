@@ -3,7 +3,7 @@ import CoreML
 import CryptoKit
 
 enum KaraokePreparation: Equatable {
-    case model, source, rendering(Double)
+    case ask, model, source, rendering(Double)
 }
 
 // The model and the user's audio are fetched in separate sessions. No library
@@ -67,7 +67,7 @@ enum KaraokeModel {
 }
 
 enum KaraokeAI {
-    static var enabled:Bool { Options.store.object(forKey:"karaokeAI") as? Bool ?? true }
+    static var asksBeforePreparing:Bool { Options.store.object(forKey:"karaokeAI") as? Bool ?? true }
     private struct Entry:Codable {
         let record:Record
         let pack:KaraokeFiles.Pack

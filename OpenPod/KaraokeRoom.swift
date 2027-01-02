@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 import UniformTypeIdentifiers
 
+private let availableGreen = Color(red:0.29,green:0.89,blue:0.47)
 private let mint = Color(red:0.39,green:0.96,blue:0.82)
 private let rose = Color(red:1,green:0.53,blue:0.73)
 private let night = Color(red:0.046,green:0.048,blue:0.105)
@@ -25,9 +26,9 @@ struct KaraokeRoom:View {
     @State private var availability:[String:KaraokeFiles.Availability] = [:]
     @State private var backing = Set<String>()
     @State private var localBacking = Set<String>()
-    @AppStorage("karaokeAI") private var onDevice = true
+    @AppStorage("karaokeAI") private var askRemoval = true
     private func hasBacking(_ song:Record) -> Bool {
-        backing.contains(song.id) || (onDevice && localBacking.contains(song.id))
+        backing.contains(song.id) || localBacking.contains(song.id)
     }
     @State private var timedOnly = false
     @State private var backingOnly = false
@@ -178,7 +179,7 @@ struct KaraokeRoom:View {
         let offline = Options.enabled("localPlayback")
         do {
             var found = offline ? Media.shared.offlineSongs(server) : try await server.allSongs()
-            if offline && onDevice { found += await KaraokeAI.records(server) }
+            if offline { found += await KaraokeAI.records(server) }
             try Task.checkCancellation()
             var seen = Set<String>()
             songs = found.filter { seen.insert($0.id).inserted && !(Options.enabled("hideExplicit") && $0.explicitStatus == "explicit") }
@@ -244,8 +245,8 @@ struct KaraokeRoom:View {
 
     private var songFilters:some View {
         HStack(spacing:7) {
-            filterButton("Timed lyrics","clock.fill",mint,$timedOnly)
-            filterButton("Backing track","mic.slash.fill",rose,$backingOnly)
+            filterButton("Timed lyrics","clock.fill",availableGreen,$timedOnly)
+            filterButton("Backing track","mic.slash.fill",availableGreen,$backingOnly)
             Spacer(minLength:0)
             if fetching {
                 ProgressView().controlSize(.small).frame(width:44,height:44).accessibilityLabel("Checking lyrics")
@@ -260,9 +261,9 @@ struct KaraokeRoom:View {
         let ready = hasBacking(song)
         return HStack(spacing:9) {
             Image(systemName:timed ? "clock.fill" : "clock")
-                .foregroundStyle(timed ? mint : Color.white.opacity(0.28))
+                .foregroundStyle(timed ? availableGreen : Color.white.opacity(0.28))
             Image(systemName:ready ? "mic.slash.fill" : "mic.slash")
-                .foregroundStyle(ready ? rose : Color.white.opacity(0.28))
+                .foregroundStyle(ready ? availableGreen : Color.white.opacity(0.28))
         }.font(.system(size:15,weight:.medium)).accessibilityHidden(true)
     }
 
@@ -337,8 +338,8 @@ struct KaraokeRoom:View {
                     songFilters
                     if folderFailed { Text("Unable to open folder.").font(.caption).foregroundStyle(rose) }
                     if backingOnly && !linked && !embedded && filtered.isEmpty && !fetching && query.isEmpty {
-                        if onDevice && !server.isDemo {
-                            Text("Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB).")
+                        if askRemoval && !server.isDemo {
+                            Text("Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.")
                                 .font(.footnote).foregroundStyle(.secondary).padding(.top,8)
                         }
                         Button { panel = .controls } label: {
@@ -407,6 +408,16 @@ struct KaraokeRoom:View {
                 if session.loading {
                     VStack(spacing:16) {
                         switch session.preparation {
+                        case .ask:
+                            Text("Remove vocals from this song?")
+                                .font(.headline).multilineTextAlignment(.center)
+                            Button {
+                                session.answerRemoval(true)
+                            } label: {
+                                Label("Remove vocals",systemImage:"mic.slash.fill")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(night)
+                            }.buttonStyle(.borderedProminent).tint(availableGreen).controlSize(.large)
                         case .model: ProgressView("Preparing AI model")
                         case .source: ProgressView("Loading song")
                         case .rendering(let value):
@@ -417,8 +428,9 @@ struct KaraokeRoom:View {
                         case nil: ProgressView()
                         }
                         Button("Play original") {
-                            session.select(song,on:server,player:player,original:true)
-                        }.buttonStyle(.bordered)
+                            if session.preparation == .ask { session.answerRemoval(false) }
+                            else { session.select(song,on:server,player:player,original:true) }
+                        }.buttonStyle(.bordered).controlSize(.large)
                     }.padding(.horizontal).frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
                 else if !session.error.isEmpty {
@@ -538,10 +550,9 @@ struct KaraokeRoom:View {
                 }
                 if !server.isDemo {
                     Section {
-                        Toggle("Remove vocals on device",isOn:$onDevice)
-                            .onChange(of:onDevice) { _,_ in reload += 1 }
+                        Toggle("Ask to remove vocals",isOn:$askRemoval)
                     } footer: {
-                        Text("Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB).")
+                        Text("Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.")
                     }
                 }
                 Section {

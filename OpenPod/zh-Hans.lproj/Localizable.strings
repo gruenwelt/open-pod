@@ -396,5 +396,7 @@
 "Removing vocals" = "正在消除人声";
 "Play original" = "播放原曲";
 "Original vocals" = "原唱音量";
-"Remove vocals on device" = "在设备上消除人声";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "优先使用已准备好的匹配音轨。其他歌曲会在此设备上处理并缓存。模型只需下载一次（32 MB）。";
+"Ask to remove vocals" = "消除人声前询问";
+"Remove vocals from this song?" = "要消除这首歌的人声吗？";
+"Remove vocals" = "消除人声";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "已有的伴奏会立即播放。只有选择“消除人声”后，才会在此设备上创建新伴奏。";

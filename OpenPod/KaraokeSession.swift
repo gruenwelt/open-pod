@@ -27,6 +27,25 @@ import Combine
     @Published var error = ""
     @Published var packWarning = false
     @Published private(set) var preparation:KaraokePreparation?
+    private var decision:AsyncStream<Bool>.Continuation?
+
+    // A choice belongs to the current load only, including when a queue advances.
+    func answerRemoval(_ remove:Bool) {
+        guard preparation == .ask, let decision else { return }
+        self.decision = nil
+        preparation = nil
+        decision.yield(remove)
+        decision.finish()
+    }
+
+    private func askForRemoval() async -> Bool {
+        let (answers,reply) = AsyncStream<Bool>.makeStream()
+        decision = reply
+        preparation = .ask
+        for await answer in answers { return answer }
+        return false
+    }
+
     var originalVolume:Float {
         get { 1-reduction }
         set { reduction = 1-max(0,min(1,newValue)) }
@@ -145,17 +164,29 @@ import Combine
                         }
                     } catch { if !Task.isCancelled { packWarning = true } }
                     try Task.checkCancellation()
-                    if ready == nil && KaraokeAI.enabled && !source.isDemo {
-                        do {
-                            let pair = try await KaraokeAI.prepare(record,server:source) { [weak self] step in
-                                Task { @MainActor in
-                                    guard let self, self.generation == token, self.loading else { return }
-                                    self.preparation = step
-                                }
-                            }
-                            ready = try await attach(pair,token:token)
+                    if ready == nil && !source.isDemo {
+                        if let pair = KaraokeAI.cached(record,server:source) {
+                            do {
+                                ready = try await attach(pair,token:token)
+                                packWarning = false
+                            } catch { if !Task.isCancelled { packWarning = true } }
+                        } else if KaraokeAI.asksBeforePreparing, (record.duration ?? 0) <= 600 {
                             packWarning = false
-                        } catch { if !Task.isCancelled { packWarning = true } }
+                            let approved = await askForRemoval()
+                            try Task.checkCancellation()
+                            guard generation == token else { return }
+                            if approved {
+                                do {
+                                    let pair = try await KaraokeAI.prepare(record,server:source) { [weak self] step in
+                                        Task { @MainActor in
+                                            guard let self, self.generation == token, self.loading else { return }
+                                            self.preparation = step
+                                        }
+                                    }
+                                    ready = try await attach(pair,token:token)
+                                } catch { if !Task.isCancelled { packWarning = true } }
+                            }
+                        }
                     }
                 }
                 try Task.checkCancellation()
@@ -273,6 +304,8 @@ import Combine
     private func stopSong() {
         generation = UUID()
         loader?.cancel()
+        decision?.finish()
+        decision = nil
         preparation = nil
         textTask?.cancel()
         end = nil

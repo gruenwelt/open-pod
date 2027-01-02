@@ -396,5 +396,7 @@
 "Removing vocals" = "Removing vocals";
 "Play original" = "Play original";
 "Original vocals" = "Original vocals";
-"Remove vocals on device" = "Remove vocals on device";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB).";
+"Ask to remove vocals" = "Ask to remove vocals";
+"Remove vocals from this song?" = "Remove vocals from this song?";
+"Remove vocals" = "Remove vocals";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.";

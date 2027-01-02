@@ -396,5 +396,7 @@
 "Removing vocals" = "보컬 제거 중";
 "Play original" = "원곡 재생";
 "Original vocals" = "원곡 보컬";
-"Remove vocals on device" = "기기에서 보컬 제거";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "준비된 트랙이 있으면 먼저 사용합니다. 나머지 곡은 이 기기에서 처리하고 캐시에 저장합니다. 모델은 한 번만 다운로드합니다(32MB).";
+"Ask to remove vocals" = "보컬 제거 전 확인";
+"Remove vocals from this song?" = "이 곡에서 보컬을 제거할까요?";
+"Remove vocals" = "보컬 제거";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "기존 반주는 바로 재생됩니다. 보컬 제거를 선택할 때만 이 기기에서 새 반주를 만듭니다.";

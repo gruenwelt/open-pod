@@ -396,5 +396,7 @@
 "Removing vocals" = "Fjerner vokal";
 "Play original" = "Spill originalen";
 "Original vocals" = "Originalvokal";
-"Remove vocals on device" = "Fjern vokal på enheten";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Bruker klargjorte spor først. Andre sanger behandles og mellomlagres på enheten. Modellen lastes ned én gang (32 MB).";
+"Ask to remove vocals" = "Spør før vokalen fjernes";
+"Remove vocals from this song?" = "Fjerne vokalen fra denne sangen?";
+"Remove vocals" = "Fjern vokal";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Eksisterende komp spilles av med én gang. Nye opprettes på enheten bare når du velger Fjern vokal.";

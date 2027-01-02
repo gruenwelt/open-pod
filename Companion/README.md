@@ -2,7 +2,7 @@
 
 ## On the phone
 
-The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches. A mint clock means line or word timing is available. A pink crossed-out microphone means a matching backing track and vocal file are available on the phone or in the linked folder. Tap **Timed lyrics** or **Backing track** above the songs to filter, or select both. The refresh button rechecks the server. Online, the picker reuses results for a day and rechecks missing lyrics after an hour. Offline, it shows downloaded songs with cached lyrics.
+The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches. A green clock means line or word timing is available. A green crossed-out microphone means a matching backing track and vocal file are available on the phone or in the linked folder. Tap **Timed lyrics** or **Backing track** above the songs to filter, or select both. The refresh button rechecks the server. Online, the picker reuses results for a day and rechecks missing lyrics after an hour. Offline, it shows downloaded songs with cached lyrics.
 
 1. Choose **Karaoke** from the wheel, the library sidebar or Track tools. Try the virtual library for a short demonstration. When you select a song, regular playback pauses and your usual queue stays intact.
 2. Select **Solo** or **Duet**. In Duet, mint is A and pink is B. When singer metadata is missing, lines alternate. Hold a line to assign it to A, B or both for this song. A countdown appears up to five seconds before the first timed line.
@@ -13,7 +13,7 @@ The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches
 
 ### On-device vocal removal
 
-**Remove vocals on device** is on by default for your own server. Open Pod tries your optional linked folder first, then the on-device cache. For a new song it loads a saved copy or retrieves the recording from your server. It separates the audio locally and prepares a pitch guide. Keep the app open during preparation. Choose **Play original** to skip it. The virtual library continues to use its bundled tracks.
+Open Pod tries your optional linked folder first, then the on-device cache. If there is no backing track, choose **Remove vocals** or **Play original**. The choice applies to the current song, including in the party queue. Choosing **Remove vocals** loads a saved copy or retrieves the recording from your server, then separates the audio locally and prepares a pitch guide. Keep the app open during preparation. Turn off **Ask to remove vocals** in Karaoke settings to play originals whenever no backing track exists. The virtual library continues to use its bundled tracks.
 
 In **Karaoke settings → Practice**, **Original vocals** starts at 0%. Raise it to mix the recorded singer back in. **Voice volume** controls your microphone. If preparation fails, Open Pod can still play the original song. **Center reduction** can soften the singer in stereo recordings and can affect instruments too.
 

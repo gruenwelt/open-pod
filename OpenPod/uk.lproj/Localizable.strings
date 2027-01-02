@@ -396,5 +396,7 @@
 "Removing vocals" = "Видалення вокалу";
 "Play original" = "Відтворити оригінал";
 "Original vocals" = "Оригінальний вокал";
-"Remove vocals on device" = "Видаляти вокал на пристрої";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Готові доріжки мають пріоритет. Решта пісень обробляється й кешується на цьому пристрої. Модель завантажується один раз (32 МБ).";
+"Ask to remove vocals" = "Запитувати перед видаленням вокалу";
+"Remove vocals from this song?" = "Видалити вокал із цієї пісні?";
+"Remove vocals" = "Видалити вокал";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Готові мінусівки відтворюються одразу. Нові створюються на цьому пристрої лише після вибору «Видалити вокал».";

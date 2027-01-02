@@ -396,5 +396,7 @@
 "Removing vocals" = "Удаление вокала";
 "Play original" = "Включить оригинал";
 "Original vocals" = "Исходный вокал";
-"Remove vocals on device" = "Убирать вокал на устройстве";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Сначала используются готовые дорожки. Остальные песни обрабатываются и кэшируются на устройстве. Модель загружается один раз (32 МБ).";
+"Ask to remove vocals" = "Спрашивать перед удалением вокала";
+"Remove vocals from this song?" = "Убрать вокал из этой песни?";
+"Remove vocals" = "Убрать вокал";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Готовые минусовки воспроизводятся сразу. Новые создаются на этом устройстве только при выборе «Убрать вокал».";

@@ -396,5 +396,7 @@
 "Removing vocals" = "Menghapus vokal";
 "Play original" = "Putar versi asli";
 "Original vocals" = "Vokal asli";
-"Remove vocals on device" = "Hapus vokal di perangkat";
-"Uses matching prepared tracks first. Otherwise, songs are processed and cached on this device. The model downloads once (32 MB)." = "Trek siap pakai yang cocok diutamakan. Lagu lain diproses dan disimpan sementara di perangkat ini. Model diunduh sekali (32 MB).";
+"Ask to remove vocals" = "Tanya sebelum menghapus vokal";
+"Remove vocals from this song?" = "Hapus vokal dari lagu ini?";
+"Remove vocals" = "Hapus vokal";
+"Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Musik pengiring yang tersedia langsung diputar. Musik pengiring baru hanya dibuat di perangkat ini jika Anda memilih Hapus vokal.";
