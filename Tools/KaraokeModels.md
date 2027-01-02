@@ -10,3 +10,7 @@ The iPhone downloads assets on request. The packaging tool is only for release m
 6. Verify the Update buttons in the preview, test both successful and interrupted installs, then test offline use. The app only accepts newer versions. To revert an installed model, publish the known-good bytes with a higher version number.
 
 The checked-in `OpenPod/karaoke-models.json` is the baseline for fresh installs and pre-catalog v1 models. Keep it available for older clients. The website can advertise compatible updates independently. The app constructs GitHub and Hugging Face URLs itself, checks the entire ZIP and each model file, and runs an input/output compatibility check before activating a new version.
+
+## Optional lyric models
+
+The preview downloads Whisper Turbo and Qwen3 directly from pinned Hugging Face revisions. They use per-file checksums from the bundled catalog and do not participate in website updates. To reproduce their catalog entries, append the local Turbo and Qwen Core ML directories to the packaging command above. Keep the generated archives outside the repository. Adding a new revision for these models currently requires a client update.

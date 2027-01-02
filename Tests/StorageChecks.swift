@@ -887,3 +887,41 @@ extension StorageChecks {
         XCTAssertEqual(Player.RepeatMode.song.next,.off)
     }
 }
+
+extension StorageChecks {
+    func testOnDemandLyricModels() async throws {
+        let session = KaraokeTranscriber()
+        let song = Record(id:UUID().uuidString)
+        let draft = KaraokeAction(song:song,timing:false,ready:false,timed:false,draft:true)
+        XCTAssertEqual(draft.requiredModels(hasPair:false),[.vocals,.turbo])
+        XCTAssertEqual(draft.requiredModels(hasPair:true),[.turbo])
+        let clock = KaraokeAction(song:song,timing:true,ready:true,timed:true)
+        XCTAssertEqual(clock.requiredModels(hasPair:true,qwen:true),[.qwen])
+        XCTAssertEqual(clock.requiredModels(hasPair:false,qwen:true,anchors:false),[.vocals,.turbo,.qwen])
+        let loaded = await session.loaded
+        XCTAssertFalse(loaded)
+        let rows = try KaraokeDraft.lines([(0,1100,"First line"),(980,3800,"two two two two two two two"),(6000,7000,"extra")],duration:3000)
+        XCTAssertEqual(rows.count,2)
+        XCTAssertEqual(KaraokeDraft.repeats(rows),[rows[1].id])
+        let saved = try KaraokeDraft.lyrics(rows)
+        XCTAssertEqual(saved.line?.first?.end,980)
+        XCTAssertEqual(saved.line?.last?.end,3000)
+        XCTAssertThrowsError(try KaraokeDraft.lines([(0,100,"[Music]")],duration:100))
+        XCTAssertThrowsError(try KaraokeDraft.lyrics([]))
+    }
+    func testQwenTextRanges() throws {
+        guard #available(iOS 18,*) else {throw XCTSkip()}
+        let s = "Привет, schön! 中文 l’été"
+        let words = QwenTiming.split(s)
+        XCTAssertEqual(words.map(\.text),["Привет","schön","中","文","l'été"])
+        for word in words {
+            let slice = Array(s.utf8)[word.first...word.last]
+            XCTAssertEqual(String(decoding:slice,as:UTF8.self).replacingOccurrences(of:"’",with:"'"),word.text)
+        }
+        let plain = Reply.Lyrics(line:[.init(value:"Blue garden"), .init(value:"Green fields")])
+        XCTAssertFalse(QwenTiming.hasAnchors(plain))
+        let rows = try KaraokeDraft.lines([(200,1100,"Blue garden"),(2000,3100,"Green fields")],duration:4000)
+        XCTAssertEqual(try QwenTiming.anchors(SingingLine.lines(plain),rows),[200,2000])
+        XCTAssertThrowsError(try QwenTiming.anchors(SingingLine.lines(plain),[]))
+    }
+}

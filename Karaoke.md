@@ -23,14 +23,19 @@ In **Karaoke settings → Practice**, **Original vocals** starts at 0%. Raise it
 
 ### AI models
 
-Open **Settings → Karaoke → AI models** and download the models you need. The clock and microphone show missing models and a shortcut to these settings. Neither button starts a model download. Playing an existing backing track and following existing timestamps work without either model.
+Open **Settings → Karaoke → AI models** and download the models you need. The clock and microphone show missing models and a shortcut to these settings. Neither button starts a model download. Playing an existing backing track and following existing timestamps work without downloading a model.
 
 - **Remove vocals** uses [UVR-MDX-Net Inst HQ 3](https://huggingface.co/gyoom/UVR-MDX-CoreML), about 33 MB. Older iPhones may take longer. The [license](OpenPod/MDX-LICENSE.txt) ships in the app.
-- **Timed lyrics** uses [wav2vec 2.0 Base 960h](https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml), about 189 MB. It requires iOS 18 and existing English lyrics. The [license](OpenPod/Wav2Vec2-LICENSE.txt) ships in the app.
+- **English word timing** uses [wav2vec 2.0 Base 960h](https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml), about 189 MB. It requires iOS 18 and existing English lyrics. The [license](OpenPod/Wav2Vec2-LICENSE.txt) ships in the app.
 
-The phone downloads models from [Open Pod’s GitHub release](https://github.com/gruenwelt/open-pod/releases/tag/karaoke-models-v1.0). If GitHub is unavailable or the archive fails verification, the app tries the corresponding model on Hugging Face. It checks the ZIP and every model file against the expected size and SHA-256 digest. If both sources fail, retry later. The download respects offline mode and your Wi-Fi preference. Song audio, lyrics and Navidrome credentials stay out of these requests.
+- **Generate lyrics** uses [Whisper Large v3 Turbo](https://huggingface.co/argmaxinc/whisperkit-coreml) in the compressed 626 MB format, about 630 MB including the tokenizer.
+- **Multilingual word timing** uses [Qwen3 ForcedAligner 0.6B INT8](https://huggingface.co/aufklarer/Qwen3-ForcedAligner-0.6B-CoreML-INT8), about 1.08 GB. It places existing words against the vocal recording.
 
-When you open **AI models** online, the app checks [open-pod.de](https://open-pod.de/karaoke-models.json) for compatible versions. Pull down to refresh. Tap **Update** to install an available version. The phone checks the new model with a test prediction before switching. If the update fails, the previous copy remains available. Each phone keeps its own models for offline use. The original download links and checksums ship with the app so you can still download the initial versions if the website is unavailable.
+Whisper and Qwen require iOS 18 or later. Each is a separate optional download from a pinned Hugging Face revision. Open Pod verifies each file before installation. It only loads the model after confirmation. Whisper can stay in memory during the session and is released on exit, backgrounding, memory pressure or before running separation or Qwen. Keep the app open while processing. If the phone gets too warm, wait for it to cool before retrying.
+
+For vocal removal and English wav2vec timing the phone downloads models from [Open Pod’s GitHub release](https://github.com/gruenwelt/open-pod/releases/tag/karaoke-models-v1.0). If GitHub is unavailable or the archive fails verification, the app tries the corresponding model on Hugging Face. It checks the ZIP and every model file against the expected size and SHA-256 digest. If both sources fail, retry later. The download respects offline mode and your Wi-Fi preference. Song audio, lyrics and Navidrome credentials stay out of these requests.
+
+When you open **AI models** online, the app checks [open-pod.de](https://open-pod.de/karaoke-models.json) for compatible vocal removal and wav2vec versions. Pull down to refresh. Tap **Update** to install an available version. The phone checks the new model with a test prediction before switching. If the update fails, the previous copy remains available. Each phone keeps its own models for offline use. The original download links and checksums ship with the app so you can still download the initial versions if the website is unavailable.
 
 ### Preparing audio
 
@@ -62,11 +67,19 @@ Scoring requires the microphone and a prepared track with a usable pitch guide. 
 
 The phone compares pitch with a single estimated vocal melody in 100 ms intervals. It accepts octave shifts and ignores gaps in the guide. Unpitched input during a scored interval counts as a miss. With separate inputs only the assigned channel is scored on a solo line. On shared lines both are compared to the same melody. Scores start after five valid reference intervals. Changing singers or split mode resets the score. Harmony, speaker bleed, mic latency and separation artifacts can affect the estimate. Use low speaker volume or wired headphones to reduce bleed.
 
+### Generate lyrics on demand
+
+In the Karaoke list, tap **Generate lyrics**. **Missing lyrics only** starts on. Turn it off to try a song that already has lyrics. Select a song up to ten minutes long and confirm the request. The app uses existing isolated vocals when available and asks before creating a new backing track and vocals. Choose **Automatic** or set **Song language** manually, for example German, Russian or Chinese.
+
+Tap a time to listen, edit the draft and clear unwanted lines. Orange marks possible repetitions or long phrases. Singing can cause transcription errors even in unmarked lines. Saving replaces the karaoke copy and its timing only after confirmation. Turn on **Lyrics & timestamps** for the selected folder to sync saved drafts. Navidrome stays unchanged. Drafts have approximate line times. Tap the clock separately for word timing.
+
 ### On-device word timing
 
-Choose a song up to ten minutes long with English lyrics. Tap the clock. Open Pod checks for a matching backing track and isolated vocals on the phone and in the selected folder when audio sync is enabled. If found, it uses the vocals and leaves the backing track alone. Otherwise, the clock explains why isolated vocals are needed. Download both models if prompted and confirm **Remove vocals and time lyrics**. Keep the app open during preparation. Cancelling before confirmation creates nothing.
+Choose a song up to ten minutes long with existing lyrics. Tap the clock. Open Pod checks for a matching backing track and isolated vocals on the phone and in the selected folder when audio sync is enabled. If found, it uses the vocals and leaves the backing track alone. Otherwise, the clock explains why isolated vocals are needed. Download the required models if prompted and confirm **Remove vocals and time lyrics**. Keep the app open during preparation. Cancelling before confirmation creates nothing.
 
-The phone first matches the supplied words to the isolated voice without using old timestamps. Overlapping voices, repeated passages or another version of a recording can make the full match unreliable. This feature requires existing lyrics.
+**Automatic** selects wav2vec for detected English and Qwen3 otherwise. You can override this in **AI models** or on the confirmation screen. Qwen uses line times to work in short windows. When they are missing, Whisper first estimates line positions while keeping the original words. Unreliable matches can leave some lines without word highlighting. Check the preview before saving.
+
+For English wav2vec, the phone first matches the supplied words to the isolated voice without using old timestamps. Overlapping voices, repeated passages or another version of a recording can make the full match unreliable. This feature requires existing lyrics.
 
 If a complete match fails and the song has usable line times, Open Pod automatically tries **Partial word timing**. It checks groups of four lines against the same vocal analysis. It proposes changes only for lines with strong evidence in both passes and consistent word positions. Existing word starts can move by at most half a second. Uncertain lines keep their previous cues. If no line qualifies, the app leaves the timings alone.
 

@@ -3,10 +3,16 @@ import SwiftUI
 
 enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
   typealias Release = KaraokeModelCatalog.Release
-  case vocals, timing
+  case vocals, timing, turbo, qwen
+  var direct: Bool { self == .turbo || self == .qwen }
   var id: String { rawValue }
   var name: String {
-    self == .vocals ? "UVR-MDX-Net Inst HQ 3" : "wav2vec 2.0 Base 960h"
+    switch self {
+    case .vocals: "UVR-MDX-Net Inst HQ 3"
+    case .timing: "wav2vec 2.0 Base 960h"
+    case .turbo: "Whisper Large v3 Turbo (compressed)"
+    case .qwen: "Qwen3 ForcedAligner 0.6B · INT8"
+    }
   }
 
   private var receipt: URL {
@@ -14,32 +20,54 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
   }
   var current: Release? {
     guard let initial = KaraokeModelCatalog.bundled?.models[id] else { return nil }
-    guard let data = try? Data(contentsOf: receipt),
+    guard !direct, let data = try? Data(contentsOf: receipt),
       let saved = try? JSONDecoder().decode(Release.self, from: data),
       saved.compatible(with: initial)
     else { return initial }
     return saved
   }
   private func location(_ version: Int) -> URL {
-    URL.applicationSupportDirectory.appendingPathComponent(
+    if direct {
+      return URL.applicationSupportDirectory.appendingPathComponent(
+        "OpenPod-\(id)-v\(version)", isDirectory: true)
+    }
+    return URL.applicationSupportDirectory.appendingPathComponent(
       self == .vocals ? "OpenPodMDX-v\(version).mlpackage" : "OpenPod-WordTime-v\(version).mlmodelc"
     )
   }
   var root: URL { location(current?.version ?? 1) }
 
   func github(_ version: Int) -> URL {
-    let name = self == .vocals ? "vocal-removal" : "word-timing"
+    let name =
+      switch self {
+      case .vocals: "vocal-removal"
+      case .timing: "word-timing"
+      case .turbo: "whisper-turbo"
+      case .qwen: "qwen-alignment"
+      }
     return URL(
       string:
         "https://github.com/gruenwelt/open-pod/releases/download/karaoke-models-v\(version).0/\(name)-v\(version).zip"
     )!
   }
-  private func upstream(_ revision: String) -> String {
+  func upstream(_ revision: String, path: String) -> String {
     switch self {
+    case .turbo:
+      if ["tokenizer.json", "tokenizer_config.json", "special_tokens_map.json"].contains(path) {
+        return
+          "https://huggingface.co/openai/whisper-large-v3-turbo/resolve/41f01f3fe87f28c78e2fbf8b568835947dd65ed9/"
+      }
+      return
+        "https://huggingface.co/argmaxinc/whisperkit-coreml/resolve/\(revision)/openai_whisper-large-v3-v20240930_626MB/"
+    case .qwen:
+      return
+        "https://huggingface.co/aufklarer/Qwen3-ForcedAligner-0.6B-CoreML-INT8/resolve/\(revision)/"
     case .vocals:
-      "https://huggingface.co/gyoom/UVR-MDX-CoreML/resolve/\(revision)/UVR-MDX-NET-Inst_HQ_3.mlpackage/"
+      return
+        "https://huggingface.co/gyoom/UVR-MDX-CoreML/resolve/\(revision)/UVR-MDX-NET-Inst_HQ_3.mlpackage/"
     case .timing:
-      "https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml/resolve/\(revision)/Wav2Vec2CTC.mlmodelc/"
+      return
+        "https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml/resolve/\(revision)/Wav2Vec2CTC.mlmodelc/"
     }
   }
 
@@ -70,8 +98,13 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     for part in release.files {
       let temp: URL
       do {
-        temp = try await fetch(URL(string: upstream(release.upstream) + part.path)!, from: session)
-      } catch { temp = try await fetch(URL(string: upstream("main") + part.path)!, from: session) }
+        temp = try await fetch(
+          URL(string: upstream(release.upstream, path: part.path) + part.path)!, from: session)
+      } catch {
+        try Task.checkCancellation()
+        temp = try await fetch(
+          URL(string: upstream("main", path: part.path) + part.path)!, from: session)
+      }
       defer { try? FileManager.default.removeItem(at: temp) }
       try Release.verify(temp, size: part.size, hash: part.sha256)
       let path = stage.appendingPathComponent(part.path)
@@ -124,18 +157,23 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     try stage.setResourceValues(values)
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
-    do {
-      let archive = try await fetch(github(release.version), from: session)
-      defer { try? fm.removeItem(at: archive) }
-      try release.unpack(archive, to: stage)
-      try release.verify(stage)
-    } catch {
-      try Task.checkCancellation()
-      // Never mix a partial GitHub archive with mirror files.
-      try fm.removeItem(at: stage)
-      try fm.createDirectory(at: stage, withIntermediateDirectories: true)
-      try stage.setResourceValues(values)
+    if direct {
+      guard release == active else { throw self }
       try await mirror(release, into: stage, from: session)
+    } else {
+      do {
+        let archive = try await fetch(github(release.version), from: session)
+        defer { try? fm.removeItem(at: archive) }
+        try release.unpack(archive, to: stage)
+        try release.verify(stage)
+      } catch {
+        try Task.checkCancellation()
+        // Never mix a partial GitHub archive with mirror files.
+        try fm.removeItem(at: stage)
+        try fm.createDirectory(at: stage, withIntermediateDirectories: true)
+        try stage.setResourceValues(values)
+        try await mirror(release, into: stage, from: session)
+      }
     }
     if release.version > active.version {
       // Check Core ML compatibility before switching away from a working version.
@@ -169,7 +207,7 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     guard let catalog = try? await KaraokeModelCatalog.published(), !Task.isCancelled else {
       return
     }
-    for asset in KaraokeModelAsset.allCases {
+    for asset in KaraokeModelAsset.allCases where !asset.direct {
       guard let release = catalog.models[asset.id], let current = asset.current else { continue }
       updates[asset] = release.compatible(with: current) ? release : nil
     }
@@ -211,16 +249,40 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
 struct KaraokeModelSettings: View {
   @ObservedObject private var downloads = KaraokeDownloads.shared
   @AppStorage("localPlayback") private var offline = false
+  @AppStorage("karaokeTimingPreference") private var timingPreference = "auto"
+  @AppStorage("karaokeASRLanguage") private var language = "auto"
   var body: some View {
     List {
+      if #available(iOS 18, *) {
+        Section {
+          KaraokeLanguagePicker(language: $language)
+          KaraokeTimingPicker(selection: $timingPreference)
+        } footer: {
+          Text(
+            "Automatic timing uses wav2vec for English and Qwen3 for other languages. Models load after confirmation. Older iPhones may take longer."
+          )
+        }
+      }
       ForEach(KaraokeModelAsset.allCases) { asset in
         Section {
           VStack(alignment: .leading, spacing: 10) {
-            Label(
-              asset == .vocals ? "Remove vocals" : "Timed lyrics",
-              systemImage: asset == .vocals ? "mic.slash.fill" : "clock.fill"
-            )
-            .font(.headline)
+            Group {
+              switch asset {
+              case .vocals: Label("Remove vocals", systemImage: "mic.slash.fill")
+              case .timing: Label("English word timing", systemImage: "clock.fill")
+              case .turbo: Label("Generate lyrics", systemImage: "text.badge.plus")
+              case .qwen: Label("Multilingual word timing", systemImage: "clock.fill")
+              }
+            }.font(.headline)
+            if asset == .turbo {
+              Text(
+                "Creates editable lyric drafts from isolated vocals. First use may take a minute."
+              ).font(.footnote)
+            } else if asset == .qwen {
+              Text(
+                "Matches existing words to vocals, including English, German, Russian and Chinese."
+              ).font(.footnote)
+            }
             if let active = asset.current {
               let shown =
                 downloads.states[asset] == .ready ? active : (downloads.updates[asset] ?? active)
@@ -235,14 +297,14 @@ struct KaraokeModelSettings: View {
             } else if #available(iOS 18, *) {
               controls(asset)
             } else {
-              Text("Word timing requires iOS 18 or later.")
+              Text("Lyric generation and word timing require iOS 18 or later.")
             }
           }.padding(.vertical, 6)
         }.task { await downloads.check(asset) }
       }
       Section {
         Text(
-          "Downloads use GitHub with Hugging Face as a backup. Audio and lyrics stay on your iPhone during processing."
+          "Whisper and Qwen download from Hugging Face. Other models use GitHub with a Hugging Face backup. Processing runs on your iPhone."
         )
         .font(.footnote).foregroundStyle(.secondary)
       }

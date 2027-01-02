@@ -5,6 +5,9 @@
 	};
 	objectVersion = 71;
 	objects = {
+        D00000000000000000000001 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/argmaxinc/argmax-oss-swift.git"; requirement = {kind = revision; revision = 65e902c3126d23ee1c0bfe1bbecea5216b108a68; }; };
+        D00000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = D00000000000000000000001; productName = WhisperKit; };
+        D00000000000000000000003 = {isa = PBXBuildFile; productRef = D00000000000000000000002; };
         B00000000000000000000001 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = PodWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
         B00000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/Controls.swift; sourceTree = SOURCE_ROOT; };
         B00000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenPod/QuickActions.swift; sourceTree = SOURCE_ROOT; };
@@ -60,6 +63,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+                D00000000000000000000003,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -105,6 +109,7 @@
 				A00000000000000000000006 /* OpenPod */,
 			);
 			name = OpenPod;
+            packageProductDependencies = (D00000000000000000000002,);
 			productName = "Open Pod";
 			productReference = A00000000000000000000007 /* Open Pod.app */;
 			productType = "com.apple.product-type.application";
@@ -118,6 +123,7 @@
 			};
 			buildConfigurationList = A00000000000000000000002 /* Build configuration list for PBXProject "OpenPod" */;
 			compatibilityVersion = "Xcode 16.0";
+            packageReferences = (D00000000000000000000001,);
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (

@@ -7,8 +7,15 @@ settings:
   TARGETED_DEVICE_FAMILY: 1
   GENERATE_INFOPLIST_FILE: YES
   SWIFT_VERSION: 5.0
+packages:
+  WhisperKit:
+    url: https://github.com/argmaxinc/argmax-oss-swift.git
+    revision: 65e902c3126d23ee1c0bfe1bbecea5216b108a68
 targets:
   OpenPod:
+    dependencies:
+      - package: WhisperKit
+        product: WhisperKit
     type: application
     platform: iOS
     sources: [OpenPod]
