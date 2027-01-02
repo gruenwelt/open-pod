@@ -53,7 +53,7 @@ import XCTest
             XCTAssertTrue(close.waitForExistence(timeout:6))
             close.tap()
             XCTAssertTrue(first.waitForExistence(timeout:6))
-            XCTAssertFalse(app.buttons["End karaoke"].exists)
+            XCTAssertFalse(app.buttons["KaraokeBackToSongs"].exists)
         }
         tap("Timed lyrics")
         XCTAssertTrue(first.exists)
@@ -65,7 +65,7 @@ import XCTest
         tap("Add to queue")
         snap("KaraokeLibrary")
         tap("Golden Hour")
-        XCTAssertTrue(app.buttons["End karaoke"].waitForExistence(timeout:6))
+        XCTAssertTrue(app.buttons["KaraokeBackToSongs"].waitForExistence(timeout:6))
         sleep(5)
         snap("KaraokeStage")
         tap("Play or pause")
@@ -105,7 +105,10 @@ import XCTest
         sleep(1)
         tap("Next")
         XCTAssertTrue(app.staticTexts["City Lights"].firstMatch.waitForExistence(timeout:5))
-        tap("End karaoke")
+        tap("KaraokeBackToSongs")
+        XCTAssertTrue(app.buttons["Duet"].firstMatch.waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["KaraokePlayback"].exists)
+        tap("Done")
         XCTAssertTrue(app.buttons["Browse"].firstMatch.waitForExistence(timeout:5))
     }
     func testKaraokePluginSettings() {
@@ -222,8 +225,10 @@ import XCTest
         XCTAssertTrue(play.isHittable)
         play.tap()
         XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(app.buttons["End karaoke"].waitForExistence(timeout:5))
-        app.buttons["End karaoke"].tap()
+        XCTAssertTrue(app.buttons["KaraokeBackToSongs"].waitForExistence(timeout:5))
+        app.buttons["KaraokeBackToSongs"].tap()
+        XCTAssertTrue(app.buttons["Duet"].firstMatch.waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["KaraokePlayback"].exists)
     }
     func testKaraokeMicDenied() {
         continueAfterFailure = false
@@ -245,7 +250,9 @@ import XCTest
         XCTAssertTrue(explanation.waitForExistence(timeout:6))
         explanation.buttons["OK"].tap()
         XCTAssertTrue(app.buttons["KaraokePlayback"].isEnabled)
-        app.buttons["End karaoke"].tap()
+        app.buttons["KaraokeBackToSongs"].tap()
+        XCTAssertTrue(app.buttons["Duet"].firstMatch.waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["KaraokePlayback"].exists)
     }
     func testTourHolds() {
         app.launchArguments=["-practiceWheel","-welcomeComplete","YES","-demoChoice","allow","-appearance","Light","-AppleLanguages","(en)"]

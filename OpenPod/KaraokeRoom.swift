@@ -39,6 +39,7 @@ struct KaraokeRoom:View {
     @State private var failed = false
     @State private var reload = 0
     @State private var query = ""
+    @State private var songListQuery = ""
     @State private var micIssue = ""
     @AppStorage("karaokeText") private var textSize = 32.0
     private var mic:KaraokeMic { session.mic }
@@ -135,6 +136,7 @@ struct KaraokeRoom:View {
     }
 
     private func choose(_ song:Record,_ server:Server) {
+        if session.song == nil { songListQuery = query }
         panel = nil
         query = ""
         session.select(song,on:server,player:player)
@@ -403,7 +405,10 @@ struct KaraokeRoom:View {
             let compact = geo.size.height < 500
             VStack(spacing:compact ? 2 : 10) {
                 HStack(spacing:5) {
-                    icon("xmark","End karaoke") { dismiss() }
+                    icon("xmark","Back") {
+                        query = songListQuery
+                        session.close()
+                    }.accessibilityIdentifier("KaraokeBackToSongs")
                     VStack(spacing:2) {
                         Text(song.label).font(.headline).lineLimit(1)
                         if !compact { Text(song.artist ?? "").font(.caption).foregroundStyle(.white.opacity(0.72)).lineLimit(1) }
