@@ -109,7 +109,10 @@ struct KaraokeRoom:View {
         .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification)) { event in
             if event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
                 session.pause(); mic.stop()
-            }
+            } else { mic.checkRoute() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.mediaServicesWereResetNotification)) { _ in
+            session.pause(); mic.stop()
         }
     }
 
@@ -259,7 +262,7 @@ struct KaraokeRoom:View {
                             }
                         }
                 }
-                VocalStatus(mic:mic,session:session)
+                LiveVoiceBar(mic:mic,session:session)
                 if session.loading { ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity) }
                 else if !session.error.isEmpty {
                     VStack(spacing:12) {
@@ -343,6 +346,7 @@ struct KaraokeRoom:View {
                     if session.duet { Text("Hold a lyric line to assign it to A, B or both. Unassigned lines alternate.").font(.footnote) }
                 }
                 if session.song != nil {
+                    Section { MicControls(mic:mic,session:session) } header: { Text("Sound") }
                     Section {
                         Label(session.hasStems ? "Vocal reduction" : "Center reduction",systemImage:"waveform")
                         Slider(value:$session.reduction,in:0...1).disabled(!session.hasStems && !session.stereo)
@@ -366,7 +370,6 @@ struct KaraokeRoom:View {
                         }.disabled(session.loopStart != nil && session.loopEnd == nil && session.seconds < (session.loopStart ?? 0)+1)
                         if session.loopStart != nil && session.loopEnd == nil { Button("Clear loop") { session.clearLoop() } }
                     } header: { Text("Practice") }
-                    Section { MicControls(mic:mic,session:session) } header: { Text("Microphone") }
                 }
                 Section {
                     Stepper("Text size: \(Int(textSize))",value:$textSize,in:20...48,step:2)
@@ -383,7 +386,12 @@ struct KaraokeRoom:View {
                 }
             }
             .navigationTitle("Karaoke settings").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { panel = nil } }
+            .toolbar {
+                ToolbarItem(placement:.confirmationAction) {
+                    Button("Done") { panel = nil }.buttonStyle(.borderedProminent)
+                }
+            }
+            .keepNavigationBarVisible()
             .fileImporter(isPresented:$selectingFolder,allowedContentTypes:[.folder]) { result in
                 do {
                     try KaraokeFiles.link(try result.get(),server:server)
@@ -508,15 +516,63 @@ private struct VocalStatus:View {
     }
 }
 
+private struct LiveVoiceBar:View {
+    @ObservedObject var mic:KaraokeMic
+    @ObservedObject var session:KaraokeSession
+    var body:some View {
+        if mic.running {
+            VStack(spacing:4) {
+                HStack(spacing:12) {
+                    Button { mic.setMonitoring(!mic.monitoring) } label: {
+                        Label(mic.monitoring ? "Mute voice" : "Hear my voice",
+                              systemImage:mic.monitoring ? "speaker.wave.2.fill" : "speaker.slash")
+                            .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                            .padding(.horizontal,10).frame(height:32)
+                            .foregroundStyle(mic.monitoring ? night : mint)
+                            .background(mic.monitoring ? mint : .white.opacity(0.1),in:Capsule())
+                            .frame(minHeight:44).contentShape(Rectangle())
+                    }
+                    VocalStatus(mic:mic,session:session).frame(maxWidth:.infinity)
+                }
+                if mic.feedbackMuted { Text("Possible feedback. Voice muted.").font(.caption).foregroundStyle(rose) }
+            }
+        }
+    }
+}
+
 private struct MicControls:View {
     @ObservedObject var mic:KaraokeMic
     @ObservedObject var session:KaraokeSession
+    private func level(_ title:LocalizedStringKey,_ symbol:String,_ value:Binding<Float>) -> some View {
+        HStack(spacing:10) {
+            Image(systemName:symbol).frame(width:22).foregroundStyle(mint).accessibilityHidden(true)
+            VStack(alignment:.leading,spacing:0) {
+                HStack {
+                    Text(title).font(.subheadline)
+                    Spacer()
+                    Text(value.wrappedValue,format:.percent.precision(.fractionLength(0)))
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }.accessibilityHidden(true)
+                Slider(value:value,in:0...1,step:0.01).accessibilityLabel(Text(title))
+            }
+        }
+    }
     var body:some View {
         Toggle("Microphone",isOn:Binding(get:{ mic.running },set:{ value in
             if value { Task { await mic.start() } } else { mic.stop() }
         })).disabled(mic.requesting)
+        Toggle("Hear my voice",isOn:Binding(get:{ mic.monitoring },set:{ value in
+            if value && !mic.running { Task { await mic.start(hearVoice:true) } }
+            else { mic.setMonitoring(value) }
+        })).disabled(mic.requesting)
+        if mic.feedbackMuted { Text("Possible feedback. Voice muted.").foregroundStyle(rose) }
+        level("Music volume","music.note", $session.musicVolume)
+        level("Voice volume","mic.fill", $mic.voiceVolume)
+        level("Reverb","waveform", $mic.reverb)
         if mic.running {
             VocalStatus(mic:mic,session:session)
+            if mic.speaker { level("Speaker boost","speaker.wave.3", $session.speakerBoost) }
+            Text("\(mic.outputName) · \(mic.bufferMS) ms I/O buffer").font(.caption).foregroundStyle(.secondary)
             if session.duet && mic.stereoUSB {
                 Toggle("Two separate USB microphones",isOn:Binding(get:{mic.split},set:{ value in
                     Task { await mic.start(split:value) }
@@ -524,7 +580,7 @@ private struct MicControls:View {
             }
             if mic.echoCancelled { Text("Echo cancellation active").font(.footnote) }
         }
-        Text("Live levels and pitch only. No recording or speaker monitoring.").font(.footnote)
+        Text("Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device.").font(.footnote)
         if !session.canScore { Text("Scoring needs a prepared vocal guide.").font(.footnote) }
         else if session.duet && !mic.split { Text("Shared mic gives one score. Separate scores require two USB mic channels.").font(.footnote) }
         if !mic.error.isEmpty { Text(LocalizedStringKey(mic.error)).foregroundStyle(rose) }

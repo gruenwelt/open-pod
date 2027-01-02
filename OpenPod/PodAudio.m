@@ -12,7 +12,7 @@
     float *sample;
     unsigned used, rate;
     _Atomic(float) bars[10];
-    _Atomic(float) center;
+    _Atomic(float) center, boost;
     _Atomic(bool) stereo;
     _Atomic(uint64_t) stamp;
 }
@@ -21,6 +21,10 @@
 - (void)dealloc { free(sample); }
 @end
 static char meterKey;
+void PodSetSpeakerBoost(AVPlayerItem *item, float amount) {
+    PodLevels *m = objc_getAssociatedObject(item, &meterKey);
+    if (m) atomic_store(&m->boost, fmaxf(0, fminf(1, amount)));
+}
 BOOL PodReduceCenter(AVPlayerItem *item, float amount) {
     PodLevels *m = objc_getAssociatedObject(item, &meterKey);
     if (!m) return NO;
@@ -78,7 +82,7 @@ AVAudioPCMBuffer *PodSample(AVPlayerItem *item) {
 }
 
 typedef struct { double b0,b1,b2,a1,a2,z1[2],z2[2]; } Band;
-typedef struct { Band filters[10]; double gains[10],headroom,sampleRate; BOOL valid,hasEQ; void *meter; double coeff[10],low[2][10],decay; } PodDSP;
+typedef struct { Band filters[10]; double gains[10],headroom,sampleRate,boostGain; BOOL valid,hasEQ; void *meter; double coeff[10],low[2][10],decay; } PodDSP;
 static void setup(MTAudioProcessingTapRef tap,void *info,void **state) { *state=info; }
 static void finish(MTAudioProcessingTapRef tap) { PodDSP *d=MTAudioProcessingTapGetStorage(tap); CFRelease(d->meter); free(d); }
 static void prepare(MTAudioProcessingTapRef tap,CMItemCount count,const AudioStreamBasicDescription *format) {
@@ -86,6 +90,7 @@ static void prepare(MTAudioProcessingTapRef tap,CMItemCount count,const AudioStr
     d->valid = format->mFormatID==kAudioFormatLinearPCM && (format->mFormatFlags & kAudioFormatFlagIsFloat) && format->mBitsPerChannel==32 && format->mChannelsPerFrame<=2 && format->mSampleRate>0;
     if (!d->valid) return;
     d->sampleRate=format->mSampleRate;
+    d->boostGain=1;
     d->decay=exp(-1.0/(0.14*format->mSampleRate));
     memset(d->low,0,sizeof(d->low));
     double freq[]={32,64,125,250,500,1000,2000,4000,8000,16000};
@@ -135,6 +140,24 @@ static void process(MTAudioProcessingTapRef tap,CMItemCount frames,MTAudioProces
             l[i] -= mid; r[i] -= mid;
         }
     }
+    // Apply the same gain to both channels. Limit against the whole buffer's
+    // peak and recover gradually, so quieter music can use available headroom.
+    float boost = atomic_load(&meter->boost);
+    double gainStep = 0, startGain = 1;
+    if (boost>0 && !d->hasEQ) {
+        float peak=0;
+        for (unsigned j=0;j<buffers->mNumberBuffers;j++) {
+            AudioBuffer b=buffers->mBuffers[j];
+            const float *p=b.mData;
+            if (!p || b.mNumberChannels==0 || b.mNumberChannels>2) return;
+            size_t count=MIN((size_t)*actual*b.mNumberChannels,b.mDataByteSize/sizeof(float));
+            for (size_t i=0;i<count;i++) peak=fmaxf(peak,fabsf(p[i]));
+        }
+        double target=fmin(1+boost,1.0/fmax(peak,0.01));
+        startGain=fmin(target,d->boostGain);
+        d->boostGain=target-(target-startGain)*exp(-*actual/(0.12*d->sampleRate));
+        gainStep=(d->boostGain-startGain)/(*actual);
+    } else { d->boostGain=1; }
     double peaks[10]={0};
     unsigned base=0;
     for(unsigned j=0;j<buffers->mNumberBuffers;j++){
@@ -148,7 +171,8 @@ static void process(MTAudioProcessingTapRef tap,CMItemCount frames,MTAudioProces
                 double y=x*f->b0+f->z1[c];
                 f->z1[c]=f->b1*x-f->a1*y+f->z2[c]; f->z2[c]=f->b2*x-f->a2*y; x=y;
             }
-            if(d->hasEQ) p[n]=fmax(-1,fmin(1,x));
+            if(boost>0) x*=startGain+gainStep*(n/b.mNumberChannels);
+            if(d->hasEQ || boost>0) p[n]=fmax(-1,fmin(1,x));
             // Adjacent low-pass differences approximate octave bands without altering playback.
             double previous=0;
             for(int i=0;i<10;i++){

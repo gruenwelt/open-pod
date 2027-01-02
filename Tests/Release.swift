@@ -51,9 +51,25 @@ import XCTest
         tap("Play or pause")
         app.sliders["Playback position"].adjust(toNormalizedSliderPosition:0.5)
         tap("Karaoke settings")
-        XCTAssertTrue(app.buttons["Set loop start"].waitForExistence(timeout:6))
+        let monitor = app.switches["Hear my voice"].firstMatch
+        XCTAssertTrue(monitor.waitForExistence(timeout:6))
+        XCTAssertEqual(monitor.value as? String,"0")
         sleep(1)
         snap("KaraokeControls")
+        let music = app.sliders["Music volume"].firstMatch
+        let voice = app.sliders["Voice volume"].firstMatch
+        let reverb = app.sliders["Reverb"].firstMatch
+        XCTAssertTrue(music.isHittable && voice.isHittable)
+        let defaultMusic = music.value as? String
+        voice.adjust(toNormalizedSliderPosition:0.65)
+        XCTAssertEqual(music.value as? String,defaultMusic)
+        music.adjust(toNormalizedSliderPosition:0.35)
+        XCTAssertNotEqual(music.value as? String,defaultMusic)
+        if !reverb.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        reverb.adjust(toNormalizedSliderPosition:0.3)
+        let loop = app.buttons["Set loop start"].firstMatch
+        for _ in 0..<3 where !loop.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(loop.isHittable)
         tap("Set loop start")
         tap("Clear loop")
         tap("Done")

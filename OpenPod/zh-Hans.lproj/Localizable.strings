@@ -378,3 +378,12 @@
 "Center reduction" = "降低中央声道";
 "Choose prepared folder" = "选择已处理的文件夹";
 "Disconnect folder" = "断开文件夹连接";
+"Sound" = "声音";
+"Hear my voice" = "听到自己的声音";
+"Mute voice" = "人声静音";
+"Music volume" = "音乐音量";
+"Voice volume" = "人声音量";
+"Reverb" = "混响";
+"Speaker boost" = "扬声器增强";
+"Possible feedback. Voice muted." = "可能出现啸叫。人声已静音。";
+"Echo cancellation active" = "回声消除已开启";

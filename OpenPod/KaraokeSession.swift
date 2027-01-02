@@ -29,6 +29,16 @@ import Combine
     @Published var speed:Float = 1 {
         didSet { if playing && !loading { audio.rate = speed } }
     }
+    @Published var musicVolume:Float = 1 {
+        didSet { audio.volume = max(0,min(1,musicVolume)) }
+    }
+    @Published var speakerBoost:Float = 0.45 {
+        didSet { applyBoost(mic.running && mic.speaker) }
+    }
+    private var routeObserver:AnyCancellable?
+    private func applyBoost(_ active:Bool) {
+        if let item = audio.currentItem { PodSetSpeakerBoost(item,active ? speakerBoost : 0) }
+    }
     private var preparedReduction:Float = 1
     private var centerReduction:Float = 0
     @Published var reduction:Float = 0 {
@@ -55,6 +65,8 @@ import Combine
     private var splitObserver:AnyCancellable?
 
     init() {
+        routeObserver = mic.$running.combineLatest(mic.$speaker)
+            .map { $0 && $1 }.removeDuplicates().sink { [weak self] in self?.applyBoost($0) }
         splitObserver = mic.$split.removeDuplicates().dropFirst().sink { [weak self] _ in
             guard let self, !self.finished else { return }
             self.resetScore()
@@ -124,6 +136,7 @@ import Combine
                     do {
                         if let (pack,folder) = try await KaraokeFiles.prepared(record,server:source) {
                             let (item,lead) = try await KaraokeFiles.composition(folder)
+                            await SoundControl.apply(item,meterOnly:true)
                             guard !Task.isCancelled else { return }
                             voice = lead
                             hasStems = true
@@ -150,6 +163,7 @@ import Combine
                 item.audioTimePitchAlgorithm = .timeDomain
                 audio.replaceCurrentItem(with:item)
                 reduction = hasStems ? preparedReduction : centerReduction
+                applyBoost(mic.running && mic.speaker)
                 end = NotificationCenter.default.publisher(for:AVPlayerItem.didPlayToEndTimeNotification,object:item)
                     .receive(on:DispatchQueue.main).sink { [weak self] _ in
                         guard let self,self.generation == token, self.playing else { return }
@@ -182,7 +196,8 @@ import Combine
             let parameters = AVMutableAudioMixInputParameters(track:voice)
             parameters.setVolume(1-reduction,at:.zero)
             let mix = AVMutableAudioMix()
-            mix.inputParameters = [parameters]
+            let backing = item.audioMix?.inputParameters.filter { $0.trackID != voice.trackID } ?? []
+            mix.inputParameters = [parameters] + backing
             item.audioMix = mix
         } else {
             stereo = PodReduceCenter(item,reduction)

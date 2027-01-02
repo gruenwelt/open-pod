@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "ローカルネットワーク上の Navidrome サーバに接続します。";
-"NSMicrophoneUsageDescription" = "カラオケで声の大きさと音程を表示します。音声はこのデバイス内で処理され、保存されません。";
+"NSMicrophoneUsageDescription" = "カラオケで音量と音程を表示し、必要に応じてスピーカーから声を流します。音声は保存しません。";

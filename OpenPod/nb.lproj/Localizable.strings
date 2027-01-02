@@ -378,3 +378,12 @@
 "Center reduction" = "Demp midten";
 "Choose prepared folder" = "Velg klargjort mappe";
 "Disconnect folder" = "Koble fra mappe";
+"Sound" = "Lyd";
+"Hear my voice" = "Hør stemmen min";
+"Mute voice" = "Demp stemmen";
+"Music volume" = "Musikkvolum";
+"Voice volume" = "Stemmevolum";
+"Reverb" = "Romklang";
+"Speaker boost" = "Høyttalerforsterkning";
+"Possible feedback. Voice muted." = "Mulig feedback. Stemmen er dempet.";
+"Echo cancellation active" = "Ekkodemping aktivert";

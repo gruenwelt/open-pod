@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "连接到本地网络中的 Navidrome 服务器。";
-"NSMicrophoneUsageDescription" = "在卡拉 OK 中显示音量和音高。你的声音仅在此设备上处理，绝不会保存。";
+"NSMicrophoneUsageDescription" = "在卡拉 OK 中显示音量和音高，并可选择通过扬声器播放你的声音。你的声音不会被保存。";

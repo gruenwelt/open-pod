@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Conecte-se ao servidor Navidrome da sua rede local.";
-"NSMicrophoneUsageDescription" = "Mostra o nível e a afinação durante o karaokê. Sua voz fica neste dispositivo e nunca é salva.";
+"NSMicrophoneUsageDescription" = "Mostra o nível e a afinação e permite ouvir sua voz pelo alto-falante no karaokê. Sua voz nunca é salva.";

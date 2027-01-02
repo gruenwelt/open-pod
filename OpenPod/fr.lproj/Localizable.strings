@@ -378,3 +378,12 @@
 "Center reduction" = "Atténuer le centre";
 "Choose prepared folder" = "Choisir le dossier préparé";
 "Disconnect folder" = "Déconnecter le dossier";
+"Sound" = "Son";
+"Hear my voice" = "Entendre ma voix";
+"Mute voice" = "Couper la voix";
+"Music volume" = "Volume musical";
+"Voice volume" = "Volume de la voix";
+"Reverb" = "Réverbération";
+"Speaker boost" = "Amplification du haut-parleur";
+"Possible feedback. Voice muted." = "Risque de larsen. Voix coupée.";
+"Echo cancellation active" = "Annulation d’écho activée";

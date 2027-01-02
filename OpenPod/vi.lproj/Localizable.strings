@@ -378,3 +378,12 @@
 "Center reduction" = "Giảm âm giữa";
 "Choose prepared folder" = "Chọn thư mục đã chuẩn bị";
 "Disconnect folder" = "Ngắt kết nối thư mục";
+"Sound" = "Âm thanh";
+"Hear my voice" = "Nghe giọng tôi";
+"Mute voice" = "Tắt giọng hát";
+"Music volume" = "Âm lượng nhạc";
+"Voice volume" = "Âm lượng giọng hát";
+"Reverb" = "Độ vang";
+"Speaker boost" = "Tăng âm loa";
+"Possible feedback. Voice muted." = "Có thể bị hú. Đã tắt giọng hát.";
+"Echo cancellation active" = "Đang khử tiếng vọng";

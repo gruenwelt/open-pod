@@ -378,3 +378,12 @@
 "Center reduction" = "Kurangkan bunyi tengah";
 "Choose prepared folder" = "Pilih folder tersedia";
 "Disconnect folder" = "Putuskan sambungan folder";
+"Sound" = "Bunyi";
+"Hear my voice" = "Dengar suara saya";
+"Mute voice" = "Senyapkan suara";
+"Music volume" = "Kelantangan muzik";
+"Voice volume" = "Kelantangan suara";
+"Reverb" = "Gema";
+"Speaker boost" = "Penguat pembesar suara";
+"Possible feedback. Voice muted." = "Kemungkinan bunyi berdesing. Suara disenyapkan.";
+"Echo cancellation active" = "Pembatalan gema aktif";

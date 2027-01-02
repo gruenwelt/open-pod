@@ -378,3 +378,12 @@
 "Center reduction" = "Midden verminderen";
 "Choose prepared folder" = "Voorbereide map kiezen";
 "Disconnect folder" = "Map loskoppelen";
+"Sound" = "Geluid";
+"Hear my voice" = "Mijn stem horen";
+"Mute voice" = "Stem dempen";
+"Music volume" = "Muziekvolume";
+"Voice volume" = "Stemvolume";
+"Reverb" = "Galm";
+"Speaker boost" = "Luidsprekerversterking";
+"Possible feedback. Voice muted." = "Mogelijk rondzingen. Stem gedempt.";
+"Echo cancellation active" = "Echo-onderdrukking actief";

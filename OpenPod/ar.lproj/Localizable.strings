@@ -378,3 +378,12 @@
 "Center reduction" = "خفض صوت الوسط";
 "Choose prepared folder" = "اختيار المجلد المُجهّز";
 "Disconnect folder" = "فصل المجلد";
+"Sound" = "الصوت";
+"Hear my voice" = "سماع صوتي";
+"Mute voice" = "كتم صوتي";
+"Music volume" = "مستوى الموسيقى";
+"Voice volume" = "مستوى الغناء";
+"Reverb" = "الصدى";
+"Speaker boost" = "تعزيز مكبر الصوت";
+"Possible feedback. Voice muted." = "صفير محتمل. تم كتم الصوت.";
+"Echo cancellation active" = "إلغاء الصدى نشط";

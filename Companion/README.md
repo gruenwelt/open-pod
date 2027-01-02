@@ -6,10 +6,16 @@
 2. Select **Solo** or **Duet**. In Duet, mint is A and pink is B. When singer metadata is missing, lines alternate. Hold a line to assign it to A, B or both for this song. A countdown appears up to five seconds before the first timed line.
 3. Tap a timed line to jump there. Text scrolls with the song when Navidrome supplies timestamps. Individual words light up only when there are word timings. Scroll plain lyrics yourself. Offline mode can reuse previously viewed karaoke lyrics while they remain cached.
 4. Open **Karaoke settings** to adjust speed, text size or lyric timing. Positive timing values bring the lyrics forward. To rehearse, set the loop start, let at least a second play, then set the loop end. Clear the loop to continue.
-5. The mic is off initially. Tap the microphone for a live level and pitch estimate. The app does not record, transmit or amplify your voice. The phone plays the music. Backgrounding, interruptions, unplugging a route or leaving karaoke stops microphone capture. Use the **×** to exit.
+5. Tap the microphone to see your level and pitch, then tap **Hear my voice** to sing through the speaker. Tap **Mute voice** to keep just the meter and scoring, or tap the mic again to stop capture. The app never saves or uploads your microphone audio. Backgrounding, interruptions, unplugging a route or leaving karaoke stops capture. Use the **×** to exit.
 6. Use **+** to queue other tracks. At the end, the next starts automatically. The party queue lasts until you exit.
 
 With an ordinary stereo recording, **Center reduction** attenuates sounds shared by both channels, including some instruments. The control activates when compatible stereo samples arrive. It starts at zero. Prepared tracks instead start with **Vocal reduction** at 100%. Lower it to hear the singer again.
+
+### Live sound
+
+Open **Karaoke settings → Sound** during a song. **Hear my voice** can also start the mic directly. Start at low volume and keep the speaker clear of your hands. **Voice volume** starts at 35%. **Music volume** changes the backing separately. **Reverb** starts off and blends in a small room effect. With the phone speaker and mic active, **Speaker boost** uses available headroom to compensate for quieter playback. Move it to zero to disable compensation. System volume stays under your control.
+
+The app requests a 5 ms audio buffer. The displayed value is the actual buffer duration, which is only part of the total delay. Supported routes use echo cancellation. A peak limiter and a detector for sustained whistles reduce feedback risk. If the detector trips, the app mutes monitoring and reduces the voice setting. Lower the volume before re-enabling it. If you hear a whistle or excessive delay, mute your voice or try wired headphones. Switching the audio route may require turning the microphone back on.
 
 ### Scoring
 

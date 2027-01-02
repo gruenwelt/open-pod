@@ -378,3 +378,12 @@
 "Center reduction" = "Dämpa mitten";
 "Choose prepared folder" = "Välj förberedd mapp";
 "Disconnect folder" = "Koppla från mapp";
+"Sound" = "Ljud";
+"Hear my voice" = "Hör min röst";
+"Mute voice" = "Stäng av rösten";
+"Music volume" = "Musikvolym";
+"Voice volume" = "Röstvolym";
+"Reverb" = "Efterklang";
+"Speaker boost" = "Högtalarförstärkning";
+"Possible feedback. Voice muted." = "Risk för rundgång. Rösten har tystats.";
+"Echo cancellation active" = "Ekoreducering aktiv";

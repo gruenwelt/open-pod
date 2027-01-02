@@ -10,7 +10,7 @@ On CarPlay, open Home for recent songs and stations, Library for downloads and p
 
 Choose **Karaoke** on the wheel or in the library sidebar. For a specific song, use **Track tools → Karaoke**. Select **Solo** or **Duet**. Tap a title to sing now, or use **+** to add it to a separate party queue. The virtual library has timed practice words.
 
-Karaoke works with the existing Navidrome library. The optional [Mac companion and setup guide](Companion/README.md) provides separate backing tracks and a pitch guide for scoring. Microphone analysis is opt-in and stays on the phone.
+Karaoke works with the existing Navidrome library. The optional [Mac companion and setup guide](Companion/README.md) provides separate backing tracks and a pitch guide for scoring. Tap the mic and choose **Hear my voice** for live monitoring. Karaoke settings has separate voice, music, reverb and speaker boost controls. Open Pod processes microphone audio locally without saving it.
 
 ## Privacy
 

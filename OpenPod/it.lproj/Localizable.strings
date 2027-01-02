@@ -378,3 +378,12 @@
 "Center reduction" = "Riduci centro";
 "Choose prepared folder" = "Scegli cartella preparata";
 "Disconnect folder" = "Scollega cartella";
+"Sound" = "Audio";
+"Hear my voice" = "Ascolta la mia voce";
+"Mute voice" = "Silenzia voce";
+"Music volume" = "Volume musica";
+"Voice volume" = "Volume voce";
+"Reverb" = "Riverbero";
+"Speaker boost" = "Amplificazione altoparlante";
+"Possible feedback. Voice muted." = "Possibile feedback. Voce silenziata.";
+"Echo cancellation active" = "Cancellazione eco attiva";

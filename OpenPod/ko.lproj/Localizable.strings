@@ -378,3 +378,12 @@
 "Center reduction" = "중앙음 줄이기";
 "Choose prepared folder" = "준비된 폴더 선택";
 "Disconnect folder" = "폴더 연결 해제";
+"Sound" = "사운드";
+"Hear my voice" = "내 목소리 듣기";
+"Mute voice" = "목소리 음소거";
+"Music volume" = "음악 음량";
+"Voice volume" = "목소리 음량";
+"Reverb" = "잔향";
+"Speaker boost" = "스피커 증폭";
+"Possible feedback. Voice muted." = "하울링이 감지되어 목소리를 음소거했습니다.";
+"Echo cancellation active" = "에코 제거 활성화";

@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Connect to your Navidrome server on your local network.";
-"NSMicrophoneUsageDescription" = "Show live singing levels and measure pitch for karaoke. Your voice stays on this device and is never saved.";
+"NSMicrophoneUsageDescription" = "Show pitch and levels and optionally play your voice through the speaker during karaoke. Your voice is never saved.";

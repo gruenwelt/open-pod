@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "الاتصال بخادم Navidrome على شبكتك المحلية.";
-"NSMicrophoneUsageDescription" = "يعرض مستوى الصوت وطبقة الغناء أثناء الكاريوكي. يبقى صوتك على هذا الجهاز ولا يُحفظ أبدًا.";
+"NSMicrophoneUsageDescription" = "يعرض مستوى الصوت وطبقة الغناء ويتيح سماع صوتك عبر مكبر الصوت أثناء الكاريوكي. لا يُحفظ صوتك أبدًا.";

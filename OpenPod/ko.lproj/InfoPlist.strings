@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "로컬 네트워크의 Navidrome 서버에 연결합니다.";
-"NSMicrophoneUsageDescription" = "노래방에서 음량과 음높이를 표시합니다. 음성은 이 기기에서만 처리되며 저장되지 않습니다.";
+"NSMicrophoneUsageDescription" = "노래방에서 음량과 음높이를 표시하고 원할 경우 스피커로 목소리를 들려줍니다. 음성은 저장되지 않습니다.";

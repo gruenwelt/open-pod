@@ -378,3 +378,12 @@
 "Center reduction" = "Приглушить центр";
 "Choose prepared folder" = "Выбрать готовую папку";
 "Disconnect folder" = "Отключить папку";
+"Sound" = "Звук";
+"Hear my voice" = "Слышать свой голос";
+"Mute voice" = "Отключить голос";
+"Music volume" = "Громкость музыки";
+"Voice volume" = "Громкость голоса";
+"Reverb" = "Реверберация";
+"Speaker boost" = "Усиление динамика";
+"Possible feedback. Voice muted." = "Возможен свист. Голос отключён.";
+"Echo cancellation active" = "Эхоподавление включено";

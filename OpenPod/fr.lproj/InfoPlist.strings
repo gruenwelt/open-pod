@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Connectez-vous au serveur Navidrome de votre réseau local.";
-"NSMicrophoneUsageDescription" = "Affiche le niveau et la hauteur de votre voix pendant le karaoké. Votre voix reste sur cet appareil et n’est jamais enregistrée.";
+"NSMicrophoneUsageDescription" = "Affiche le niveau et la hauteur de votre voix pendant le karaoké et permet de la diffuser sur le haut-parleur. Votre voix n’est jamais enregistrée.";

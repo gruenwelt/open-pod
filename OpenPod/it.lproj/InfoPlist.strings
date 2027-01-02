@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Connettiti al server Navidrome sulla tua rete locale.";
-"NSMicrophoneUsageDescription" = "Mostra livello e intonazione durante il karaoke. La tua voce resta sul dispositivo e non viene mai salvata.";
+"NSMicrophoneUsageDescription" = "Mostra livello e intonazione e consente di ascoltare la tua voce dall’altoparlante durante il karaoke. La tua voce non viene mai salvata.";

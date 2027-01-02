@@ -378,3 +378,12 @@
 "Center reduction" = "中央の音を抑える";
 "Choose prepared folder" = "準備済みのフォルダを選択";
 "Disconnect folder" = "フォルダの接続を解除";
+"Sound" = "サウンド";
+"Hear my voice" = "自分の声を聴く";
+"Mute voice" = "声をミュート";
+"Music volume" = "音楽の音量";
+"Voice volume" = "声の音量";
+"Reverb" = "リバーブ";
+"Speaker boost" = "スピーカー増幅";
+"Possible feedback. Voice muted." = "ハウリングの可能性があるため、声をミュートしました。";
+"Echo cancellation active" = "エコー除去中";

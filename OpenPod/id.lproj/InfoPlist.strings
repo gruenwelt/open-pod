@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Hubungkan ke server Navidrome di jaringan lokal Anda.";
-"NSMicrophoneUsageDescription" = "Menampilkan volume dan tinggi nada saat karaoke. Suara Anda tetap di perangkat ini dan tidak pernah disimpan.";
+"NSMicrophoneUsageDescription" = "Menampilkan volume dan tinggi nada serta dapat memutar suara Anda melalui speaker saat karaoke. Suara Anda tidak disimpan.";

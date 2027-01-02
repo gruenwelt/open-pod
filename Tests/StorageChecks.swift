@@ -3,6 +3,96 @@ import AVFoundation
 @testable import OpenPod
 
 final class StorageChecks:XCTestCase {
+    func testMonitorFeedback() {
+        let rate = 48000.0
+        func frequency(_ hz:Double,_ amplitude:Double) -> Double {
+            let frame = (0..<2048).map { Float(amplitude*sin(2*Double.pi*hz*Double($0)/rate)) }
+            return FeedbackGuard.tone(frame,rate:rate)
+        }
+        var guardrail = FeedbackGuard()
+        let whistle = frequency(2460,0.2)
+        XCTAssertEqual(whistle,2460,accuracy:2)
+        XCTAssertFalse(guardrail.triggered(whistle))
+        XCTAssertTrue(guardrail.triggered(whistle))
+        XCTAssertFalse(guardrail.triggered(frequency(220,0.4)))
+        XCTAssertFalse(guardrail.triggered(frequency(1700,0.01)))
+        XCTAssertFalse(guardrail.triggered(frequency(1000,0.2)))
+        XCTAssertFalse(guardrail.triggered(frequency(1500,0.2)))
+        XCTAssertFalse(guardrail.triggered(frequency(2000,0.2)))
+        XCTAssertFalse(guardrail.triggered(0))
+    }
+
+    @MainActor func testMonitorMixControls() {
+        let session = KaraokeSession()
+        XCTAssertFalse(session.mic.monitoring)
+        session.musicVolume = 0.6
+        session.mic.voiceVolume = 0.7
+        session.mic.reverb = 0.4
+        session.mic.setMonitoring(true)
+        XCTAssertFalse(session.mic.monitoring)
+        XCTAssertEqual(session.audio.volume,0.6,accuracy:0.01)
+        session.musicVolume = 0
+        XCTAssertEqual(session.audio.volume,0)
+        XCTAssertEqual(session.mic.voiceVolume,0.7)
+        session.mic.stop()
+        XCTAssertFalse(session.mic.running)
+        XCTAssertFalse(session.mic.monitoring)
+    }
+
+    // Feed the production monitor graph directly. Manual rendering never opens a microphone.
+    func testMonitorRender() throws {
+        func render(_ volume:Float,_ reverb:Float,_ speaker:Bool = true,
+                    channels:AVAudioChannelCount = 1, amplitude:Float = 0.04) throws -> (peak:Float,tail:Float) {
+            let engine = AVAudioEngine()
+            let source = AVAudioPlayerNode()
+            engine.attach(source)
+            let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate:48000,channels:channels))
+            let output = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate:48000,channels:2))
+            try engine.enableManualRenderingMode(.offline,format:output,maximumFrameCount:256)
+            let path = try VocalMonitor(engine:engine,source:source,format:format)
+            path.set(level:volume,reverb:reverb,speaker:speaker,echoCancelled:true)
+            let pulse = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat:format,frameCapacity:4800))
+            pulse.frameLength = 4800
+            let data = try XCTUnwrap(pulse.floatChannelData)
+            for i in 0..<4800 {
+                data[0][i] = amplitude * Float(sin(2 * Double.pi * 440 * Double(i)/48000))
+                if channels == 2 { data[1][i] = 0 }
+            }
+            source.scheduleBuffer(pulse)
+            engine.prepare()
+            try engine.start()
+            source.play()
+            defer { source.stop(); engine.stop() }
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat:output,frameCapacity:256))
+            var peak:Float = 0, tail:Float = 0
+            for block in 0..<90 {
+                let status = try engine.renderOffline(256,to:buffer)
+                guard status == .success else { XCTFail("Offline rendering failed"); break }
+                let samples = try XCTUnwrap(buffer.floatChannelData)
+                for i in 0..<Int(buffer.frameLength) {
+                    let value = abs(samples[0][i])
+                    XCTAssertTrue(value.isFinite)
+                    peak = max(peak,value)
+                    if block > 38 { tail = max(tail,value) }
+                }
+            }
+            return (peak,tail)
+        }
+        let muted = try render(0,0)
+        let low = try render(0.25,0)
+        let dry = try render(0.8,0)
+        let wet = try render(0.8,1)
+        let stereo = try render(0.5,0,false,channels:2)
+        let loud = try render(1,0,amplitude:0.95)
+        print("Monitor peaks",muted,low,dry,wet,stereo,loud)
+        XCTAssertEqual(muted.peak,0,accuracy:0.0001)
+        XCTAssertGreaterThan(low.peak,0.001)
+        XCTAssertGreaterThan(dry.peak,low.peak*1.5)
+        XCTAssertGreaterThan(wet.tail,dry.tail+0.00001)
+        XCTAssertGreaterThan(stereo.peak,0.001)
+        XCTAssertLessThan(loud.peak,0.55)
+    }
+
     func testKaraokePitch() {
         for rate in [44100.0,48000.0] {
             for hz in [110.0,220.0,440.0,660.0] {
@@ -107,9 +197,10 @@ final class StorageChecks:XCTestCase {
         XCTAssertTrue(session.hasStems)
         XCTAssertGreaterThan(session.seconds,0.1)
         XCTAssertEqual(session.reduction,1)
-        XCTAssertEqual(session.audio.currentItem?.audioMix?.inputParameters.count,1)
+        XCTAssertEqual(session.audio.currentItem?.audioMix?.inputParameters.count,2)
         session.reduction = 0.4
-        let mix = try XCTUnwrap(session.audio.currentItem?.audioMix?.inputParameters.first)
+        let mix = try XCTUnwrap(session.audio.currentItem?.audioMix?.inputParameters.first { $0.audioTapProcessor == nil })
+        XCTAssertNotNil(session.audio.currentItem?.audioMix?.inputParameters.first { $0.audioTapProcessor != nil })
         var volume:Float = 0
         XCTAssertTrue(mix.getVolumeRamp(for:.zero,startVolume:&volume,endVolume:nil,timeRange:nil))
         XCTAssertEqual(volume,0.6,accuracy:0.01)
