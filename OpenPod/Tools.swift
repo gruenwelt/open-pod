@@ -23,6 +23,7 @@ struct TrackTools:View {
     @ViewState private var playlist:CollectionScope?
     @ViewState var bio:Reply.Bio?
     @ViewState var related = [Record]()
+    @AppStorage("lyricsOnCover") private var showFrontLyrics = false
     @ViewState var lyrics:Reply.Lyrics?
     @State private var shareURL:URL?
     @State private var askShare = false
@@ -116,10 +117,12 @@ struct TrackTools:View {
                 if let id=song.artistId { collectionMenu(.artist(id:id,name:song.artist ?? "Artist"),"music.mic") }
             }
             Section {
+                if player.track?.id == song.id, !player.radio {
+                    Toggle("Lyrics on front screen",isOn:$showFrontLyrics)
+                }
                 Button("Lyrics") { perform {
                     let result = try await s.get("getLyricsBySongId",["id":song.id])
-                    let versions = result.lyricsList?.structuredLyrics?.filter { $0.line?.isEmpty == false } ?? []
-                    lyrics = versions.first { $0.line?.contains { $0.start != nil } == true } ?? versions.first
+                    lyrics = result.lyricsList?.preferred
                     if lyrics?.line?.isEmpty != false { notice = "No lyrics available." }
                 } }
                 if let lyrics,let lines = lyrics.line {

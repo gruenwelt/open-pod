@@ -35,7 +35,7 @@ struct LibraryOptions: View {
                 Toggle("Song visualizer instead of artwork",isOn:$songMeter)
                 Toggle("Show song details",isOn:$info)
                 Toggle("Show rating stars",isOn:$stars)
-                Toggle("Show server lyrics instead of artwork",isOn:$cover)
+                Toggle("Lyrics on front screen",isOn:$cover)
             }
             Section {
                 Toggle("Hide explicit tracks in library",isOn:$clean)
@@ -46,32 +46,29 @@ struct LibraryOptions: View {
 
 struct CoverLyrics:View {
     @ObservedObject var player:Player
-    let server:Server
-    let song:Record
-    let artwork:URL?
-    @State private var value:Reply.Lyrics?
+    let lines:[Reply.Line]
+    let offset:Double
     var body:some View {
-        Group {
-            if let value,let lines = value.line,!lines.isEmpty {
-                let active = Reply.Lyrics.active(lines,seconds:player.seconds,offset:value.offset ?? 0)
-                ScrollViewReader { reader in
-                    ScrollView {
-                        LazyVStack(spacing:8) {
-                            ForEach(lines.indices,id:\.self) { i in
-                                Text(lines[i].value).bold(active == i).multilineTextAlignment(.center)
-                                    .opacity(active == nil || active == i ? 1:0.6).id(i)
-                            }
-                        }
-                    }.onChange(of:active,initial:true) { _,line in if let line { reader.scrollTo(line,anchor:.center) } }
+        let active = Reply.Lyrics.active(lines,seconds:player.seconds,offset:offset)
+        ScrollViewReader { reader in
+            ScrollView {
+                LazyVStack(spacing:4) {
+                    ForEach(lines.indices,id:\.self) { i in
+                        Text(lines[i].value).bold(active == i).multilineTextAlignment(.center)
+                            .fixedSize(horizontal:false,vertical:true)
+                            .opacity(active == nil || active == i ? 1:0.6).id(i)
+                    }
+                }.padding(4)
+            }.mask {
+                VStack(spacing:0) {
+                    LinearGradient(colors:[.clear,.black],startPoint:.top,endPoint:.bottom).frame(height:7)
+                    Color.black
+                    LinearGradient(colors:[.black,.clear],startPoint:.top,endPoint:.bottom).frame(height:7)
                 }
-            } else { CachedArtwork(url:artwork) }
-        }.task(id:song.id) {
-            value = nil
-            guard !Options.enabled("localPlayback") else { return }
-            let result = try? await server.get("getLyricsBySongId",["id":song.id])
-            guard !Task.isCancelled else { return }
-            value = result?.lyricsList?.structuredLyrics?.first(where:{ $0.line?.isEmpty == false })
-        }
+            }.onChange(of:active,initial:true) { _,line in
+                if let line { reader.scrollTo(line,anchor:.center) }
+            }
+        }.frame(maxWidth:.infinity,maxHeight:.infinity)
     }
 }
 

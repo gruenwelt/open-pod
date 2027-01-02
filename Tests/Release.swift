@@ -205,6 +205,68 @@ import XCTest
         }
         XCUIDevice.shared.orientation = .portrait
     }
+    func testFrontLyrics() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-showInfo","YES","-showStars","YES","-AppleLanguages","(en)"]
+        app.launchEnvironment["POD_TEST_LYRICS"] = """
+        {"structuredLyrics":[{"line":[{"value":"Plain version"}]},{"line":[
+          {"start":0,"value":"First light on the water"},
+          {"start":3000,"value":"A path through the trees"},
+          {"start":6000,"value":"Footsteps in the sand"},
+          {"start":9000,"value":"The last ferry home"},
+          {"start":12000,"value":"The distant shoreline"}
+        ]}]}
+        """
+        app.launch()
+        for name in ["Browse","Songs","Golden Hour"] {
+            let item = app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@",name)).firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout:8))
+            item.tap()
+        }
+        let close = app.buttons["Hide lyrics"]
+        let header = app.staticTexts["Now playing"]
+        let title = app.buttons.matching(NSPredicate(format:"label CONTAINS 'Golden Hour'")).firstMatch
+        let stars = app.staticTexts["☆☆☆☆☆"]
+        XCTAssertTrue(app.buttons["Play or pause"].waitForExistence(timeout:5))
+        app.buttons["Play or pause"].tap()
+        if close.exists { close.tap() }
+        XCTAssertTrue(header.waitForExistence(timeout:5))
+        XCTAssertTrue(stars.exists)
+        title.tap()
+        let toggle = app.switches["Lyrics on front screen"].firstMatch
+        for _ in 0..<6 where !toggle.isHittable { app.swipeUp() }
+        XCTAssertTrue(toggle.isHittable)
+        toggle.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+        XCTAssertEqual(toggle.value as? String,"1")
+        snap("FrontSwitch")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(close.waitForExistence(timeout:5))
+        XCTAssertTrue(app.staticTexts["First light on the water"].exists)
+        XCTAssertFalse(header.exists)
+        XCTAssertFalse(stars.exists)
+        XCTAssertFalse(title.label.contains("Open Pod Studio"))
+        XCTAssertTrue(app.sliders["Playback position"].isHittable)
+        snap("FrontLyrics")
+        app.sliders["Playback position"].adjust(toNormalizedSliderPosition:0.55)
+        XCTAssertTrue(app.staticTexts["The distant shoreline"].waitForExistence(timeout:4))
+        app.buttons["Next"].tap()
+        XCTAssertTrue(header.waitForExistence(timeout:5))
+        XCTAssertFalse(close.exists)
+        app.buttons["Previous"].tap()
+        XCTAssertTrue(close.waitForExistence(timeout:5))
+        close.tap()
+        XCTAssertTrue(header.waitForExistence(timeout:5))
+        XCTAssertTrue(stars.exists)
+        XCTAssertFalse(close.exists)
+        XCTAssertTrue(title.label.contains("Open Pod Studio"))
+        snap("FrontRestored")
+        app.buttons["Menu"].tap()
+        app.buttons["Now playing"].firstMatch.tap()
+        XCTAssertTrue(header.waitForExistence(timeout:5))
+        XCTAssertFalse(close.exists)
+    }
+
     func testStore(){ playback(meter:true) }
     func testStaticRadio(){ playback(meter:false) }
     private func playback(meter:Bool){
