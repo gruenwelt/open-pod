@@ -85,7 +85,7 @@ The phone compares pitch with a single estimated vocal melody in 100 ms interval
 
 ### Generate lyrics on demand
 
-In the Karaoke list, tap **Generate lyrics**. **Missing lyrics only** starts on. Turn it off to try a song that already has lyrics. Select a song up to ten minutes long and confirm the request. The app uses existing isolated vocals when available and asks before creating a new backing track and vocals. Choose **Automatic** or set **Song language** manually, for example German, Russian or Chinese.
+In the Karaoke list, tap **Generate lyrics** beside **Solo** and **Duet**. With larger accessibility text, the button appears below the two modes. **Missing lyrics only** starts on. Turn it off to try a song that already has lyrics. Select a song up to ten minutes long and confirm the request. The app uses existing isolated vocals when available and asks before creating a new backing track and vocals. Choose **Automatic** or set **Song language** manually, for example German, Russian or Chinese.
 
 Tap a time to listen, edit the draft and clear unwanted lines. Orange marks possible repetitions or long phrases. Singing can cause transcription errors even in unmarked lines. Saving replaces the karaoke copy and its timing only after confirmation. Turn on **Lyrics & timestamps** for the selected folder to sync saved drafts. Navidrome stays unchanged. Drafts have approximate line times. Tap the clock separately for word timing.
 

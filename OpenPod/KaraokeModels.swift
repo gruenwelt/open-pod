@@ -360,7 +360,7 @@ struct KaraokeModelSettings: View {
       Text(verbatim: asset.name)
     }
     .alert("Couldn’t delete file.", isPresented: $failedRemoval) { Button("OK") {} }
-    .navigationTitle("AI models").navigationBarTitleDisplayMode(.inline)
+    .navigationTitle("AI models").keepNavigationBarVisible()
     .task(id: offline) { if !offline { await downloads.refresh() } }
     .refreshable { await downloads.refresh() }
   }

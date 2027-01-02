@@ -543,3 +543,9 @@
 "Word timing" = "Wortzeiten";
 "Your changes will replace the karaoke copy." = "Deine Änderungen ersetzen die Karaoke-Kopie.";
 "This folder is read-only in Files. Choose a writable folder." = "Dieser Ordner ist in „Dateien“ schreibgeschützt. Wähle einen Ordner mit Schreibzugriff.";
+"Couldn’t load prepared audio. Playing original." = "Die vorbereitete Aufnahme konnte nicht geladen werden. Das Original wird abgespielt.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "Halte eine Zeile gedrückt, um sie A, B oder beiden zuzuweisen. Nicht zugewiesene Zeilen wechseln sich ab.";
+"Scoring needs a prepared vocal guide." = "Für die Bewertung ist eine vorbereitete Gesangsspur erforderlich.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "Ein gemeinsames Mikrofon ergibt eine Wertung. Für getrennte Wertungen sind zwei USB-Mikrofonkanäle erforderlich.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "Beginne mit niedriger Lautstärke. Schalte deine Stimme stumm, wenn du ein Pfeifen hörst. Der Ton bleibt auf diesem Gerät.";
+"Two separate USB microphones" = "Zwei getrennte USB-Mikrofone";

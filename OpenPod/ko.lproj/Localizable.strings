@@ -543,3 +543,9 @@
 "Your changes will replace the karaoke copy." = "당신의 변경 사항은 카라오크 복사본을 대체 할 것입니다.";
 "Your iPhone is warm. Let it cool, then try again." = "아이폰이 따뜻해지면 다시 한번 시도해보세요.";
 "This folder is read-only in Files. Choose a writable folder." = "파일 앱에서 이 폴더는 읽기 전용입니다. 쓰기 가능한 폴더를 선택하세요.";
+"Couldn’t load prepared audio. Playing original." = "준비된 오디오를 불러올 수 없어 원곡을 재생합니다.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "가사 한 줄을 길게 눌러 A, B 또는 두 사람 모두에게 배정하세요. 나머지 줄은 번갈아 부릅니다.";
+"Scoring needs a prepared vocal guide." = "채점하려면 기준이 되는 보컬 트랙을 준비해야 합니다.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "마이크를 공유하면 점수도 하나만 표시됩니다. 개별 채점에는 USB 마이크 채널 두 개가 필요합니다.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "낮은 음량으로 시작하세요. 삐 소리가 나면 내 목소리를 음소거하세요. 오디오는 이 기기에만 유지됩니다.";
+"Two separate USB microphones" = "별도의 USB 마이크 두 개";

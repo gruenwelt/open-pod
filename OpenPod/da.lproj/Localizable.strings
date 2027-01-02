@@ -543,3 +543,9 @@
 "Your changes will replace the karaoke copy." = "Dine ændringer vil erstatte karaoke-kopien.";
 "Your iPhone is warm. Let it cool, then try again." = "Din iPhone er varm. Lad den køle, så prøv igen.";
 "This folder is read-only in Files. Choose a writable folder." = "Denne mappe er skrivebeskyttet i Arkiver. Vælg en mappe med skriveadgang.";
+"Couldn’t load prepared audio. Playing original." = "Den klargjorte lyd kunne ikke indlæses. Originalen afspilles.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "Hold en linje nede for at tildele den til A, B eller begge. De øvrige linjer synges på skift.";
+"Scoring needs a prepared vocal guide." = "Point kræver et klargjort vokalspor til sammenligning.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "En delt mikrofon giver én score. Separate scorer kræver to USB-mikrofonkanaler.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "Start med lav lydstyrke. Slå din stemme fra, hvis du hører en hyletone. Lyden bliver på denne enhed.";
+"Two separate USB microphones" = "To separate USB-mikrofoner";

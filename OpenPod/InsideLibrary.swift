@@ -272,7 +272,7 @@ struct InsideLibrary: View {
                 TextField("Search library",text:$position.query)
                     .focused($searching).autocorrectionDisabled().textFieldStyle(.roundedBorder)
                     .onAppear { searching = true }
-                Button("Done") { query = ""; showSearch = false }
+                Button("Done") { query = ""; showSearch = false }.font(.subheadline.weight(.semibold)).frame(minHeight:44)
             } else {
                 destination(.home,"Home","house.fill")
                 destination(.library,"Library","music.note.list")
@@ -286,7 +286,7 @@ struct InsideLibrary: View {
                     Button("Refresh") { forceRefresh() }
                     Button("Play Queue") { openSource("Queue") }
                     Button("Favorite songs") { openSource("Favorites") }
-                Button("Favorite radio") { openSource("Favorite radio") }
+                    Button("Favorite radio") { openSource("Favorite radio") }
                 } label:{ Image(systemName:"ellipsis.circle").frame(width:44,height:44) }.accessibilityLabel("Library tools")
             }
             Button(action:preferences) { Image(systemName:"gearshape").frame(width:44,height:44).contentShape(Rectangle()) }.accessibilityLabel("Settings")
@@ -398,7 +398,7 @@ struct InsideLibrary: View {
         .sheet(isPresented:$discover,onDismiss:{ refresh += 1 }) {
             if let server {
                 NavigationStack {
-                    DiscoverStations(server:server,player:player).toolbar { Button("Done") { discover=false } }
+                    DiscoverStations(server:server,player:player).podDone { discover=false }
                 }
             }
         }
@@ -1369,7 +1369,7 @@ private struct LibraryShelves:View {
                                 Button { selectArtist(artist) } label:{
                                     VStack(spacing:8) {
                                         LibraryTile(server:server,song:record,side:width*0.8).clipShape(Circle())
-                                        Text(artist).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                        Text(artist).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
                                     }.frame(width:width)
                                 }.accessibilityIdentifier("ShelfArtist")
                             } else {
@@ -1378,6 +1378,7 @@ private struct LibraryShelves:View {
                                     VStack(alignment:.leading,spacing:4) {
                                         LibraryTile(server:server,song:record,side:width,radio:true)
                                         Text(station.displayName).font(.subheadline.weight(.semibold))
+                                            .lineLimit(2, reservesSpace:true).multilineTextAlignment(.leading)
                                         Text(station.tagLine).font(.caption).foregroundStyle(.secondary)
                                     }.lineLimit(1).frame(width:width,alignment:.leading)
                                 }
@@ -1386,7 +1387,9 @@ private struct LibraryShelves:View {
                             Button { if name == "Random Albums" { openAlbum(record) } else { playSong(record) } } label:{
                                 VStack(alignment:.leading,spacing:4) {
                                     LibraryTile(server:server,song:record,side:width)
-                                    Text(name == "Random Albums" ? (record.album ?? record.label) : record.label).font(.subheadline.weight(.semibold))
+                                    Text(name == "Random Albums" ? (record.album ?? record.label) : record.label)
+                                        .font(.subheadline.weight(.semibold)).lineLimit(2, reservesSpace:true)
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal:false,vertical:true)
                                     Text(record.artist ?? "").font(.caption).foregroundStyle(.secondary)
                                 }.lineLimit(1).frame(width:width,alignment:.leading)
                             }.contextMenu { Button("Track tools") { tools(record) } }
@@ -1725,7 +1728,7 @@ private struct PlaybackLyrics:View {
                 if let result,let lines=result.line { LyricsView(player:player,song:song,lines:lines,offset:result.offset ?? 0) }
                 else if let message { Text(message).padding() }
                 else { ProgressView() }
-            }.navigationTitle("Lyrics").toolbar { Button("Done") { dismiss() } }
+            }.navigationTitle("Lyrics").podDone { dismiss() }
         }.task {
             do {
                 let reply = try await server.get("getLyricsBySongId",["id":song.id])

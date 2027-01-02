@@ -543,3 +543,9 @@
 "Word timing" = "Word timing";
 "Your changes will replace the karaoke copy." = "Your changes will replace the karaoke copy.";
 "This folder is read-only in Files. Choose a writable folder." = "This folder is read-only in Files. Choose a writable folder.";
+"Couldn’t load prepared audio. Playing original." = "Couldn’t load prepared audio. Playing original.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "Hold a lyric line to assign it to A, B or both. Unassigned lines alternate.";
+"Scoring needs a prepared vocal guide." = "Scoring needs a prepared vocal guide.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "Shared mic gives one score. Separate scores require two USB mic channels.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device.";
+"Two separate USB microphones" = "Two separate USB microphones";

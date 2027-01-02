@@ -108,7 +108,7 @@ struct KaraokeHistory: View {
           }
         }
       }.navigationTitle("Score history").navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button("Done") { dismiss() } }
+        .podDone { dismiss() }
     }
   }
 }

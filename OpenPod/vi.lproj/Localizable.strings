@@ -543,3 +543,9 @@
 "Your changes will replace the karaoke copy." = "Những thay đổi của bạn sẽ thay thế bản sao karaoke.";
 "Your iPhone is warm. Let it cool, then try again." = "iPhone của bạn nóng, hãy để nó lạnh, sau đó thử lại.";
 "This folder is read-only in Files. Choose a writable folder." = "Thư mục này chỉ đọc trong Tệp. Hãy chọn thư mục có quyền ghi.";
+"Couldn’t load prepared audio. Playing original." = "Không tải được âm thanh đã chuẩn bị. Đang phát bản gốc.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "Nhấn giữ một dòng lời để gán cho A, B hoặc cả hai. Các dòng còn lại sẽ được hát luân phiên.";
+"Scoring needs a prepared vocal guide." = "Cần chuẩn bị bản giọng hát mẫu để chấm điểm.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "Dùng chung micrô sẽ chỉ có một điểm số. Cần hai kênh micrô USB để chấm điểm riêng.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "Bắt đầu ở âm lượng thấp. Tắt tiếng giọng hát của bạn nếu nghe thấy tiếng rít. Âm thanh vẫn ở trên thiết bị này.";
+"Two separate USB microphones" = "Hai micrô USB riêng biệt";

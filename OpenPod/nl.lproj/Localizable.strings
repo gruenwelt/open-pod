@@ -543,3 +543,9 @@
 "Your changes will replace the karaoke copy." = "Uw wijzigingen zullen de karaoke kopie vervangen.";
 "Your iPhone is warm. Let it cool, then try again." = "Uw iPhone is warm. laat het koud, probeer dan weer.";
 "This folder is read-only in Files. Choose a writable folder." = "Deze map is alleen-lezen in Bestanden. Kies een beschrijfbare map.";
+"Couldn’t load prepared audio. Playing original." = "De voorbereide audio kan niet worden geladen. Het origineel wordt afgespeeld.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "Houd een regel ingedrukt om die aan A, B of beiden toe te wijzen. De overige regels zing je om de beurt.";
+"Scoring needs a prepared vocal guide." = "Voor de score is een voorbereide zangtrack nodig.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "Met een gedeelde microfoon krijg je één score. Voor aparte scores zijn twee USB-microfoonkanalen nodig.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "Begin met een laag volume. Demp je stem als je een fluittoon hoort. De audio blijft op dit apparaat.";
+"Two separate USB microphones" = "Twee aparte USB-microfoons";

@@ -543,3 +543,9 @@
 "Your changes will replace the karaoke copy." = "Ваші зміни замінять копію караоке.";
 "Your iPhone is warm. Let it cool, then try again." = "Ваш iPhone теплий, залишайте його холодним, а потім спробуйте знову.";
 "This folder is read-only in Files. Choose a writable folder." = "У програмі «Файли» ця папка доступна лише для читання. Виберіть папку з правом запису.";
+"Couldn’t load prepared audio. Playing original." = "Не вдалося завантажити підготовлене аудіо. Відтворюється оригінал.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "Утримуйте рядок, щоб призначити його A, B або обом. Решту рядків співають по черзі.";
+"Scoring needs a prepared vocal guide." = "Для оцінювання потрібна підготовлена вокальна доріжка.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "Спільний мікрофон дає одну оцінку. Для окремих оцінок потрібні два канали USB-мікрофона.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "Почніть із низької гучності. Якщо почуєте свист, вимкніть звук свого голосу. Аудіо залишається на цьому пристрої.";
+"Two separate USB microphones" = "Два окремі USB-мікрофони";

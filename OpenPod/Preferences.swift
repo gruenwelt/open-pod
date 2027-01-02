@@ -237,15 +237,10 @@ struct Preferences: View, Equatable {
                         feedback("Suggest an idea","lightbulb","Idea","What would you like to do in Open Pod?")
                         feedback("Something else","bubble.left","Feedback","What would you like to share?")
                     } label:{ Label("Leave feedback",systemImage:"bubble.left.and.bubble.right") }
-                }.tint(.primary)
+                }
                 aboutSection
             }.listStyle(.insetGrouped).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                            .buttonStyle(.borderedProminent)
-                    }
-                }
+                .podDone { dismiss() }
                 .overlay { if working { ProgressView().padding().background(.regularMaterial,in:Capsule()) } }
                 .alert("Open Pod",isPresented:Binding(get:{!note.isEmpty},set:{if !$0 {note = ""}})) { Button("OK") {} } message:{Text(NSLocalizedString(note,comment:""))}
                 .preferredColorScheme(appearance.scheme)
@@ -505,12 +500,21 @@ struct Preferences: View, Equatable {
 }
 
 extension View {
+    // Use one native toolbar action so the system draws a single control at every size.
+    func podDone(visible:Bool = true, _ close:@escaping () -> Void) -> some View {
+        self.toolbar {
+            if visible {
+                ToolbarItem(placement:.confirmationAction) { Button("Done", action:close) }
+            }
+        }.keepNavigationBarVisible()
+    }
+
     // Keep navigation titles and Done/Back buttons visible while lists scroll on iOS 27+.
     @ViewBuilder func keepNavigationBarVisible() -> some View {
         if #available(iOS 27.0, *) {
-            toolbarMinimizationBehavior(.never, for: .navigationBar)
+            navigationBarTitleDisplayMode(.inline).toolbarMinimizationBehavior(.never, for: .navigationBar)
         } else {
-            self
+            navigationBarTitleDisplayMode(.inline)
         }
     }
 }
@@ -575,7 +579,7 @@ struct ShortcutHelp:Identifiable,View {
                     ShortcutsLink()
                 }
             }.navigationTitle("Siri Shortcut").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() } }
+            .podDone { dismiss() }
         }
     }
 }
@@ -809,11 +813,13 @@ private struct KaraokePreferences:View {
                 NavigationLink { KaraokeModelSettings() } label: {
                     Label("AI models", systemImage:"arrow.down.circle")
                 }.accessibilityIdentifier("KaraokeModels")
+                if let server, !server.isDemo {
+                    NavigationLink { KaraokeStorage(server:server) } label: {
+                        Label("Karaoke storage",systemImage:"internaldrive")
+                    }.accessibilityIdentifier("KaraokeStorage")
+                }
             }
-            if let server {
-                if !server.isDemo { NavigationLink { KaraokeStorage(server:server) } label: { Label("Karaoke storage",systemImage:"internaldrive") }.accessibilityIdentifier("KaraokeStorage") }
-                KaraokeFolderLink(server:server)
-            }
+            if let server, !server.isDemo { KaraokeFolderLink(server:server) }
             Section {
                 Stepper(value:$textSize,in:20...48,step:2) {
                     LabeledContent("Lyric text size",value:String(Int(textSize)))

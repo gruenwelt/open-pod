@@ -109,7 +109,11 @@ struct KaraokePreparationView: View {
           }
           .accessibilityIdentifier("ChoosePlaylist")
         }
-        if busy { ProgressView() }
+        if busy { HStack { Spacer(); ProgressView(); Spacer() } }
+        if !busy && steps.isEmpty && !failed {
+          ContentUnavailableView("No songs found.", systemImage: "music.note.list")
+            .listRowBackground(Color.clear)
+        }
         if failed { Text("Check your connection and try again.") }
         if !busy && !steps.isEmpty {
           if !completed.isEmpty {
@@ -134,7 +138,10 @@ struct KaraokePreparationView: View {
               HStack {
                 Image(systemName: selected.contains(step.id) ? "checkmark.circle.fill" : "circle")
                 VStack(alignment: .leading, spacing: 4) {
-                  Text(step.song.label).foregroundStyle(.primary)
+                  Text(step.song.label).font(.body.weight(.medium)).foregroundStyle(.primary)
+                  if let artist = step.song.artist, !artist.isEmpty {
+                    Text(artist).font(.caption).foregroundStyle(.secondary)
+                  }
                   if (step.song.duration ?? 0) > 600 {
                     Text("Choose a song up to ten minutes long.")
                   } else if step.ready {
@@ -153,7 +160,7 @@ struct KaraokePreparationView: View {
         }
       }
       .safeAreaInset(edge: .bottom) {
-        if !busy && !steps.isEmpty {
+        if !busy && !steps.isEmpty && (!selected.isEmpty || steps.allSatisfy({ $0.ready || completed.contains($0.id) })) {
           VStack {
             if !selected.isEmpty {
               Text("Keep this screen open.").font(.caption)
@@ -163,7 +170,7 @@ struct KaraokePreparationView: View {
                 stopped = false
                 pause()
                 next()
-              }.buttonStyle(.borderedProminent).disabled(active).accessibilityIdentifier(
+              }.buttonStyle(.borderedProminent).controlSize(.large).disabled(active).accessibilityIdentifier(
                 "StartPreparation")
             } else if steps.allSatisfy({ $0.ready || completed.contains($0.id) }) {
               Text("Preparation complete")
@@ -173,7 +180,7 @@ struct KaraokePreparationView: View {
       }
       .navigationTitle(plan.chooseList ? "Prepare playlist" : "Prepare for karaoke")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar { Button("Done") { dismiss() } }
+      .podDone { dismiss() }
     }
     .task {
       if plan.chooseList && !offline {

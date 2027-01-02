@@ -13,6 +13,7 @@ struct PersonalExport: View {
         List {
             Section("Personal data") {
                 Button("Export data to Files") {
+                    note = ""
                     do {
                         document = try PersonalDocument(server:server,player:player)
                         saving = true
@@ -29,9 +30,12 @@ struct PersonalExport: View {
                 Text("Choose a folder outside Open Pod before deleting the app. Temporary audio and artwork caches, passwords, API keys and server addresses are excluded. Export is for safekeeping and does not automatically restore the app.")
             }
             if !note.isEmpty { Text(note) }
-        }.navigationTitle("Export my data")
+        }.navigationTitle("Export my data").keepNavigationBarVisible()
         .fileExporter(isPresented:$saving,document:document,contentType:.json,defaultFilename:"Open Pod data") { result in
-            do { _ = try result.get(); note = "Export saved." } catch { note = error.localizedDescription }
+            defer { document = nil }
+            do { _ = try result.get(); note = "Export saved." }
+            catch CocoaError.userCancelled { note = "" }
+            catch { note = error.localizedDescription }
         }
         .sheet(isPresented:$audio) { OriginalPicker(urls:files) }
     }

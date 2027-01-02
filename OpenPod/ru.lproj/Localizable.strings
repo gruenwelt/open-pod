@@ -543,3 +543,9 @@
 "Word timing" = "Время слов";
 "Your changes will replace the karaoke copy." = "Изменения заменят копию для караоке.";
 "This folder is read-only in Files. Choose a writable folder." = "В приложении «Файлы» эта папка доступна только для чтения. Выберите папку с правом записи.";
+"Couldn’t load prepared audio. Playing original." = "Не удалось загрузить подготовленную запись. Воспроизводится оригинал.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "Удерживайте строку, чтобы назначить её A, B или обоим. Остальные строки поются по очереди.";
+"Scoring needs a prepared vocal guide." = "Для оценки нужна подготовленная дорожка вокала.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "С общим микрофоном оценка одна. Для раздельных оценок нужны два канала микрофона USB.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "Начните с низкой громкости. Если услышите свист, отключите звук своего голоса. Аудио остаётся на устройстве.";
+"Two separate USB microphones" = "Два отдельных USB-микрофона";

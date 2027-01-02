@@ -232,7 +232,7 @@ struct KaraokeEditor: View {
           ProgressView()
         }
         if let notice { Text(notice).font(.footnote).padding(.horizontal) }
-      }.disabled(busy).navigationTitle("Edit lyrics").navigationBarTitleDisplayMode(.inline)
+      }.disabled(busy).navigationTitle("Edit lyrics").keepNavigationBarVisible()
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
             Button("Done") { dismiss() }.disabled(busy)

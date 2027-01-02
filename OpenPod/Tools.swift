@@ -159,10 +159,7 @@ struct TrackTools:View {
         }.navigationTitle("Track tools").navigationBarTitleDisplayMode(.inline)
             .fullScreenCover(isPresented:$karaoke) { KaraokeRoom(player:player,server:s,initial:song) }
             .sheet(item:$playlist) { scope in AddToPlaylistView(server:s,collection:scope) { _,_ in onLibraryChange() } }
-            .toolbar {
-                if showsDone { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } } }
-            }
-            .keepNavigationBarVisible()
+            .podDone(visible:showsDone) { dismiss() }
             .onAppear {
                 rating = player.sessionPlays[song.id]?.userRating ?? song.userRating ?? 0
                 if coverURL == nil, let cover = song.coverArt { coverURL = s.url("getCoverArt",["id":cover,"size":"300"]) }

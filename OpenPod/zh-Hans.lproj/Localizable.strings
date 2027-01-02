@@ -543,3 +543,9 @@
 "Word timing" = "逐词对齐";
 "Your changes will replace the karaoke copy." = "更改将覆盖卡拉 OK 副本。";
 "This folder is read-only in Files. Choose a writable folder." = "此文件夹在“文件”中为只读。请选择可写入的文件夹。";
+"Couldn’t load prepared audio. Playing original." = "无法载入已处理的音频，正在播放原曲。";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "长按歌词行，将其分配给 A、B 或两人合唱。未分配的歌词由两人轮流演唱。";
+"Scoring needs a prepared vocal guide." = "评分需要已准备好的人声参考音轨。";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "共用麦克风时只计一个分数。单独评分需要两个 USB 麦克风声道。";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "请先调低音量。如有啸叫，请将自己的声音静音。音频仅保留在此设备上。";
+"Two separate USB microphones" = "两个独立的 USB 麦克风";

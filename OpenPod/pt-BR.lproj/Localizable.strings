@@ -543,3 +543,9 @@
 "Your changes will replace the karaoke copy." = "As suas mudanças substituirão a cópia do karaoke.";
 "Your iPhone is warm. Let it cool, then try again." = "O seu iPhone está quente, deixe-o frio e depois tente novamente.";
 "This folder is read-only in Files. Choose a writable folder." = "Esta pasta é somente leitura em Arquivos. Escolha uma pasta com permissão de gravação.";
+"Couldn’t load prepared audio. Playing original." = "Não foi possível carregar o áudio preparado. Reproduzindo o original.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "Mantenha uma linha pressionada para atribuí-la a A, B ou ambos. As demais linhas são cantadas em turnos.";
+"Scoring needs a prepared vocal guide." = "A pontuação exige uma faixa vocal de referência já preparada.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "Um microfone compartilhado gera uma só pontuação. Para pontuações separadas, são necessários dois canais de microfone USB.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "Comece com o volume baixo. Se ouvir um apito, silencie sua voz. O áudio permanece neste dispositivo.";
+"Two separate USB microphones" = "Dois microfones USB separados";

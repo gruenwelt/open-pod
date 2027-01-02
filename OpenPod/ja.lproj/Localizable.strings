@@ -543,3 +543,9 @@
 "Your changes will replace the karaoke copy." = "変更はカラオケコピーを置き換える。";
 "Your iPhone is warm. Let it cool, then try again." = "iPhoneは暖かいので、冷やして再度試してみてください。";
 "This folder is read-only in Files. Choose a writable folder." = "「ファイル」でこのフォルダは読み取り専用です。書き込み可能なフォルダを選んでください。";
+"Couldn’t load prepared audio. Playing original." = "準備済みの音声を読み込めません。原曲を再生します。";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "歌詞の行を長押しして、A、B、または両方に割り当てます。未指定の行は交互に歌います。";
+"Scoring needs a prepared vocal guide." = "採点には準備済みのガイドボーカルが必要です。";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "マイクを共有するとスコアは1つになります。個別に採点するにはUSBマイクの入力が2チャンネル必要です。";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "最初は音量を下げてください。ハウリングが起きたら自分の声をミュートしてください。音声はこのデバイス内に留まります。";
+"Two separate USB microphones" = "個別のUSBマイク2本";

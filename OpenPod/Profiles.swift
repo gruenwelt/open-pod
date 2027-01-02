@@ -170,6 +170,12 @@ struct PodDiagnostics:View {
     }
     var body:some View {
         List {
+            Section {
+                LabeledContent("Network profile",value:wifi ? "Wi-Fi" : "Other or unavailable")
+                if let server {
+                    ServerTests(server:server)
+                }
+            } footer: { Text("Diagnostics stay on this phone. Testing the connection sends an authenticated ping to your configured server.") }
             Section("Playback") {
                 LabeledContent("CarPlay dashboard",value:CarScene.connected ? "Connected" : "Not connected")
                 LabeledContent("Audio output",value:audio.isEmpty ? "Inactive" : audio)
@@ -183,15 +189,14 @@ struct PodDiagnostics:View {
                 LabeledContent("Temporary audio",value:ByteCountFormatter.string(fromByteCount:cached,countStyle:.file))
                 NavigationLink("Event log") { EventHistory() }
                 LabeledContent("Pending or failed",value:String(transfers.jobs.filter { $0.info.scope == server?.scope }.count))
-                Button("Refresh") { refresh() }
             }
-            Section {
-                LabeledContent("Network profile",value:wifi ? "Wi-Fi" : "Other or unavailable")
-                if let server {
-                    ServerTests(server:server)
+        }.navigationTitle("Diagnostics").keepNavigationBarVisible()
+            .toolbar {
+                ToolbarItem(placement:.primaryAction) {
+                    Button { refresh() } label: { Label("Refresh", systemImage:"arrow.clockwise") }
                 }
-            } footer: { Text("Diagnostics stay on this phone. Testing the connection sends an authenticated ping to your configured server.") }
-        }.navigationTitle("Diagnostics").keepNavigationBarVisible().onAppear { refresh() }
+            }
+            .onAppear { refresh() }
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification)) { _ in refresh() }
     }
 }

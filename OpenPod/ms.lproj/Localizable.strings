@@ -543,3 +543,9 @@
 "Your changes will replace the karaoke copy." = "Perubahan anda akan menggantikan salinan karaoke.";
 "Your iPhone is warm. Let it cool, then try again." = "iPhone anda hangat. biarkan sejuk, kemudian cuba lagi.";
 "This folder is read-only in Files. Choose a writable folder." = "Folder ini baca sahaja dalam Fail. Pilih folder yang boleh ditulis.";
+"Couldn’t load prepared audio. Playing original." = "Audio yang disediakan tidak dapat dimuatkan. Memainkan versi asal.";
+"Hold a lyric line to assign it to A, B or both. Unassigned lines alternate." = "Tekan lama baris lirik untuk menetapkannya kepada A, B atau kedua-duanya. Baris lain dinyanyikan secara bergilir.";
+"Scoring needs a prepared vocal guide." = "Pemarkahan memerlukan trek vokal panduan yang telah disediakan.";
+"Shared mic gives one score. Separate scores require two USB mic channels." = "Mikrofon yang dikongsi memberikan satu skor. Skor berasingan memerlukan dua saluran mikrofon USB.";
+"Start with low volume. Mute your voice if you hear a whistle. Audio stays on this device." = "Mulakan dengan kelantangan rendah. Senyapkan suara anda jika terdengar bunyi nyaring. Audio kekal pada peranti ini.";
+"Two separate USB microphones" = "Dua mikrofon USB berasingan";

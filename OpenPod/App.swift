@@ -1164,7 +1164,7 @@ struct Deck: View {
             if let server { Task { await PlayHistory.flush(server) } }
         }
         .sheet(isPresented:$explore) {
-            if let server { NavigationStack { ExploreLibrary(server:server,player:player).toolbar { Button("Done") { explore = false } } } }
+            if let server { NavigationStack { ExploreLibrary(server:server,player:player).podDone { explore = false } } }
         }
         .onAppear { player.librarySource = server; radioFavorites.use(server) }
         .task(id:server?.scope) { PodShortcuts.updateAppShortcutParameters() }

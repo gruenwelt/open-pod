@@ -92,7 +92,7 @@ struct RadioDiscovery:View {
             }
             .navigationTitle(panel == .saved ? "Saved Songs" : "Radio Song")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } } }
+            .podDone { dismiss() }
         }
         .onAppear {
             guard !started, panel == .identify else { return }

@@ -194,9 +194,9 @@ struct KaraokeActionView: View {
           }
         }.multilineTextAlignment(.center).padding(24)
       }
-      .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+      .navigationTitle(title).keepNavigationBarVisible()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
+        ToolbarItem(placement: finished == nil ? .cancellationAction : .confirmationAction) {
           Button(finished == nil ? "Cancel" : "Done") {
             task?.cancel()
             dismiss()

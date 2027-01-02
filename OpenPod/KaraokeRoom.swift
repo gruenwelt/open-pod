@@ -17,6 +17,7 @@ struct KaraokeRoom:View {
     var initial:Record?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var downloads = KaraokeDownloads.shared
     @StateObject private var session = KaraokeSession()
     @State private var panel:KaraokePanel?
@@ -31,6 +32,7 @@ struct KaraokeRoom:View {
     @State private var started = false
     @State private var oldIdle = false
     @State private var songs:[Record] = []
+    @State private var alternateVersions = Set<String>()
     @State private var availability:[String:KaraokeFiles.Availability] = [:]
     @State private var sharedLyrics:[String:KaraokeFiles.Availability] = [:]
     @State private var localBacking = Set<String>()
@@ -169,12 +171,12 @@ struct KaraokeRoom:View {
                 Button { session.duet = duet } label: {
                     Label(duet ? "Duet" : "Solo",systemImage:duet ? "person.2.fill" : "person.fill")
                         .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal,12).frame(height:38)
+                        .padding(.horizontal,12).frame(minHeight:38)
                         .foregroundStyle(duet == session.duet ? night : Color.white)
                         .background(duet == session.duet ? mint : Color.clear,in:Capsule())
                 }.accessibilityAddTraits(duet == session.duet ? .isSelected : [])
             }
-        }.padding(3).background(.white.opacity(0.09),in:Capsule()).buttonStyle(.plain)
+        }.padding(3).background(.white.opacity(0.09),in:Capsule()).buttonStyle(.plain).layoutPriority(1)
     }
 
     private var showingLibrary:Bool { session.song == nil || panel == .songs }
@@ -210,6 +212,8 @@ struct KaraokeRoom:View {
             var seen = Set<String>()
             songs = found.filter { seen.insert($0.id).inserted && !(Options.enabled("hideExplicit") && $0.explicitStatus == "explicit") }
                 .sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
+            let versions = Dictionary(grouping:songs) { [$0.label, $0.artist ?? ""] }
+            alternateVersions = Set(versions.values.filter { $0.count > 1 }.flatMap { $0.map(\.id) })
             session.restoreQueue(songs,server)
             let saved = await KaraokeFiles.cachedStatuses(songs,server:server,offline:offline)
             try Task.checkCancellation()
@@ -262,8 +266,8 @@ struct KaraokeRoom:View {
     private func filterButton(_ title:LocalizedStringKey,_ symbol:String,_ color:Color,_ enabled:Binding<Bool>) -> some View {
         Button { enabled.wrappedValue.toggle() } label: {
             Label(title,systemImage:symbol)
-                .font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                .padding(.horizontal,10).frame(height:34)
+                .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal,12).frame(minHeight:34)
                 .foregroundStyle(enabled.wrappedValue ? night : color)
                 .background(enabled.wrappedValue ? color : color.opacity(0.12),in:Capsule())
                 .frame(minHeight:44).contentShape(Rectangle())
@@ -274,12 +278,6 @@ struct KaraokeRoom:View {
         HStack(spacing:7) {
             filterButton("Timed lyrics","clock.fill",availableGreen,$timedOnly)
             filterButton("Backing track","mic.slash.fill",availableGreen,$backingOnly)
-            Spacer(minLength:0)
-            if fetching {
-                ProgressView().controlSize(.small).frame(width:44,height:44).accessibilityLabel("Checking lyrics")
-            } else {
-                icon("arrow.clockwise","Refresh") { refreshAll = true; reload += 1 }
-            }
         }
     }
 
@@ -317,68 +315,81 @@ struct KaraokeRoom:View {
             (!missingOnly || (lyricStatus(song) == .missing && (availability[song.id] != nil || Options.enabled("localPlayback")))) &&
             (query.isEmpty || (song.label+" "+song.credit).localizedStandardContains(query))
         } : filteredSongs()
-        return VStack(spacing:12) {
-            HStack {
-                icon(embedded ? "chevron.down" : "xmark", "Done") {
+        return VStack(spacing:6) {
+            HStack(spacing:4) {
+                icon(embedded ? "chevron.down" : "xmark", "Close") {
                     if embedded { panel = nil } else { dismiss() }
                 }
-                Spacer()
-                modes
-                Spacer()
-                if !server.isDemo {
-                    icon(generating ? "music.note.list" : "text.badge.plus",generating ? "Songs" : "Generate lyrics") {
-                        generating.toggle()
-                    }.foregroundStyle(mint).accessibilityIdentifier("KaraokeGenerate")
-                } else { Color.clear.frame(width:44,height:44) }
-            }.padding(.horizontal,8).padding(.top,8)
+                Text(generating ? "Generate lyrics" : "Karaoke")
+                    .font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.75)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength:0)
+                if generating {
+                    Button("Done") { generating = false }
+                        .font(.body.weight(.semibold)).foregroundStyle(mint)
+                        .frame(minHeight:44).padding(.trailing,8)
+                        .accessibilityIdentifier("KaraokeGenerate")
+                } else if !server.isDemo {
+                    icon("clock.arrow.circlepath","Score history"){history=true}
+                        .disabled(session.collection.runs.isEmpty)
+                        .opacity(session.collection.runs.isEmpty ? 0.5 : 1)
+                    icon("checklist","Prepare playlist"){
+                        let usingQueue = filter == .all && query.isEmpty && !timedOnly && !backingOnly
+                        planner=KaraokePlan(songs:usingQueue ? session.queue : filtered,chooseList:true)
+                    }.foregroundStyle(mint).accessibilityIdentifier("PrepareList")
+                }
+            }.padding(.horizontal,8).padding(.top,4)
             HStack(spacing:8) {
                 Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search library",text:$query).autocorrectionDisabled()
+                TextField("Search library",text:$query).autocorrectionDisabled().submitLabel(.search)
                 if !query.isEmpty { icon("xmark.circle.fill","Clear") { query="" } }
-            }.padding(.horizontal,14).frame(height:46)
-                .background(.white.opacity(0.09),in:RoundedRectangle(cornerRadius:15)).padding(.horizontal,18)
-            if !generating && !server.isDemo {
-                HStack {
-                    Menu {
-                        Picker("Filters",selection:$filter) {
-                            ForEach(SingingFilter.allCases,id:\.self) { mode in Text(mode.title).tag(mode) }
-                        }
-                    } label: {Label(filter.title, systemImage:"line.3.horizontal.decrease.circle").lineLimit(1)}.accessibilityIdentifier("SingingFilter")
-                    Spacer()
-                    icon("clock.arrow.circlepath","Score history"){history=true}.disabled(session.collection.runs.isEmpty)
-                    icon("checklist","Prepare playlist"){
-                        planner=KaraokePlan(songs:filter == .all && query.isEmpty ? session.queue : filtered,chooseList:true)
-                    }.accessibilityIdentifier("PrepareList")
-                }.foregroundStyle(mint).padding(.horizontal,18)
-            }
+            }.padding(.leading,14).padding(.trailing,4).frame(minHeight:44)
+                .background(.white.opacity(0.09),in:RoundedRectangle(cornerRadius:14)).padding(.horizontal,16)
             ScrollView {
                 LazyVStack(alignment:.leading,spacing:0) {
                     if generating {
-                        HStack {
-                            Text("Generate lyrics").font(.title2.bold())
-                            Spacer()
-                            Button("Done") { generating = false }.foregroundStyle(mint)
-                        }.padding(.vertical,10)
                         Toggle("Missing lyrics only",isOn:$missingOnly).tint(mint)
                             .padding(.bottom,10).accessibilityIdentifier("OnlyMissingLyrics")
                         Text("Choose a song to create an editable draft. Nothing is generated until you confirm.")
                             .font(.footnote).foregroundStyle(.secondary).padding(.bottom,10)
-                    } else if query.isEmpty && filter == .all {
-                        if !embedded {
-                            HStack {
-                                VStack(alignment:.leading,spacing:5) {
-                                    Text("Karaoke").font(.system(size:36,weight:.bold,design:.rounded))
-                                    Text("Choose a song").font(.subheadline).foregroundStyle(.white.opacity(0.74))
+                    } else {
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment:.leading,spacing:4))
+                            : AnyLayout(HStackLayout(spacing:8))
+                        layout {
+                            modes
+                            if !typeSize.isAccessibilitySize { Spacer(minLength:0) }
+                            if !server.isDemo {
+                                Button { generating = true } label: {
+                                    Label("Generate lyrics",systemImage:"text.badge.plus")
+                                        .font(.subheadline.weight(.semibold))
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal:false,vertical:true)
+                                        .foregroundStyle(mint).frame(minWidth:44,minHeight:44)
+                                }.accessibilityIdentifier("KaraokeGenerate")
+                            }
+                        }.padding(.vertical,4)
+                        HStack(spacing:8) {
+                            Menu {
+                                Picker("Filters",selection:$filter) {
+                                    ForEach(SingingFilter.allCases,id:\.self) { mode in Text(mode.title).tag(mode) }
                                 }
-                                Spacer()
-                                HStack(spacing:4) {
-                                    ForEach(Array([14,26,44,32,63,41,21,35,52,29,17].enumerated()),id:\.offset) { i,h in
-                                        Capsule().fill(i < 6 ? mint : rose).frame(width:5,height:CGFloat(h))
-                                    }
-                                }.accessibilityHidden(true)
-                            }.padding(.horizontal,18).frame(height:106)
-                            .background(LinearGradient(colors:[.indigo.opacity(0.55),.purple.opacity(0.25)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:22))
-                            .padding(.bottom,14)
+                            } label: {
+                                Label(filter.title, systemImage:"line.3.horizontal.decrease.circle")
+                                    .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                                    .frame(minHeight:44)
+                            }.foregroundStyle(mint).accessibilityIdentifier("SingingFilter")
+                            Spacer(minLength:0)
+                            if fetching {
+                                ProgressView().controlSize(.small).frame(width:44,height:44).accessibilityLabel("Checking lyrics")
+                            } else {
+                                icon("arrow.clockwise","Refresh") { refreshAll = true; reload += 1 }
+                            }
+                        }
+                        songFilters.padding(.bottom,4)
+                    }
+                    if !generating && query.isEmpty && filter == .all {
+                        if !embedded {
                             if !player.radio,let song = player.track, player.server?.scope == server.scope, matches(song) {
                                 heading("Now playing")
                                 row(song,server)
@@ -401,16 +412,8 @@ struct KaraokeRoom:View {
                                 }
                             }
                         }
-                        if !server.isDemo {
-                            Button { generating = true } label: {
-                                Label("Generate lyrics",systemImage:"text.badge.plus")
-                                    .font(.subheadline.bold()).foregroundStyle(mint).frame(minHeight:44)
-                            }.accessibilityIdentifier("ShowLyricGenerator")
-                        }
-                        heading("Songs")
                     }
                     if !generating {
-                        songFilters
                         if !server.isDemo && filter == .ready {
                             Text("A green clock means word timing. Yellow means line timing.").font(.caption).foregroundStyle(.secondary)
                         }
@@ -436,7 +439,7 @@ struct KaraokeRoom:View {
                             }.accessibilityIdentifier("DraftSong").accessibilityLabel(Text(song.label))
                         } else { row(song,server) }
                     }
-                }.buttonStyle(.plain).padding(.horizontal,20).padding(.bottom,28)
+                }.buttonStyle(.plain).padding(.horizontal,16).padding(.bottom,28)
             }.scrollDismissesKeyboard(.immediately)
         }
         .sheet(isPresented:$history){
@@ -473,7 +476,7 @@ struct KaraokeRoom:View {
         Text(title).font(.headline).foregroundStyle(mint).padding(.top,10).padding(.bottom,5)
     }
     private func songLabel(_ song:Record,_ server:Server) -> some View {
-        HStack(spacing:12) {
+        HStack(spacing:9) {
             CoverThumb(server:server,record:song,symbol:"music.note")
                 .frame(width:42,height:42).background(.white.opacity(0.08),in:RoundedRectangle(cornerRadius:10))
                 .overlay(alignment:.bottomTrailing){
@@ -482,11 +485,16 @@ struct KaraokeRoom:View {
                     }
                 }
             VStack(alignment:.leading,spacing:3) {
-                Text(song.label).font(.body.weight(.medium)).lineLimit(1)
-                if !song.credit.isEmpty { Text(song.credit).font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1) }
+                Text(song.label).font(.subheadline.weight(.semibold)).lineLimit(2).fixedSize(horizontal:false,vertical:true)
+                if !song.credit.isEmpty {
+                    let multiple = alternateVersions.contains(song.id)
+                    Text(multiple ? song.credit : (song.artist.flatMap { $0.isEmpty ? nil : $0 } ?? song.credit))
+                        .font(.caption).foregroundStyle(.white.opacity(0.72)).lineLimit(multiple ? 2 : 1)
+                        .fixedSize(horizontal:false,vertical:true)
+                }
             }
             Spacer(minLength:4)
-        }.frame(minHeight:60).contentShape(Rectangle())
+        }.padding(.vertical,8).frame(minHeight:62).contentShape(Rectangle()).multilineTextAlignment(.leading)
     }
     private func row(_ song:Record,_ server:Server) -> some View {
         let added = session.queue.contains { $0.id == song.id }
@@ -509,8 +517,8 @@ struct KaraokeRoom:View {
                     Button {session.favorite(song,server)} label:{
                         if session.collection.favorites.contains(song.id) {Label("Remove from favorites",systemImage:"heart.slash")}
                         else {Label("Add to favorites",systemImage:"heart")}
-                    }
-                }label:{Image(systemName:"ellipsis").frame(width:40,height:44)}.accessibilityLabel("More options").accessibilityValue(Text(song.label)).accessibilityIdentifier("SongOptions")
+                    }.accessibilityIdentifier("KaraokeFavorite")
+                }label:{Image(systemName:"ellipsis").frame(width:44,height:44).contentShape(Rectangle())}.accessibilityLabel("More options").accessibilityValue(Text(song.label)).accessibilityIdentifier("SongOptions")
             }
         }.overlay(alignment:.bottom) { Divider().overlay(.white.opacity(0.08)) }
     }
@@ -705,12 +713,7 @@ struct KaraokeRoom:View {
                 }
             }
             .navigationTitle("Karaoke settings").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement:.confirmationAction) {
-                    Button("Done") { panel = nil }.buttonStyle(.borderedProminent)
-                }
-            }
-            .keepNavigationBarVisible()
+            .podDone { panel = nil }
         }
     }
 }

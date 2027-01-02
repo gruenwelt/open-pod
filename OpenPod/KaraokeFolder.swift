@@ -745,7 +745,7 @@ struct KaraokeStorage: View {
           }.buttonStyle(.borderless)
         }
       }
-    }.navigationTitle("Karaoke storage")
+    }.navigationTitle("Karaoke storage").keepNavigationBarVisible()
       .task { await update() }
       .confirmationDialog(
         "Delete local copy?",
