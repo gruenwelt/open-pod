@@ -132,7 +132,17 @@ enum LibraryLayout:String {
         return (picks,names.compactMap { artists[$0] })
     }
     static var initial:Self {
-        UserDefaults.standard.bool(forKey:"contemporaryLibrary") ? .reimagined : .classic
+        // AppStorage uses this fallback only until a layout has been chosen.
+        guard let legacy = UserDefaults.standard.object(forKey:"contemporaryLibrary") as? Bool else {return .contemporary}
+        return legacy ? .reimagined : .classic
+    }
+}
+
+enum InsideTab {
+    case home, library, radio
+    static func visible(source:String,showingHome:Bool) -> Self {
+        if source == "Radio" { return .radio }
+        return source == "Navidrome" && showingHome ? .home : .library
     }
 }
 
@@ -238,16 +248,16 @@ struct InsideLibrary: View {
             if name == "Radio" { radioFolder = .root }
         }
     }
-    private func destination(_ key:String,_ title:String,_ symbol:String,home:Bool = false) -> some View {
-        let active = key == selection && (key != "Navidrome" || home == onHome)
-        return Button { openSource(key,home:home) } label:{
+    private func destination(_ tab:InsideTab,_ title:String,_ symbol:String) -> some View {
+        let active = tab == InsideTab.visible(source:selection,showingHome:onHome)
+        return Button { openSource(tab == .radio ? "Radio" : "Navidrome",home:tab == .home) } label:{
             Label(LocalizedStringKey(title),systemImage:symbol)
                 .font(.subheadline.weight(.semibold)).lineLimit(1)
                 .padding(.horizontal,12).frame(height:38)
                 .foregroundStyle(active ? Color.white : Color.primary)
                 .background(active ? blue : Color.clear,in:Capsule())
                 .frame(minHeight:44).contentShape(Rectangle())
-        }
+        }.accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private var navigationStrip:some View {
@@ -264,9 +274,9 @@ struct InsideLibrary: View {
                     .onAppear { searching = true }
                 Button("Done") { query = ""; showSearch = false }
             } else {
-                destination("Navidrome","Home","house.fill",home:true)
-                destination("Navidrome","Library","music.note.list")
-                destination("Radio","Radio","antenna.radiowaves.left.and.right")
+                destination(.home,"Home","house.fill")
+                destination(.library,"Library","music.note.list")
+                destination(.radio,"Radio","antenna.radiowaves.left.and.right")
                 Spacer(minLength:0)
                 Button { showSearch = true } label:{ Image(systemName:"magnifyingglass").frame(width:44,height:44).contentShape(Rectangle()) }
                     .accessibilityLabel("Search library")

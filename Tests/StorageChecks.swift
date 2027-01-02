@@ -514,10 +514,19 @@ final class StorageChecks:XCTestCase {
         let key = "contemporaryLibrary"
         let old = defaults.object(forKey:key)
         defer { defaults.set(old,forKey:key) }
+        defaults.removeObject(forKey:key)
+        XCTAssertEqual(LibraryLayout.initial,.contemporary)
         defaults.set(true,forKey:key)
         XCTAssertEqual(LibraryLayout.initial,.reimagined)
         defaults.set(false,forKey:key)
         XCTAssertEqual(LibraryLayout.initial,.classic)
+    }
+    func testInsideNavigation() {
+        XCTAssertEqual(InsideTab.visible(source:"Navidrome",showingHome:true),.home)
+        XCTAssertEqual(InsideTab.visible(source:"Radio",showingHome:false),.radio)
+        for key in ["Navidrome","Favorites","Recently Played","Recently Added","Most Played","Downloads","Queue","list:1"] {
+            XCTAssertEqual(InsideTab.visible(source:key,showingHome:false),.library,key)
+        }
     }
     func testDiscoveryRows() {
         let songs = (0..<652).map { Record(id:String($0),artist:"Artist "+String($0%12),album:"Album",albumId:String($0/10)) }

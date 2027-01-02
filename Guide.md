@@ -16,7 +16,7 @@ Under **Settings → Theme → Appearance**, choose System (the default), Light 
 
 ## Play and discover
 
-Choose Classic, Classic Reimagined or Contemporary under **Settings → Library layout**. In Contemporary, tap a Home song to play it and open its album. Switch between lists and artwork in Library views. Use the download button beside a song or use **Settings → Downloads → Download latest 24 songs**. The app uses the 24 most recently added dated songs, skips saved and queued tracks, and shows the remaining count and size before downloading.
+The inside view defaults to Contemporary. Choose Classic, Classic Reimagined or Contemporary under **Settings → Library layout**. Opening Favorite songs, Recently added or Recently played from Home selects Library in the top bar. In Contemporary, tap a Home song to play it and open its album. Switch between lists and artwork in Library views. Use the download button beside a song or use **Settings → Downloads → Download latest 24 songs**. The app uses the 24 most recently added dated songs, skips saved and queued tracks, and shows the remaining count and size before downloading.
 
 Group your stations by country or show them together. Turn on Radio Browser to search the public directory, listen before importing and add stations to your own server. Searches send your query, filters and any coordinates you enter to Radio Browser. The app does not request your device location.
 
