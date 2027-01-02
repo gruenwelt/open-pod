@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "زامن الكلمات الإنجليزية مع مسار الغناء الموجود. لن يتغير مسار الموسيقى.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "يتطلب توقيت الكلمات عزل الغناء. هل تريد إنشاء مسارين منفصلين للموسيقى والغناء ثم مزامنة الكلمات الإنجليزية؟";
 "Update" = "تحديث";
+"Partial word timing" = "مزامنة جزئية للكلمات";
+"Lines to review" = "أسطر للمراجعة";
+"Unchanged lines" = "أسطر لم تتغير";

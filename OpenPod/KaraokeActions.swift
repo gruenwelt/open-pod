@@ -29,7 +29,7 @@ struct KaraokeActionView: View {
   @State private var status: LocalizedStringKey = "Preparing AI model"
   @State private var progress: Double?
   @State private var finished: LocalizedStringKey?
-  @State private var preview: KaraokeAlignment.Result?
+  @State private var preview: KaraokeAlignment.Preview?
   @State private var voice: URL?
   @ObservedObject private var downloads = KaraokeDownloads.shared
   @State private var hasPair: Bool?
@@ -60,7 +60,9 @@ struct KaraokeActionView: View {
             Text(status)
             if let progress { ProgressView(value: progress) } else { ProgressView() }
           } else if let preview, let voice {
-            TimingPreview(lines: SingingLine.lines(preview.lyrics), url: voice, pause: pause)
+            TimingPreview(
+              lines: SingingLine.lines(preview.lyrics), url: voice, pause: pause,
+              changes: preview.changedLines, offset: preview.lyrics.offset ?? 0)
             Text("Check the highlighted words before saving. Your Navidrome lyrics stay unchanged.")
               .font(.footnote)
             syncNotice
@@ -148,7 +150,7 @@ struct KaraokeActionView: View {
     .buttonStyle(.borderedProminent).tint(.mint).controlSize(.large).accessibilityIdentifier(
       "ConfirmKaraokeAction")
   }
-  private func save(_ result: KaraokeAlignment.Result) {
+  private func save(_ result: KaraokeAlignment.Preview) {
     saving = true
     progress = nil
     status = "Saving"
@@ -182,7 +184,8 @@ struct KaraokeActionView: View {
           guard #available(iOS 18, *) else { return }
           let raw = await KaraokeFiles.lyrics(song, server: server)
           let saved = await KaraokeFolder.shared.opened(song, server: server)
-          guard let text = raw ?? saved else { throw KaraokeAlignment.Failure.unsupported }
+          // Match the version the singer actually sees, including earlier accepted corrections.
+          guard let text = saved ?? raw else { throw KaraokeAlignment.Failure.unsupported }
           try KaraokeTiming.validate(text)
           timingModel = try await KaraokeModelAsset.timing.local()
           lyrics = text
@@ -260,17 +263,27 @@ private struct TimingPreview: View {
   let lines: [SingingLine]
   let url: URL
   let pause: () -> Void
+  let changes: [Int]
+  let offset: Double
+  @State private var change = 0
   @State private var audio: AVAudioPlayer?
   @State private var position = 0.0
   @State private var playing = false
   @Environment(\.scenePhase) private var scene
+  private var lyricTime: Double { position * 1000 + offset }
+  private func review(_ index: Int) {
+    guard changes.indices.contains(index), let start = lines[changes[index]].start else { return }
+    change = index
+    position = max(0, (start - offset) / 1000)
+    audio?.currentTime = position
+  }
   private var line: Text {
-    guard let i = SingingLine.current(lines, at: position * 1000) else {
+    guard let i = SingingLine.current(lines, at: lyricTime) else {
       return Text(lines.first?.text ?? "")
     }
     let current = lines[i]
     var value = AttributedString(current.text)
-    if let word = current.highlight(at: position * 1000), let range = Range(word, in: value) {
+    if let word = current.highlight(at: lyricTime), let range = Range(word, in: value) {
       value[range].backgroundColor = Color.mint
       value[range].foregroundColor = Color.black
     }
@@ -278,6 +291,42 @@ private struct TimingPreview: View {
   }
   var body: some View {
     VStack(spacing: 12) {
+      if !changes.isEmpty {
+        VStack(spacing: 6) {
+          Text("Partial word timing").font(.headline).foregroundStyle(.mint)
+            .accessibilityIdentifier("PartialTiming")
+          LabeledContent("Lines to review", value: String(changes.count))
+            .accessibilityIdentifier("ChangedLineCount")
+          LabeledContent("Unchanged lines", value: String(lines.count - changes.count))
+            .accessibilityIdentifier("KeptLineCount")
+        }.font(.subheadline)
+        HStack {
+          Button {
+            review(change - 1)
+          } label: {
+            Image(systemName: "chevron.backward").frame(width: 44, height: 44)
+          }.disabled(change == 0).accessibilityLabel("Previous").accessibilityIdentifier(
+            "PreviousChange")
+          Spacer()
+          let seconds = Int(max(0, (lines[changes[change]].start ?? 0) - offset) / 1000)
+          Button {
+            review(change)
+          } label: {
+            Text(
+              verbatim: "\(change+1) / \(changes.count)  ·  "
+                + String(format: "%d:%02d", seconds / 60, seconds % 60)
+            )
+            .monospacedDigit().frame(minHeight: 44)
+          }.accessibilityIdentifier("ReviewChange")
+          Spacer()
+          Button {
+            review(change + 1)
+          } label: {
+            Image(systemName: "chevron.forward").frame(width: 44, height: 44)
+          }.disabled(change + 1 == changes.count).accessibilityLabel("Next")
+            .accessibilityIdentifier("NextChange")
+        }.foregroundStyle(.mint).buttonStyle(.plain)
+      }
       line.font(.title3.bold()).frame(minHeight: 70)
       if let audio {
         Slider(
@@ -308,7 +357,11 @@ private struct TimingPreview: View {
     }
     .onAppear {
       audio = try? AVAudioPlayer(contentsOf: url)
-      position = max(0, (lines.first?.start ?? 0) / 1000 - 0.7)
+      if changes.isEmpty {
+        position = max(0, ((lines.first?.start ?? 0) - offset) / 1000 - 0.7)
+      } else {
+        review(0)
+      }
     }
     .onReceive(Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()) { _ in
       if playing, let audio {

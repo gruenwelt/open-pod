@@ -12,11 +12,9 @@ enum KaraokeTiming {
   }
   static func run(
     _ lyrics: Reply.Lyrics, voice: URL, model: URL, progress: @escaping @Sendable (Double) -> Void
-  ) async throws -> KaraokeAlignment.Result {
+  ) async throws -> KaraokeAlignment.Preview {
     let scores = try await KaraokeAcoustics.infer(voice, modelURL: model, progress: progress)
     try Task.checkCancellation()
-    let result = try KaraokeAlignment.align(lyrics, scores)
-    guard result.reliable else { throw KaraokeAlignment.Failure.uncertain }
-    return result
+    return try KaraokeAlignment.preview(lyrics, scores)
   }
 }

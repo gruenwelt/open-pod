@@ -9,6 +9,7 @@ enum KaraokeAlignment {
     let strength: Double
     let weak: Double
     let words: Int
+    let strongLines: Set<Int>
     // Conservative rejection for weak vocal evidence and mismatched text.
     var reliable: Bool { strength >= 0.47 && weak <= 0.22 }
   }
@@ -136,8 +137,136 @@ enum KaraokeAlignment {
           index: i, agentId: roles[line.id]?.first?.agentId, value: line.text, start: start,
           end: end, cue: cues[i]))
     }
+    // A weak word disqualifies its line from a partial replacement.
+    let grouped = Dictionary(grouping: words.indices, by: { words[$0].line })
+    let strongLines = Set(
+      grouped.compactMap { line, indices -> Int? in
+        let values = indices.map { weights[$0] }
+        guard values.count >= 2, values.allSatisfy({ $0 >= 0.15 }),
+          values.reduce(0, +) / Double(values.count) >= 0.47
+        else { return nil }
+        return line
+      })
     return Result(
       lyrics: output, strength: weights.reduce(0, +) / Double(words.count),
-      weak: Double(weights.filter { $0 < 0.15 }.count) / Double(words.count), words: words.count)
+      weak: Double(weights.filter { $0 < 0.15 }.count) / Double(words.count), words: words.count,
+      strongLines: strongLines)
+  }
+}
+
+// Keep full alignment independent of supplied timestamps. Only a rejected
+// whole-song match may use existing line times as a fallback.
+extension KaraokeAlignment {
+  struct Preview {
+    let lyrics: Reply.Lyrics
+    let changedLines: [Int]  // Visible line indices. Empty for a complete match.
+  }
+  static func preview(_ original: Reply.Lyrics, _ scores: [Float]) throws -> Preview {
+    let whole = try align(original, scores)
+    if whole.reliable { return Preview(lyrics: whole.lyrics, changedLines: []) }
+    let source = SingingLine.lines(original)
+    let offset = original.offset ?? 0
+    let frames = scores.count / 29
+    let starts = source.compactMap { $0.start.map { $0 - offset } }
+    guard starts.count == source.count, starts.contains(where: { $0 > 0 }),
+      starts.allSatisfy({ $0.isFinite && $0 >= 0 && $0 < Double(frames) * 20 }),
+      zip(starts, starts.dropFirst()).allSatisfy({ $0 < $1 })
+    else { throw Failure.uncertain }
+
+    let reference = SingingLine.lines(whole.lyrics)
+    var lines = original.line ?? []
+    var cueLines = original.cueLine ?? []
+    let positions = Dictionary(grouping: cueLines.indices, by: { cueLines[$0].index })
+    var changed = [Int]()
+    var previousEnd = -Double.infinity
+    // Reuse the same 20 ms frames, with a little context at each boundary.
+    for i in stride(from: 0, to: source.count, by: 4) {
+      try Task.checkCancellation()
+      let end = min(i + 4, source.count)
+      let from = max(0, Int(starts[i] / 20) - 30)
+      let to = min(
+        frames, end == source.count ? Int(starts[end - 1] / 20) + 600 : Int(starts[end] / 20) + 15)
+      let slice = Reply.Lyrics(line: source[i..<end].map { .init(value: $0.text) })
+      let section: Result
+      do { section = try align(slice, Array(scores[from * 29..<to * 29])) } catch is Failure {
+        continue
+      }
+      guard section.reliable else { continue }
+      let candidates = SingingLine.lines(section.lyrics)
+      for j in i..<end where section.strongLines.contains(j - i) && whole.strongLines.contains(j) {
+        let line = source[j]
+        let places = positions[line.id] ?? []
+        guard places.count <= 1, let start = line.start else { continue }
+        let before = j == 0 ? -Double.infinity : (source[j - 1].end ?? source[j - 1].start ?? 0)
+        let after = j + 1 < source.count ? starts[j + 1] + offset : Double(frames) * 20 + offset
+        guard
+          let replacement = correctedLine(
+            line, candidates[j - i], reference[j],
+            shift: Double(from) * 20 + offset, offset: offset, lower: max(before, previousEnd),
+            upper: after),
+          let first = replacement.first?.start, let last = replacement.last?.end,
+          abs(first - start) <= 500
+        else { continue }
+        var updated =
+          places.first.map { cueLines[$0] } ?? Reply.CueLine(index: line.id, value: line.text)
+        updated.start = first
+        updated.end = last
+        updated.cue = replacement
+        lines[line.id].start = first
+        lines[line.id].end = last
+        if let position = places.first {
+          cueLines[position] = updated
+        } else {
+          cueLines.append(updated)
+        }
+        previousEnd = last
+        changed.append(j)
+      }
+    }
+    try Task.checkCancellation()
+    guard !changed.isEmpty else { throw Failure.uncertain }
+    var result = original
+    result.line = lines
+    result.cueLine = cueLines
+    return Preview(lyrics: result, changedLines: changed)
+  }
+
+  private static func correctedLine(
+    _ original: SingingLine, _ section: SingingLine, _ whole: SingingLine,
+    shift: Double, offset: Double, lower: Double, upper: Double
+  ) -> [Reply.Cue]? {
+    // Don't guess how to merge syllables, overlapping voices, or differing word boundaries.
+    let words = original.cues
+    guard section.cues.count == whole.cues.count, words.isEmpty || words.count == section.cues.count
+    else { return nil }
+    var proposed = [Reply.Cue]()
+    var meaningful = words.isEmpty
+    for (i, candidate) in section.cues.enumerated() {
+      guard let start = candidate.start, let end = candidate.end, let global = whole.cues[i].start,
+        abs(start + shift - global - offset) <= 200
+      else { return nil }
+      var cue = candidate
+      if !words.isEmpty {
+        cue = words[i]
+        guard cue.byteStart == candidate.byteStart, cue.byteEnd == candidate.byteEnd,
+          let old = cue.start, abs(start + shift - old) <= 500
+        else { return nil }
+        if abs(start + shift - old) >= 80 { meaningful = true }
+      }
+      cue.start = start + shift
+      cue.end = end + shift
+      proposed.append(cue)
+    }
+    guard meaningful, let first = proposed.first?.start, first >= lower else { return nil }
+    for i in proposed.indices {
+      guard let start = proposed[i].start, let end = proposed[i].end else { return nil }
+      let limit = i + 1 < proposed.count ? proposed[i + 1].start ?? upper : upper
+      // Preserve the tail of sustained words without overlapping a later cue.
+      let finish = !words.isEmpty ? (words[i].end ?? end) : end
+      let stop = min(limit, max(end, finish))
+      guard stop > start else { return nil }
+      proposed[i].end = stop
+    }
+    return proposed
   }
 }

@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Синхронизируйте английский текст с готовой дорожкой вокала. Минусовка не изменится.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Для синхронизации нужен отдельный вокал. Создать минусовку и дорожку вокала, а затем синхронизировать английский текст?";
 "Update" = "Обновить";
+"Partial word timing" = "Частичная синхронизация слов";
+"Lines to review" = "Строки для проверки";
+"Unchanged lines" = "Без изменений";

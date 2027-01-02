@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Segerakkan lirik bahasa Inggeris dengan vokal sedia ada. Trek iringan tidak berubah.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Vokal berasingan diperlukan. Cipta trek iringan dan vokal dahulu, kemudian segerakkan lirik bahasa Inggeris?";
 "Update" = "Kemas kini";
+"Partial word timing" = "Penyegerakan separa perkataan";
+"Lines to review" = "Baris untuk disemak";
+"Unchanged lines" = "Baris tidak berubah";

@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Synchroniseer de Engelse tekst met de bestaande zangtrack. De instrumentale versie blijft ongewijzigd.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Een aparte zangtrack is nodig. Eerst een instrumentale versie en een zangtrack maken en dan de Engelse tekst synchroniseren?";
 "Update" = "Bijwerken";
+"Partial word timing" = "Gedeeltelijke woordtiming";
+"Lines to review" = "Te controleren regels";
+"Unchanged lines" = "Ongewijzigde regels";

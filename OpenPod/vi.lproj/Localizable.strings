@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Đồng bộ lời tiếng Anh với giọng hát đã tách. Nhạc đệm sẽ không thay đổi.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Cần tách giọng hát để đồng bộ từng từ. Tạo nhạc đệm và giọng hát riêng rồi đồng bộ lời tiếng Anh?";
 "Update" = "Cập nhật";
+"Partial word timing" = "Đồng bộ một phần từng từ";
+"Lines to review" = "Dòng cần xem lại";
+"Unchanged lines" = "Dòng không đổi";

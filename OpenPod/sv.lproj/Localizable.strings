@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Synkronisera den engelska texten med det befintliga sångspåret. Bakgrundsmusiken ändras inte.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Ett separat sångspår behövs. Skapa först bakgrundsmusik och sångspår och synkronisera sedan den engelska texten?";
 "Update" = "Uppdatera";
+"Partial word timing" = "Delvis synkroniserade ord";
+"Lines to review" = "Rader att granska";
+"Unchanged lines" = "Oförändrade rader";

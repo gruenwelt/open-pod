@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?";
 "Update" = "Update";
+"Partial word timing" = "Partial word timing";
+"Lines to review" = "Lines to review";
+"Unchanged lines" = "Unchanged lines";

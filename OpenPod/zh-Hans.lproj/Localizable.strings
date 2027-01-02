@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "使用现有的人声轨道同步英文歌词。伴奏保持不变。";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "逐词同步需要独立的人声。要先分离伴奏和人声，再同步英文歌词吗？";
 "Update" = "更新";
+"Partial word timing" = "部分逐词同步";
+"Lines to review" = "待检查的行数";
+"Unchanged lines" = "未更改的行数";

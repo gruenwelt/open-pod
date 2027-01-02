@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "分離済みのボーカルに英語の歌詞を合わせます。伴奏は変更しません。";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "単語の同期には分離したボーカルが必要です。伴奏とボーカルを作成してから英語の歌詞を同期しますか？";
 "Update" = "アップデート";
+"Partial word timing" = "一部の単語のタイミング調整";
+"Lines to review" = "確認する行";
+"Unchanged lines" = "変更のない行";

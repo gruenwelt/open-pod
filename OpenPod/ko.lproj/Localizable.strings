@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "기존 보컬 트랙에 영어 가사를 맞춥니다. 반주 트랙은 그대로 유지됩니다.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "단어별 타이밍에는 분리된 보컬이 필요합니다. 반주와 보컬을 먼저 분리한 다음 영어 가사를 맞출까요?";
 "Update" = "업데이트";
+"Partial word timing" = "부분 단어 타이밍 조정";
+"Lines to review" = "검토할 줄";
+"Unchanged lines" = "변경되지 않은 줄";

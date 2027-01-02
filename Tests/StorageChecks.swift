@@ -343,6 +343,51 @@ final class StorageChecks:XCTestCase {
         XCTAssertNotEqual(KaraokeModelAsset.vocals.root,KaraokeModelAsset.timing.root)
     }
 
+    func testPartialAlignment() throws {
+        // Optional private recording fixture. Reuse 29-label Core ML probabilities.
+        let dir=URL.documentsDirectory.appendingPathComponent("PartialFixture")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath:dir.path),"Optional partial-match recording")
+        let data=try Data(contentsOf:dir.appendingPathComponent("reference.json"))
+        let source=try JSONDecoder().decode(Reply.Lyrics.self,from:data)
+        let raw=try Data(contentsOf:dir.appendingPathComponent("scores"))
+        let scores=raw.withUnsafeBytes { Array($0.bindMemory(to:Float.self)) }
+        let full=try KaraokeAlignment.align(source,scores)
+        XCTAssertFalse(full.reliable)
+        let result=try KaraokeAlignment.preview(source,scores)
+        let original=SingingLine.lines(source)
+        let review=SingingLine.lines(result.lyrics)
+        XCTAssertEqual(result.lyrics.offset,source.offset)
+        XCTAssertEqual(original.count,review.count)
+        XCTAssertFalse(result.changedLines.isEmpty)
+        XCTAssertLessThan(result.changedLines.count,original.count)
+        let encoder=JSONEncoder()
+        encoder.outputFormatting=[.sortedKeys]
+        for (i,pair) in zip(original,review).enumerated() {
+            let (before,after)=pair
+            XCTAssertEqual(before.id,after.id)
+            XCTAssertEqual(before.part,after.part)
+            XCTAssertTrue(before.text==after.text)
+            if result.changedLines.contains(i) {
+                XCTAssertTrue(full.strongLines.contains(i))
+                XCTAssertEqual(before.cues.count,after.cues.count)
+                for (a,b) in zip(before.cues,after.cues) {
+                    XCTAssertEqual(a.byteStart,b.byteStart)
+                    XCTAssertEqual(a.byteEnd,b.byteEnd)
+                    XCTAssertLessThanOrEqual(abs(try XCTUnwrap(a.start) - XCTUnwrap(b.start)),500)
+                    XCTAssertGreaterThan(try XCTUnwrap(b.end),try XCTUnwrap(b.start))
+                }
+            } else {
+                XCTAssertEqual(before.start,after.start)
+                XCTAssertEqual(before.end,after.end)
+                XCTAssertEqual(try encoder.encode(before.cues),try encoder.encode(after.cues))
+            }
+        }
+        let plain=Reply.Lyrics(line:original.map{.init(value:$0.text)})
+        XCTAssertThrowsError(try KaraokeAlignment.preview(plain,scores))
+        let silent=[Float](repeating:-15,count:scores.count)
+        XCTAssertThrowsError(try KaraokeAlignment.preview(source,silent))
+    }
+
     func testLocalTimingModel() async throws {
         guard #available(iOS 18,*) else {throw XCTSkip("Requires iOS 18")}
         let dir=URL.documentsDirectory.appendingPathComponent("AlignmentFixture")

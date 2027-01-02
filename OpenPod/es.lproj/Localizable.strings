@@ -451,3 +451,6 @@
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Usa la pista vocal existente para sincronizar la letra en inglés. La pista instrumental no cambiará.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Se necesita la voz aislada. ¿Crear las pistas instrumental y vocal y después sincronizar la letra en inglés?";
 "Update" = "Actualizar";
+"Partial word timing" = "Sincronización parcial de palabras";
+"Lines to review" = "Líneas para revisar";
+"Unchanged lines" = "Líneas sin cambios";
