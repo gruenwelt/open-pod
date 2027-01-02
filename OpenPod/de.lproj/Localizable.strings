@@ -444,9 +444,10 @@
 "Preview unavailable" = "Vorschau nicht verfügbar";
 "AI models" = "KI-Modelle";
 "Download" = "Laden";
-"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Die Modelle werden von Hugging Face geladen. Audio und Text bleiben bei der Verarbeitung auf deinem iPhone.";
+"Downloads use GitHub with Hugging Face as a backup. Audio and lyrics stay on your iPhone during processing." = "Die Modelle werden von GitHub geladen, bei Bedarf auch von Hugging Face. Audio und Text bleiben bei der Verarbeitung auf deinem iPhone.";
 "Offline mode is on." = "Der Offline-Modus ist aktiv.";
 "Download failed. Check your connection or try again later." = "Download fehlgeschlagen. Prüfe deine Verbindung oder versuche es später erneut.";
 "Download the required models first in Settings → Karaoke → AI models." = "Lade die benötigten Modelle zuerst unter Einstellungen → Karaoke → KI-Modelle.";
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Synchronisiere den englischen Text mit der vorhandenen Gesangsspur. Die Instrumentalspur bleibt unverändert.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Für die Wortzeiten ist eine separate Gesangsspur nötig. Zuerst Instrumental- und Gesangsspur erstellen und dann den englischen Text synchronisieren?";
+"Update" = "Aktualisieren";

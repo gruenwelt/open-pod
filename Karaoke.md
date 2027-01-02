@@ -28,7 +28,9 @@ Open **Settings → Karaoke → AI models** and download the models you need. Th
 - **Remove vocals** uses [UVR-MDX-Net Inst HQ 3](https://huggingface.co/gyoom/UVR-MDX-CoreML), about 33 MB. Older iPhones may take longer. The [license](OpenPod/MDX-LICENSE.txt) ships in the app.
 - **Timed lyrics** uses [wav2vec 2.0 Base 960h](https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml), about 189 MB. It requires iOS 18 and existing English lyrics. The [license](OpenPod/Wav2Vec2-LICENSE.txt) ships in the app.
 
-Downloads respect offline mode and the Wi-Fi preference. Hugging Face receives only model requests. Open Pod requests a specific revision and checks every file’s size and SHA-256 digest. If that revision returns HTTP 404 or 410, it checks the same file on the repository’s main branch against the same digest. If both locations fail or the contents change, retry later or check for an app update. Installed models remain usable offline on this device. Download the models separately on each phone.
+The phone downloads models from [Open Pod’s GitHub release](https://github.com/gruenwelt/open-pod/releases/tag/karaoke-models-v1.0). If GitHub is unavailable or the archive fails verification, the app tries the corresponding model on Hugging Face. It checks the ZIP and every model file against the expected size and SHA-256 digest. If both sources fail, retry later. The download respects offline mode and your Wi-Fi preference. Song audio, lyrics and Navidrome credentials stay out of these requests.
+
+When you open **AI models** online, the app checks [open-pod.de](https://open-pod.de/karaoke-models.json) for compatible versions. Pull down to refresh. Tap **Update** to install an available version. The phone checks the new model with a test prediction before switching. If the update fails, the previous copy remains available. Each phone keeps its own models for offline use. The original download links and checksums ship with the app so you can still download the initial versions if the website is unavailable.
 
 ### Preparing audio
 

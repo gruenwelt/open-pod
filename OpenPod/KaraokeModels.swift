@@ -1,103 +1,122 @@
-import CryptoKit
+import CoreML
 import SwiftUI
 
 enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
+  typealias Release = KaraokeModelCatalog.Release
   case vocals, timing
   var id: String { rawValue }
   var name: String {
     self == .vocals ? "UVR-MDX-Net Inst HQ 3" : "wav2vec 2.0 Base 960h"
   }
-  var root: URL {
+
+  private var receipt: URL {
+    URL.applicationSupportDirectory.appendingPathComponent("OpenPod-model-\(rawValue).json")
+  }
+  var current: Release? {
+    guard let initial = KaraokeModelCatalog.bundled?.models[id] else { return nil }
+    guard let data = try? Data(contentsOf: receipt),
+      let saved = try? JSONDecoder().decode(Release.self, from: data),
+      saved.compatible(with: initial)
+    else { return initial }
+    return saved
+  }
+  private func location(_ version: Int) -> URL {
     URL.applicationSupportDirectory.appendingPathComponent(
-      self == .vocals ? "OpenPodMDX-v1.mlpackage" : "OpenPod-WordTime-v1.mlmodelc")
+      self == .vocals ? "OpenPodMDX-v\(version).mlpackage" : "OpenPod-WordTime-v\(version).mlmodelc"
+    )
   }
+  var root: URL { location(current?.version ?? 1) }
 
-  private var base: String {
+  func github(_ version: Int) -> URL {
+    let name = self == .vocals ? "vocal-removal" : "word-timing"
+    return URL(
+      string:
+        "https://github.com/gruenwelt/open-pod/releases/download/karaoke-models-v\(version).0/\(name)-v\(version).zip"
+    )!
+  }
+  private func upstream(_ revision: String) -> String {
     switch self {
     case .vocals:
-      "https://huggingface.co/gyoom/UVR-MDX-CoreML/resolve/aa27ab16896fdb298cdb73cceb76c950e7580c00/UVR-MDX-NET-Inst_HQ_3.mlpackage/"
+      "https://huggingface.co/gyoom/UVR-MDX-CoreML/resolve/\(revision)/UVR-MDX-NET-Inst_HQ_3.mlpackage/"
     case .timing:
-      "https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml/resolve/f4ec5a12ab136a151aea44b97de4bb320a899943/Wav2Vec2CTC.mlmodelc/"
-
+      "https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml/resolve/\(revision)/Wav2Vec2CTC.mlmodelc/"
     }
   }
 
-  private var files: [(String, Int, String)] {
-    switch self {
-    case .vocals:
-      [
-        ("Manifest.json", 617, "6d4940ef8e0f2f1de2bc83ff675548206af160c66ee44f25fcdda19dcd000d38"),
-        (
-          "Data/com.apple.CoreML/model.mlmodel", 115669,
-          "fe4055846ccddb4a04765feb20ec7fe6530624383323782a91d125f760f05ac4"
-        ),
-        (
-          "Data/com.apple.CoreML/weights/weight.bin", 33_377_792,
-          "0a687c627a66e8dc3dc6947e31d35526164f234757208624506ff2aaf47bd1a5"
-        ),
-      ]
-
-    case .timing:
-      [
-        (
-          "analytics/coremldata.bin", 243,
-          "1ac2cb502e4ae39062edc13569eccd46ffa4f6926d509009f8dc3bd0e8887888"
-        ),
-        ("coremldata.bin", 480, "7809bc5d04cd88a718a2887dc733dc27fe8ac05ce44684b499dc182db225e939"),
-        ("metadata.json", 2315, "4ba8c6877270f7dbe7efb3cee369715201f8d60f9da94b346d478b6ef30d8368"),
-        ("model.mil", 164996, "b5396b962cb00832af470822ae13d5a69ca0b99e591d832c8d621d47c8e20288"),
-        (
-          "weights/weight.bin", 188_799_802,
-          "de51193fe73fb3aad085f9c794f08bfde1b939fc12f92e0834edcd4cb712e642"
-        ),
-      ]
-
-    }
-  }
-  var megabytes: Int { Int((Double(files.reduce(0) { $0 + $1.1 }) / 1e6).rounded()) }
-
-  private static func check(_ url: URL, _ size: Int, _ hash: String) throws -> Bool {
-    guard (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) == size else { return false }
-    let handle = try FileHandle(forReadingFrom: url)
-    defer { try? handle.close() }
-    var h = SHA256()
-    while let data = try handle.read(upToCount: 1024 * 1024), !data.isEmpty {
-      try Task.checkCancellation()
-      h.update(data: data)
-    }
-    return h.finalize().map { String(format: "%02x", $0) }.joined() == hash
-  }
-
-  // Playback and song actions can only read installed models.
+  // Song actions can only read verified local copies, including pre-catalog v1 installs.
   func local() async throws -> URL {
-    for (file, size, hash) in files {
+    guard let release = current else { throw self }
+    let path = location(release.version)
+    do { try release.verify(path) } catch {
       try Task.checkCancellation()
-      guard try Self.check(root.appendingPathComponent(file), size, hash) else { throw self }
+      throw self
     }
-    return root
+    return path
   }
 
-  private func fetch(_ file: String, from session: URLSession) async throws -> URL {
-    // A moved revision may still exist on main. Never accept a different file.
-    let alternate = base.replacingOccurrences(
-      of: "/resolve/[0-9a-f]{40}/", with: "/resolve/main/", options: .regularExpression)
-    for prefix in [base, alternate] {
-      try Task.checkCancellation()
-      var request = URLRequest(url: URL(string: prefix + file)!)
-      request.allowsCellularAccess = Options.number("wifiOnly", 1) == 0
-      let (url, response) = try await session.download(for: request)
-      let code = (response as? HTTPURLResponse)?.statusCode
-      if code == 200 { return url }
-      try? FileManager.default.removeItem(at: url)
-      if code != 404 && code != 410 { break }
+  private func fetch(_ url: URL, from session: URLSession) async throws -> URL {
+    try Task.checkCancellation()
+    var request = URLRequest(url: url)
+    request.allowsCellularAccess = Options.number("wifiOnly", 1) == 0
+    let (temp, response) = try await session.download(for: request)
+    guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+      try? FileManager.default.removeItem(at: temp)
+      throw URLError(.badServerResponse)
     }
-    throw URLError(.badServerResponse)
+    return temp
   }
 
-  fileprivate func install() async throws {
+  private func mirror(_ release: Release, into stage: URL, from session: URLSession) async throws {
+    for part in release.files {
+      let temp: URL
+      do {
+        temp = try await fetch(URL(string: upstream(release.upstream) + part.path)!, from: session)
+      } catch { temp = try await fetch(URL(string: upstream("main") + part.path)!, from: session) }
+      defer { try? FileManager.default.removeItem(at: temp) }
+      try Release.verify(temp, size: part.size, hash: part.sha256)
+      let path = stage.appendingPathComponent(part.path)
+      try FileManager.default.createDirectory(
+        at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try FileManager.default.moveItem(at: temp, to: path)
+    }
+  }
+
+  // Future releases must accept the same tensor shapes as the two processors.
+  // Run a short zero-input prediction before replacing any working version.
+  private func validateUpdate(_ url: URL) throws {
+    let config = MLModelConfiguration()
+    config.computeUnits = .cpuOnly
+    let model = try MLModel(contentsOf: url, configuration: config)
+    let shape: [NSNumber] = self == .vocals ? [1, 4, 3072, 256] : [1, 208000]
+    let sample = try MLMultiArray(shape: shape, dataType: .float16)
+    sample.dataPointer.initializeMemory(as: UInt16.self, repeating: 0, count: sample.count)
+    let features = try MLDictionaryFeatureProvider(dictionary: [
+      (self == .vocals ? "input" : "audio"): MLFeatureValue(multiArray: sample)
+    ])
+    let prediction = try model.prediction(from: features)
+    guard
+      let output = prediction.featureValue(for: self == .vocals ? "output" : "log_probs")?
+        .multiArrayValue,
+      output.dataType == .float16
+    else { throw self }
+    if self == .vocals {
+      guard output.shape == shape else { throw self }
+    } else {
+      guard output.shape.count == 3, output.shape[0] == 1, output.shape[1].intValue >= 648,
+        output.shape[2] == 29
+      else { throw self }
+    }
+  }
+
+  fileprivate func install(_ release: Release) async throws {
     guard !Options.enabled("localPlayback") else { throw URLError(.notConnectedToInternet) }
+    guard let active = current, release == active || release.compatible(with: active) else {
+      throw self
+    }
     let fm = FileManager.default
-    var stage = root.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+    let destination = location(release.version)
+    var stage = destination.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+      .appendingPathExtension(destination.pathExtension)
     try fm.createDirectory(at: stage, withIntermediateDirectories: true)
     defer { try? fm.removeItem(at: stage) }
     var values = URLResourceValues()
@@ -105,18 +124,36 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     try stage.setResourceValues(values)
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
-    for (file, size, hash) in files {
-      let temp = try await fetch(file, from: session)
-      defer { try? fm.removeItem(at: temp) }
-      guard try Self.check(temp, size, hash) else { throw URLError(.cannotDecodeContentData) }
-      let target = stage.appendingPathComponent(file)
-      try fm.createDirectory(
-        at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try fm.moveItem(at: temp, to: target)
+    do {
+      let archive = try await fetch(github(release.version), from: session)
+      defer { try? fm.removeItem(at: archive) }
+      try release.unpack(archive, to: stage)
+      try release.verify(stage)
+    } catch {
+      try Task.checkCancellation()
+      // Never mix a partial GitHub archive with mirror files.
+      try fm.removeItem(at: stage)
+      try fm.createDirectory(at: stage, withIntermediateDirectories: true)
+      try stage.setResourceValues(values)
+      try await mirror(release, into: stage, from: session)
+    }
+    if release.version > active.version {
+      // Check Core ML compatibility before switching away from a working version.
+      if self == .vocals {
+        let compiled = try await MLModel.compileModel(at: stage)
+        defer { try? fm.removeItem(at: compiled) }
+        try validateUpdate(compiled)
+      } else {
+        try validateUpdate(stage)
+      }
     }
     try Task.checkCancellation()
-    if fm.fileExists(atPath: root.path) { try fm.removeItem(at: root) }
-    try fm.moveItem(at: stage, to: root)
+    if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
+    try fm.moveItem(at: stage, to: destination)
+    if release.version > active.version {
+      try JSONEncoder().encode(release).write(to: receipt, options: .atomic)
+      try? fm.removeItem(at: location(active.version))
+    }
   }
 }
 
@@ -124,8 +161,19 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
   static let shared = KaraokeDownloads()
   enum State { case checking, missing, downloading, ready, failed }
   @Published private(set) var states: [KaraokeModelAsset: State] = [:]
+  @Published private(set) var updates: [KaraokeModelAsset: KaraokeModelAsset.Release] = [:]
+  @Published private(set) var failedUpdates = Set<KaraokeModelAsset>()
   private var tasks: [KaraokeModelAsset: Task<Void, Never>] = [:]
 
+  func refresh() async {
+    guard let catalog = try? await KaraokeModelCatalog.published(), !Task.isCancelled else {
+      return
+    }
+    for asset in KaraokeModelAsset.allCases {
+      guard let release = catalog.models[asset.id], let current = asset.current else { continue }
+      updates[asset] = release.compatible(with: current) ? release : nil
+    }
+  }
   func check(_ asset: KaraokeModelAsset) async {
     guard tasks[asset] == nil else { return }
     let ready = (try? await asset.local()) != nil
@@ -137,21 +185,29 @@ enum KaraokeModelAsset: String, CaseIterable, Identifiable, Error {
     }
   }
   fileprivate func download(_ asset: KaraokeModelAsset) {
-    guard tasks[asset] == nil, states[asset] != .ready else { return }
+    guard tasks[asset] == nil, let release = updates[asset] ?? asset.current else { return }
+    let updating = states[asset] == .ready
+    guard !updating || updates[asset] != nil else { return }
+    failedUpdates.remove(asset)
     states[asset] = .downloading
     tasks[asset] = Task {
       defer { tasks[asset] = nil }
       do {
-        try await asset.install()
+        try await asset.install(release)
+        if updates[asset] == release { updates[asset] = nil }
         states[asset] = .ready
       } catch {
-        states[asset] = Task.isCancelled ? .missing : .failed
+        if updating {
+          states[asset] = .ready
+          if !Task.isCancelled { failedUpdates.insert(asset) }
+        } else {
+          states[asset] = Task.isCancelled ? .missing : .failed
+        }
       }
     }
   }
   fileprivate func cancel(_ asset: KaraokeModelAsset) { tasks[asset]?.cancel() }
 }
-
 struct KaraokeModelSettings: View {
   @ObservedObject private var downloads = KaraokeDownloads.shared
   @AppStorage("localPlayback") private var offline = false
@@ -165,8 +221,15 @@ struct KaraokeModelSettings: View {
               systemImage: asset == .vocals ? "mic.slash.fill" : "clock.fill"
             )
             .font(.headline)
-            Text(verbatim: "\(asset.name) · \(asset.megabytes) MB").font(.subheadline)
-              .foregroundStyle(.secondary)
+            if let active = asset.current {
+              let shown =
+                downloads.states[asset] == .ready ? active : (downloads.updates[asset] ?? active)
+              Text(
+                verbatim:
+                  "\(asset.name) · v\(shown.version).0 · \(Int((Double(shown.size)/1e6).rounded())) MB"
+              )
+              .font(.subheadline).foregroundStyle(.secondary)
+            }
             if asset == .vocals {
               controls(asset)
             } else if #available(iOS 18, *) {
@@ -179,11 +242,13 @@ struct KaraokeModelSettings: View {
       }
       Section {
         Text(
-          "Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing."
+          "Downloads use GitHub with Hugging Face as a backup. Audio and lyrics stay on your iPhone during processing."
         )
         .font(.footnote).foregroundStyle(.secondary)
       }
     }.navigationTitle("AI models").navigationBarTitleDisplayMode(.inline)
+      .task(id: offline) { if !offline { await downloads.refresh() } }
+      .refreshable { await downloads.refresh() }
   }
   @ViewBuilder private func controls(_ asset: KaraokeModelAsset) -> some View {
     switch downloads.states[asset] ?? .checking {
@@ -191,6 +256,20 @@ struct KaraokeModelSettings: View {
     case .ready:
       Label("Downloaded", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         .accessibilityIdentifier("Installed." + asset.rawValue)
+      if let update = downloads.updates[asset] {
+        if downloads.failedUpdates.contains(asset) {
+          Text("Download failed. Check your connection or try again later.").font(.footnote)
+        }
+        Button {
+          downloads.download(asset)
+        } label: {
+          HStack {
+            Label("Update", systemImage: "arrow.down.circle")
+            Text(verbatim: "v\(update.version).0 · \(Int((Double(update.size)/1e6).rounded())) MB")
+          }
+        }.buttonStyle(.bordered).disabled(offline).accessibilityIdentifier(
+          "Update." + asset.rawValue)
+      }
     case .downloading:
       HStack {
         ProgressView()

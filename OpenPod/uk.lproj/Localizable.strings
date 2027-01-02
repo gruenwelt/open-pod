@@ -444,9 +444,10 @@
 "Preview unavailable" = "Прослуховування недоступне";
 "AI models" = "Моделі ШІ";
 "Download" = "Завантажити";
-"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Моделі завантажуються з Hugging Face. Під час обробки аудіо й текст залишаються на iPhone.";
+"Downloads use GitHub with Hugging Face as a backup. Audio and lyrics stay on your iPhone during processing." = "Моделі завантажуються з GitHub, а в разі помилки — з Hugging Face. Під час обробки аудіо й текст залишаються на iPhone.";
 "Offline mode is on." = "Увімкнено автономний режим.";
 "Download failed. Check your connection or try again later." = "Не вдалося завантажити. Перевірте з’єднання або повторіть спробу пізніше.";
 "Download the required models first in Settings → Karaoke → AI models." = "Спершу завантажте потрібні моделі в розділі Налаштування → Караоке → Моделі ШІ.";
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Синхронізуйте англійський текст із наявною доріжкою вокалу. Супровід не зміниться.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Потрібен окремий вокал. Створити супровід і доріжку вокалу, а потім синхронізувати англійський текст?";
+"Update" = "Оновити";

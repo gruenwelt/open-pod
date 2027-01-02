@@ -444,9 +444,10 @@
 "Preview unavailable" = "Pratonton tidak tersedia";
 "AI models" = "Model AI";
 "Download" = "Muat turun";
-"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Model dimuat turun daripada Hugging Face. Audio dan lirik kekal pada iPhone semasa pemprosesan.";
+"Downloads use GitHub with Hugging Face as a backup. Audio and lyrics stay on your iPhone during processing." = "Model dimuat turun daripada GitHub dengan Hugging Face sebagai sumber sandaran. Audio dan lirik kekal pada iPhone semasa pemprosesan.";
 "Offline mode is on." = "Mod luar talian aktif.";
 "Download failed. Check your connection or try again later." = "Muat turun gagal. Semak sambungan atau cuba lagi kemudian.";
 "Download the required models first in Settings → Karaoke → AI models." = "Muat turun model yang diperlukan dahulu di Tetapan → Karaoke → Model AI.";
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Segerakkan lirik bahasa Inggeris dengan vokal sedia ada. Trek iringan tidak berubah.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Vokal berasingan diperlukan. Cipta trek iringan dan vokal dahulu, kemudian segerakkan lirik bahasa Inggeris?";
+"Update" = "Kemas kini";

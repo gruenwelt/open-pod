@@ -11,7 +11,7 @@ enum KaraokeModel {
     static func compiled() async throws -> URL {
         let root = try await KaraokeModelAsset.vocals.local()
         let fm = FileManager.default
-        let cache = URL.cachesDirectory.appendingPathComponent("OpenPodMDX-v1.mlmodelc")
+        let cache = URL.cachesDirectory.appendingPathComponent(root.deletingPathExtension().lastPathComponent + ".mlmodelc")
         if fm.fileExists(atPath:cache.appendingPathComponent("coremldata.bin").path) { return cache }
         let result = try await MLModel.compileModel(at:root)
         defer { try? fm.removeItem(at:result) }
@@ -58,7 +58,7 @@ enum KaraokeAI {
         return folders.compactMap { entry($0)?.record }
     }
 
-    @MainActor static func source(_ song:Record,_ server:Server,work:URL,offline:Bool) async throws -> URL {
+    @MainActor private static func source(_ song:Record,_ server:Server,work:URL,offline:Bool) async throws -> URL {
         let media = Media.shared
         if media.saved(server,song) { return media.file(server,song,false) }
         if media.isKept(server,song) { return media.kept(server,song) }

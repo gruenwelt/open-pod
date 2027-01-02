@@ -444,9 +444,10 @@
 "Preview unavailable" = "无法试听";
 "AI models" = "AI 模型";
 "Download" = "下载";
-"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "模型从 Hugging Face 下载。处理过程中，音频和歌词保留在 iPhone 上。";
+"Downloads use GitHub with Hugging Face as a backup. Audio and lyrics stay on your iPhone during processing." = "优先从 GitHub 下载，失败时使用 Hugging Face。处理过程中，音频和歌词保留在 iPhone 上。";
 "Offline mode is on." = "离线模式已开启。";
 "Download failed. Check your connection or try again later." = "下载失败。请检查网络连接或稍后重试。";
 "Download the required models first in Settings → Karaoke → AI models." = "请先在“设置 → 卡拉 OK → AI 模型”中下载所需模型。";
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "使用现有的人声轨道同步英文歌词。伴奏保持不变。";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "逐词同步需要独立的人声。要先分离伴奏和人声，再同步英文歌词吗？";
+"Update" = "更新";

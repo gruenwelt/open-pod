@@ -300,6 +300,33 @@ final class StorageChecks:XCTestCase {
         XCTAssertEqual(local?.cueLine?.first?.start,3200)
     }
 
+    func testKaraokeModelCatalog() throws {
+        let catalog = try XCTUnwrap(KaraokeModelCatalog.bundled)
+        XCTAssertEqual(catalog.schema,1)
+        for asset in KaraokeModelAsset.allCases {
+            let item = try XCTUnwrap(catalog.models[asset.id])
+            XCTAssertEqual(asset.github(item.version).host,"github.com")
+            XCTAssertTrue(asset.github(item.version).path.hasPrefix("/gruenwelt/open-pod/releases/download/"))
+            XCTAssertFalse(item.compatible(with:item))
+            func changed(_ parts:[KaraokeModelCatalog.Part]) -> KaraokeModelCatalog.Release {
+                .init(version:item.version+1,size:item.size,sha256:item.sha256,upstream:item.upstream,files:parts)
+            }
+            XCTAssertTrue(changed(item.files).compatible(with:item))
+            XCTAssertFalse(changed([]).compatible(with:item))
+            var parts=item.files
+            let first=try XCTUnwrap(parts.first)
+            parts[0] = .init(path:"../bad",size:first.size,offset:first.offset,sha256:first.sha256)
+            XCTAssertFalse(changed(parts).compatible(with:item))
+            parts[0] = .init(path:first.path,size:Int.max,offset:first.offset,sha256:first.sha256)
+            XCTAssertFalse(changed(parts).compatible(with:item))
+            let temp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer {try? FileManager.default.removeItem(at:temp)}
+            try Data("bad".utf8).write(to:temp)
+            XCTAssertThrowsError(try item.unpack(temp,to:temp.deletingLastPathComponent()))
+            XCTAssertThrowsError(try KaraokeModelCatalog.Release.verify(temp,size:3,hash:item.sha256))
+        }
+    }
+
     func testKaraokeRequiredModels() {
         let song = Record(id:UUID().uuidString)
         // The discovery badge can lag a Files sync or an eviction in either direction.

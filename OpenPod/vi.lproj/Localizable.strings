@@ -444,9 +444,10 @@
 "Preview unavailable" = "Không thể nghe thử";
 "AI models" = "Mô hình AI";
 "Download" = "Tải về";
-"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Mô hình được tải từ Hugging Face. Âm thanh và lời bài hát vẫn ở trên iPhone khi xử lý.";
+"Downloads use GitHub with Hugging Face as a backup. Audio and lyrics stay on your iPhone during processing." = "Mô hình được tải từ GitHub, với Hugging Face là nguồn dự phòng. Âm thanh và lời bài hát vẫn ở trên iPhone khi xử lý.";
 "Offline mode is on." = "Chế độ ngoại tuyến đang bật.";
 "Download failed. Check your connection or try again later." = "Tải về thất bại. Kiểm tra kết nối hoặc thử lại sau.";
 "Download the required models first in Settings → Karaoke → AI models." = "Trước tiên, hãy tải các mô hình cần thiết trong Cài đặt → Karaoke → Mô hình AI.";
 "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Đồng bộ lời tiếng Anh với giọng hát đã tách. Nhạc đệm sẽ không thay đổi.";
 "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Cần tách giọng hát để đồng bộ từng từ. Tạo nhạc đệm và giọng hát riêng rồi đồng bộ lời tiếng Anh?";
+"Update" = "Cập nhật";
