@@ -2,6 +2,8 @@
 
 ## On the phone
 
+The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches. A mint clock means line or word timing is available. A pink crossed-out microphone means the linked folder contains a matching prepared backing track and vocal file. Tap **Timed lyrics** or **Backing track** above the songs to filter, or select both. The refresh button rechecks the server. Online, the picker reuses results for a day and rechecks missing lyrics after an hour. Offline, it shows downloaded songs with cached lyrics.
+
 1. Choose **Karaoke** from the wheel, the library sidebar or Track tools. Try the virtual library for a short demonstration. When you select a song, regular playback pauses and your usual queue stays intact.
 2. Select **Solo** or **Duet**. In Duet, mint is A and pink is B. When singer metadata is missing, lines alternate. Hold a line to assign it to A, B or both for this song. A countdown appears up to five seconds before the first timed line.
 3. Tap a timed line to jump there. Text scrolls with the song when Navidrome supplies timestamps. Individual words light up only when there are word timings. Scroll plain lyrics yourself. Offline mode can reuse previously viewed karaoke lyrics while they remain cached.

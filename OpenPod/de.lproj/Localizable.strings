@@ -387,3 +387,7 @@
 "Speaker boost" = "Lautsprecherverstärkung";
 "Possible feedback. Voice muted." = "Mögliche Rückkopplung. Stimme stummgeschaltet.";
 "Echo cancellation active" = "Echounterdrückung aktiv";
+"Timed lyrics" = "Synchroner Text";
+"Backing track" = "Instrumental";
+"Plain lyrics" = "Text ohne Zeitangaben";
+"Checking lyrics" = "Songtexte prüfen";

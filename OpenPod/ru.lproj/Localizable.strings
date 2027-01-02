@@ -387,3 +387,7 @@
 "Speaker boost" = "Усиление динамика";
 "Possible feedback. Voice muted." = "Возможен свист. Голос отключён.";
 "Echo cancellation active" = "Эхоподавление включено";
+"Timed lyrics" = "Текст с таймингом";
+"Backing track" = "Минусовка";
+"Plain lyrics" = "Обычный текст";
+"Checking lyrics" = "Проверка текстов";

@@ -387,3 +387,7 @@
 "Speaker boost" = "스피커 증폭";
 "Possible feedback. Voice muted." = "하울링이 감지되어 목소리를 음소거했습니다.";
 "Echo cancellation active" = "에코 제거 활성화";
+"Timed lyrics" = "동기화 가사";
+"Backing track" = "반주";
+"Plain lyrics" = "일반 가사";
+"Checking lyrics" = "가사 확인 중";

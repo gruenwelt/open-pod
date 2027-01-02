@@ -22,6 +22,13 @@ struct KaraokeRoom:View {
     @State private var started = false
     @State private var oldIdle = false
     @State private var songs:[Record] = []
+    @State private var availability:[String:KaraokeFiles.Availability] = [:]
+    @State private var backing = Set<String>()
+    @State private var timedOnly = false
+    @State private var backingOnly = false
+    @State private var folderRevision = 0
+    @State private var refreshAll = false
+    @State private var folderFailed = false
     @State private var fetching = false
     @State private var failed = false
     @State private var reload = 0
@@ -66,23 +73,26 @@ struct KaraokeRoom:View {
                 }.preferredColorScheme(.dark).tint(mint)
             }
         }
-        .task(id:reload) {
+        .task(id:"\(server?.scope ?? "")-\(reload)-\(showingLibrary)") {
             guard let server else { return }
             if !started {
                 started = true
                 linked = UserDefaults.standard.data(forKey:KaraokeFiles.folderKey(server)) != nil
-                if let initial { choose(initial,server) }
+                if let initial { choose(initial,server); return }
             }
-            fetching = true
-            failed = false
+            guard showingLibrary else { return }
+            await loadSongs(server)
+        }
+        .task(id:folderRevision) {
+            guard let server,linked,!songs.isEmpty else { backing = []; return }
             do {
-                let found = Options.enabled("localPlayback") ? Media.shared.offlineSongs(server) : try await server.allSongs()
-                guard !Task.isCancelled else { return }
-                var seen = Set<String>()
-                songs = found.filter { seen.insert($0.id).inserted && !(Options.enabled("hideExplicit") && $0.explicitStatus == "explicit") }
-                    .sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
-            } catch { if !Task.isCancelled { failed = true } }
-            fetching = false
+                let found = try await KaraokeFiles.preparedIDs(songs,server:server)
+                try Task.checkCancellation()
+                backing = found
+                folderFailed = false
+            } catch {
+                if !Task.isCancelled { backing = []; folderFailed = true }
+            }
         }
         .onAppear {
             oldIdle = UIApplication.shared.isIdleTimerDisabled
@@ -96,6 +106,7 @@ struct KaraokeRoom:View {
             if panel == nil && !message.isEmpty { micIssue = message }
         }
         .onChange(of:scene) { _,state in
+            if state == .active && linked { folderRevision += 1 }
             if state == .background { session.pause(); mic.stop() }
         }
         .onChange(of:player.playing) { _,playing in
@@ -143,8 +154,114 @@ struct KaraokeRoom:View {
         }.padding(3).background(.white.opacity(0.09),in:Capsule()).buttonStyle(.plain)
     }
 
+    private var showingLibrary:Bool { session.song == nil || panel == .songs }
+
+    private func matches(_ song:Record) -> Bool {
+        guard let status = availability[song.id], status != .missing else { return false }
+        return (!timedOnly || status == .timed) && (!backingOnly || backing.contains(song.id)) &&
+            (query.isEmpty || (song.label+" "+song.credit).localizedStandardContains(query))
+    }
+
+    private func loadSongs(_ server:Server) async {
+        fetching = true
+        failed = false
+        let offline = Options.enabled("localPlayback")
+        do {
+            let found = offline ? Media.shared.offlineSongs(server) : try await server.allSongs()
+            try Task.checkCancellation()
+            var seen = Set<String>()
+            songs = found.filter { seen.insert($0.id).inserted && !(Options.enabled("hideExplicit") && $0.explicitStatus == "explicit") }
+                .sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
+            let saved = await KaraokeFiles.cachedStatuses(songs,server:server,offline:offline)
+            try Task.checkCancellation()
+            availability = saved
+            folderRevision += 1
+            if !offline && !server.isDemo {
+                var pending = songs.filter { refreshAll || saved[$0.id] == nil }
+                refreshAll = false
+                var failures = 0
+                while !pending.isEmpty {
+                    try Task.checkCancellation()
+                    // Prioritize searches, the current song and prepared tracks during the first scan.
+                    let term = query
+                    let current = player.track?.id
+                    let priority = pending.lazy.filter { item in
+                        term.isEmpty ? (item.id == current || backing.contains(item.id)) :
+                            (item.label+" "+item.credit).localizedStandardContains(term)
+                    }.prefix(3)
+                    var batch = Array(priority)
+                    if batch.count < 3 {
+                        for item in pending.prefix(3) where !batch.contains(where:{ $0.id == item.id }) {
+                            if batch.count < 3 { batch.append(item) }
+                        }
+                    }
+                    let taking = Set(batch.map(\.id))
+                    pending.removeAll { taking.contains($0.id) }
+                    await withTaskGroup(of:(String,KaraokeFiles.Availability?).self) { group in
+                        for item in batch {
+                            group.addTask {
+                                do {
+                                    let lyrics = try await KaraokeFiles.onlineLyrics(item,server:server)
+                                    return (item.id,KaraokeFiles.Availability(lyrics))
+                                } catch { return (item.id,nil) }
+                            }
+                        }
+                        for await (id,value) in group {
+                            guard !Task.isCancelled else { continue }
+                            if let value { availability[id] = value; failures = 0 }
+                            else { failures += 1; failed = true }
+                        }
+                    }
+                    if failures >= 6 { break }
+                    if !pending.isEmpty { try await Task.sleep(for:.milliseconds(100)) }
+                }
+            }
+        } catch { if !Task.isCancelled { failed = true } }
+        if !Task.isCancelled { fetching = false }
+    }
+
+    private func filterButton(_ title:LocalizedStringKey,_ symbol:String,_ color:Color,_ enabled:Binding<Bool>) -> some View {
+        Button { enabled.wrappedValue.toggle() } label: {
+            Label(title,systemImage:symbol)
+                .font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal,10).frame(height:34)
+                .foregroundStyle(enabled.wrappedValue ? night : color)
+                .background(enabled.wrappedValue ? color : color.opacity(0.12),in:Capsule())
+                .frame(minHeight:44).contentShape(Rectangle())
+        }.accessibilityAddTraits(enabled.wrappedValue ? .isSelected : [])
+    }
+
+    private var songFilters:some View {
+        HStack(spacing:7) {
+            filterButton("Timed lyrics","clock.fill",mint,$timedOnly)
+            filterButton("Backing track","mic.slash.fill",rose,$backingOnly)
+            Spacer(minLength:0)
+            if fetching {
+                ProgressView().controlSize(.small).frame(width:44,height:44).accessibilityLabel("Checking lyrics")
+            } else {
+                icon("arrow.clockwise","Refresh") { refreshAll = true; reload += 1 }
+            }
+        }
+    }
+
+    private func badges(_ song:Record) -> some View {
+        let timed = availability[song.id] == .timed
+        let ready = backing.contains(song.id)
+        return HStack(spacing:9) {
+            Image(systemName:timed ? "clock.fill" : "clock")
+                .foregroundStyle(timed ? mint : Color.white.opacity(0.28))
+            Image(systemName:ready ? "mic.slash.fill" : "mic.slash")
+                .foregroundStyle(ready ? rose : Color.white.opacity(0.28))
+        }.font(.system(size:15,weight:.medium)).accessibilityHidden(true)
+    }
+
+    private func songStatus(_ song:Record) -> Text {
+        let label = availability[song.id] == .timed ? Text("Timed lyrics") : Text("Plain lyrics")
+        return backing.contains(song.id) ? label + Text(", ") + Text("Backing track") : label
+    }
+
     private func library(_ server:Server,embedded:Bool) -> some View {
-        let filtered = songs.filter { query.isEmpty || ($0.label+" "+$0.credit).localizedStandardContains(query) }
+        let filtered = songs.filter(matches)
         return VStack(spacing:12) {
             HStack {
                 icon(embedded ? "chevron.down" : "xmark", "Done") {
@@ -183,20 +300,21 @@ struct KaraokeRoom:View {
                             }.padding(.horizontal,18).frame(height:106)
                             .background(LinearGradient(colors:[.indigo.opacity(0.55),.purple.opacity(0.25)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:22))
                             .padding(.bottom,14)
-                            if !player.radio,let song = player.track, player.server?.scope == server.scope {
+                            if !player.radio,let song = player.track, player.server?.scope == server.scope, matches(song) {
                                 heading("Now playing")
                                 row(song,server)
                             }
                         }
-                        if !session.queue.isEmpty {
+                        if session.queue.contains(where:matches) {
                             heading("Party queue")
-                            ForEach(session.queue.indices,id:\.self) { i in
+                            ForEach(session.queue.indices.filter { matches(session.queue[$0]) },id:\.self) { i in
                                 let song = session.queue[i]
                                 HStack {
                                     Button {
                                         guard session.queue.indices.contains(i) else { return }
                                         choose(session.queue.remove(at:i),server)
                                     } label: { songLabel(song,server) }
+                                    .accessibilityValue(songStatus(song))
                                     icon("minus.circle","Remove") {
                                         if session.queue.indices.contains(i) { session.queue.remove(at:i) }
                                     }
@@ -205,8 +323,15 @@ struct KaraokeRoom:View {
                         }
                         heading("Songs")
                     }
-                    if fetching { ProgressView().frame(maxWidth:.infinity).padding() }
-                    else if failed {
+                    songFilters
+                    if folderFailed { Text("Unable to open folder.").font(.caption).foregroundStyle(rose) }
+                    if backingOnly && !linked && !embedded {
+                        Button { panel = .controls } label: {
+                            Label("Choose prepared folder",systemImage:"folder").foregroundStyle(rose)
+                        }.frame(minHeight:44)
+                    } else if fetching && filtered.isEmpty {
+                        Text("Checking lyrics").foregroundStyle(.secondary).padding(.vertical,8)
+                    } else if failed && !fetching {
                         Button { reload += 1 } label: { Label("Retry",systemImage:"arrow.clockwise") }.padding()
                     } else if filtered.isEmpty { Text("No songs found.").padding() }
                     ForEach(filtered) { song in row(song,server) }
@@ -226,6 +351,7 @@ struct KaraokeRoom:View {
                 if !song.credit.isEmpty { Text(song.credit).font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1) }
             }
             Spacer(minLength:4)
+            badges(song)
         }.frame(minHeight:60).contentShape(Rectangle())
     }
     private func row(_ song:Record,_ server:Server) -> some View {
@@ -235,7 +361,7 @@ struct KaraokeRoom:View {
                 session.queue.removeAll { $0.id == song.id }
                 choose(song,server)
             } label: { songLabel(song,server) }
-                .accessibilityLabel(Text(song.label)).accessibilityHint("Play")
+                .accessibilityLabel(Text(song.label)).accessibilityValue(songStatus(song)).accessibilityHint("Play")
             icon(added ? "checkmark.circle.fill" : "plus.circle",added ? "Remove from queue" : "Add to queue") {
                 if added { session.queue.removeAll { $0.id == song.id } }
                 else { session.queue.append(song) }
@@ -256,7 +382,7 @@ struct KaraokeRoom:View {
                     }.frame(maxWidth:.infinity)
                     icon("list.bullet","Party queue") { panel = .songs }
                         .overlay(alignment:.topTrailing) {
-                            if !session.queue.isEmpty {
+                            if session.queue.contains(where:matches) {
                                 Text("\(session.queue.count)").font(.caption2.bold()).padding(4)
                                     .foregroundStyle(night).background(mint,in:Circle()).allowsHitTesting(false)
                             }
@@ -378,6 +504,10 @@ struct KaraokeRoom:View {
                         Button("Disconnect folder",role:.destructive) {
                             UserDefaults.standard.removeObject(forKey:KaraokeFiles.folderKey(server))
                             linked = false
+                            backingOnly = false
+                            backing = []
+                            folderFailed = false
+                            folderRevision += 1
                         }
                     }
                     if importIssue { Text("Unable to open folder.").foregroundStyle(rose) }
@@ -396,6 +526,8 @@ struct KaraokeRoom:View {
                 do {
                     try KaraokeFiles.link(try result.get(),server:server)
                     linked = true
+                    backing = []
+                    folderRevision += 1
                     importIssue = false
                 } catch { importIssue = true }
             }

@@ -42,6 +42,16 @@ import XCTest
         }
         tap("Karaoke")
         tap("Duet")
+        let first = app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Golden Hour")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout:8))
+        XCTAssertTrue((first.value as? String)?.contains("Timed lyrics") == true)
+        tap("Timed lyrics")
+        XCTAssertTrue(first.exists)
+        tap("Backing track")
+        XCTAssertTrue(app.buttons["Choose prepared folder"].firstMatch.waitForExistence(timeout:5))
+        XCTAssertFalse(first.exists)
+        tap("Backing track")
+        tap("Timed lyrics")
         tap("Add to queue")
         snap("KaraokeLibrary")
         tap("Golden Hour")

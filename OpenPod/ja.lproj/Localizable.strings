@@ -387,3 +387,7 @@
 "Speaker boost" = "スピーカー増幅";
 "Possible feedback. Voice muted." = "ハウリングの可能性があるため、声をミュートしました。";
 "Echo cancellation active" = "エコー除去中";
+"Timed lyrics" = "同期歌詞";
+"Backing track" = "伴奏";
+"Plain lyrics" = "同期なしの歌詞";
+"Checking lyrics" = "歌詞を確認中";

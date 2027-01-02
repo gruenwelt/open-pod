@@ -8,6 +8,11 @@ enum KaraokeFiles {
         let pitch:[Double]
         let sourceBytes:Int64
 
+        func matches(_ song:Record) -> Bool {
+            valid && abs((song.duration ?? duration)-duration) <= 2 &&
+                (song.size == nil || song.size == sourceBytes)
+        }
+
         var valid:Bool {
             KaraokeFiles.validID(id)
                 && duration.isFinite && duration > 0 && duration < 86400
@@ -56,8 +61,7 @@ enum KaraokeFiles {
             let attributes = try file.resourceValues(forKeys:[.fileSizeKey])
             guard (attributes.fileSize ?? 0) <= 8_000_000 else { throw ConnectionIssue("Invalid karaoke pack") }
             let pack = try JSONDecoder().decode(Pack.self,from:Data(contentsOf:file))
-            guard pack.valid, abs((song.duration ?? pack.duration)-pack.duration) <= 2,
-                  song.size == nil || song.size == pack.sourceBytes else { throw ConnectionIssue("Karaoke version mismatch") }
+            guard pack.matches(song) else { throw ConnectionIssue("Karaoke version mismatch") }
             let directory = URL.cachesDirectory.appendingPathComponent("Karaoke/"+scope+"/"+pack.id)
             try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
             for suffix in ["music","voice"] {
@@ -97,19 +101,10 @@ enum KaraokeFiles {
 
     static func lyrics(_ song:Record, server:Server) async -> Reply.Lyrics? {
         if server.isDemo { return demo }
-        let file = URL.cachesDirectory.appendingPathComponent("Karaoke/"+server.scope+"/"+digest(song.id)+".json")
+        let file = lyricURL(song,server)
         if !Options.enabled("localPlayback") {
-            for args in [["id":song.id,"enhanced":"true"],["id":song.id]] {
-                guard !Task.isCancelled else { return nil }
-                if let reply = try? await server.get("getLyricsBySongId",args) {
-                    if let lyrics = reply.lyricsList?.singingVersion {
-                        try? FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
-                        try? JSONEncoder().encode(lyrics).write(to:file,options:.atomic)
-                        return lyrics
-                    }
-                    if args.count == 1 { return nil }
-                }
-            }
+            do { return try await onlineLyrics(song,server:server) }
+            catch { if Task.isCancelled { return nil } }
         }
         guard let data = try? Data(contentsOf:file) else { return nil }
         return try? JSONDecoder().decode(Reply.Lyrics.self,from:data)
@@ -135,5 +130,117 @@ enum KaraokeFiles {
             lyrics.cueLine?.append(.init(index:i,value:prompt,start:t,end:t+2750,cue:cues))
         }
         return lyrics
+    }
+}
+
+extension KaraokeFiles {
+    enum Availability: String, Codable {
+        case missing, plain, timed
+
+        init(_ lyrics: Reply.Lyrics?) {
+            guard let lyrics else { self = .missing; return }
+            let lines = SingingLine.lines(lyrics)
+            guard !lines.isEmpty, !(lines.count == 1 && ["instrumental","[instrumental]","(instrumental)"]
+                .contains(lines[0].text.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()))
+            else { self = .missing; return }
+            self = lines.contains { $0.start != nil } ? .timed : .plain
+        }
+    }
+
+    private static func lyricURL(_ song:Record,_ server:Server) -> URL {
+        URL.cachesDirectory.appendingPathComponent("Karaoke/"+server.scope+"/"+digest(song.id)+".json")
+    }
+
+    static func cachedStatuses(_ songs:[Record], server:Server, offline:Bool) async -> [String:Availability] {
+        var result = [String:Availability]()
+        for song in songs {
+            if Task.isCancelled { break }
+            if server.isDemo { result[song.id] = Availability(demo); continue }
+            let url = lyricURL(song,server)
+            guard let stamp = try? url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate,
+                  let data = try? Data(contentsOf:url) else { continue }
+            if data.isEmpty {
+                if !offline && stamp.timeIntervalSinceNow > -3600 { result[song.id] = .missing }
+            } else if offline || stamp.timeIntervalSinceNow > -86400,
+                      let lyrics = try? JSONDecoder().decode(Reply.Lyrics.self,from:data) {
+                result[song.id] = Availability(lyrics)
+            }
+        }
+        return result
+    }
+
+    // Only confirmed empty responses can overwrite a cache hit. A network error is retryable.
+    static func onlineLyrics(_ song:Record, server:Server) async throws -> Reply.Lyrics? {
+        if server.isDemo { return demo }
+        let url = lyricURL(song,server)
+        let reply:Reply
+        do {
+            reply = try await server.get("getLyricsBySongId",["id":song.id,"enhanced":"true"])
+        } catch {
+            try Task.checkCancellation()
+            return try await standardLyrics(song,server:server)
+        }
+        guard let lyrics = reply.lyricsList?.singingVersion else {
+            return try await standardLyrics(song,server:server)
+        }
+        try Task.checkCancellation()
+        saveLyrics(lyrics,at:url)
+        return lyrics
+    }
+
+    private static func standardLyrics(_ song:Record,server:Server) async throws -> Reply.Lyrics? {
+        try Task.checkCancellation()
+        let reply = try await server.get("getLyricsBySongId",["id":song.id])
+        try Task.checkCancellation()
+        let lyrics = reply.lyricsList?.singingVersion
+        saveLyrics(lyrics,at:lyricURL(song,server))
+        return lyrics
+    }
+
+    private static func saveLyrics(_ lyrics:Reply.Lyrics?,at url:URL) {
+        do {
+            let data = try lyrics.map { try JSONEncoder().encode($0) } ?? Data()
+            try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
+            try data.write(to:url,options:.atomic)
+        } catch { /* Playback is independent of available cache space. */ }
+    }
+
+    // Read the folder listing and metadata once. Browsing never copies either audio track.
+    static func preparedIDs(_ songs:[Record],server:Server) async throws -> Set<String> {
+        guard let bookmark = UserDefaults.standard.data(forKey:folderKey(server)) else { return [] }
+        var stale = false
+        let folder = try URL(resolvingBookmarkData:bookmark,options:[],relativeTo:nil,bookmarkDataIsStale:&stale)
+        let access = folder.startAccessingSecurityScopedResource()
+        defer { if access { folder.stopAccessingSecurityScopedResource() } }
+        let names = Set(try FileManager.default.contentsOfDirectory(atPath:folder.path))
+        let index = folder.appendingPathComponent("catalog.json")
+        var catalog:[String:String] = [:]
+        if names.contains("catalog.json"), safeFile(index,maximum:32_000_000),
+           let data = try? Data(contentsOf:index), let decoded = try? JSONDecoder().decode([String:String].self,from:data) {
+            catalog = decoded
+        }
+        var results = Set<String>()
+        for song in songs {
+            try Task.checkCancellation()
+            let path = server.isDemo ? "demo-\(song.id).mp3" : song.path ?? ""
+            let direct = digest(path.trimmingCharacters(in:CharacterSet(charactersIn:"/")))
+            let match = names.contains(direct+".json") && !path.isEmpty ? direct :
+                (song.duration != nil ? lookup(song).flatMap { catalog[$0] } : nil)
+            guard let match, validID(match), names.contains(match+".json") else { continue }
+            let url = folder.appendingPathComponent(match+".json")
+            guard safeFile(url,maximum:8_000_000), let data = try? Data(contentsOf:url),
+                  let pack = try? JSONDecoder().decode(Pack.self,from:data), pack.matches(song) else { continue }
+            if ["music","voice"].allSatisfy({ part in
+                let name = pack.id+"-"+part+".m4a"
+                return names.contains(name) && safeFile(folder.appendingPathComponent(name))
+            }) { results.insert(song.id) }
+        }
+        return results
+    }
+
+    private static func safeFile(_ url:URL, maximum:Int = .max) -> Bool {
+        guard let values = try? url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true, let size = values.fileSize else { return false }
+        return size > 0 && size <= maximum
     }
 }

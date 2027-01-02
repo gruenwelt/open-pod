@@ -128,6 +128,16 @@ final class StorageChecks:XCTestCase {
         XCTAssertEqual(split.samples,[12,12])
     }
 
+    func testKaraokeAvailability() {
+        typealias Status = KaraokeFiles.Availability
+        XCTAssertEqual(Status(nil),.missing)
+        XCTAssertEqual(Status(.init(line:[])),.missing)
+        XCTAssertEqual(Status(.init(line:[.init(value:"   ",start:0)])),.missing)
+        XCTAssertEqual(Status(.init(line:[.init(value:"[Instrumental]",start:0)])),.missing)
+        XCTAssertEqual(Status(.init(line:[.init(value:"Example")])),.plain)
+        XCTAssertEqual(Status(.init(line:[.init(value:"Example",start:0)])),.timed)
+    }
+
     func testKaraokeLyrics() throws {
         let payload = #"""
         {"structuredLyrics":[{"line":[{"value":"plain text"}]},{
@@ -178,6 +188,12 @@ final class StorageChecks:XCTestCase {
         let server = try Server("https://karaoke.invalid","prepared-library","fixture")
         defer { UserDefaults.standard.removeObject(forKey:KaraokeFiles.folderKey(server)) }
         try KaraokeFiles.link(folder,server:server)
+        let ready = try await KaraokeFiles.preparedIDs(songs,server:server)
+        XCTAssertEqual(ready,Set(songs.map(\.id)))
+        var wrong = songs[0]
+        wrong.duration = (wrong.duration ?? 0) + 60
+        let rejected = try await KaraokeFiles.preparedIDs([wrong],server:server)
+        XCTAssertTrue(rejected.isEmpty)
         var identifiers = Set<String>()
         for (index,song) in songs.enumerated() {
             let found = try await KaraokeFiles.prepared(song,server:server)

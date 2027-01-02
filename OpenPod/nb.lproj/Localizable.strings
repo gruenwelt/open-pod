@@ -387,3 +387,7 @@
 "Speaker boost" = "Høyttalerforsterkning";
 "Possible feedback. Voice muted." = "Mulig feedback. Stemmen er dempet.";
 "Echo cancellation active" = "Ekkodemping aktivert";
+"Timed lyrics" = "Synkronisert tekst";
+"Backing track" = "Komp";
+"Plain lyrics" = "Tekst uten tidskoder";
+"Checking lyrics" = "Sjekker sangtekster";
