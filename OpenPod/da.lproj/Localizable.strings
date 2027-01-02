@@ -415,3 +415,5 @@
 "Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "Lyd omfatter tonehøjdevejledning. Tekster gemmes for sange åbnet i Karaoke. Tidsjusteringer ændrer ikke Navidrome.";
 "Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "Synkronisering omfatter lokale karaokefiler. Andre enheder henter sange ved afspilning. Filerne bevares ved afbrydelse.";
 "Album and song folders are created automatically." = "Mapper til album og sange oprettes automatisk.";
+"Lyric text size" = "Tekststørrelse i sangtekster";
+"Vocal removal uses UVR-MDX-Net Inst HQ 3, a small AI model (about 32 MB) that runs on your iPhone. Older iPhones may take longer." = "Vokalen fjernes med UVR-MDX-Net Inst HQ 3, en lille AI-model (ca. 32 MB), der kører på din iPhone. Det kan tage længere tid på ældre iPhones.";

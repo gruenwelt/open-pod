@@ -415,3 +415,5 @@
 "Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "Аудіо містить підказки висоти тону. Тексти зберігаються для пісень, відкритих у караоке. Особисті поправки часу не змінюють дані Navidrome.";
 "Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "Синхронізація охоплює наявні локальні файли караоке. Інші пристрої завантажують пісні під час відтворення. Після від’єднання папки файли залишаються на місці.";
 "Album and song folders are created automatically." = "Папки для альбомів і пісень створюються автоматично.";
+"Lyric text size" = "Розмір тексту пісні";
+"Vocal removal uses UVR-MDX-Net Inst HQ 3, a small AI model (about 32 MB) that runs on your iPhone. Older iPhones may take longer." = "Для видалення вокалу на iPhone використовується невелика модель ШІ UVR-MDX-Net Inst HQ 3 (близько 32 МБ). На старіших моделях iPhone це може тривати довше.";

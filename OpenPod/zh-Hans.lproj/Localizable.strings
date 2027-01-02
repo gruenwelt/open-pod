@@ -415,3 +415,5 @@
 "Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "音频包含音高参考。仅保存卡拉 OK 中打开过的歌曲的歌词。时间调整不会修改 Navidrome。";
 "Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "同步包括已有的本地卡拉 OK 文件。其他设备在播放时加载共享曲目。断开后已保存的文件仍会保留。";
 "Album and song folders are created automatically." = "自动创建专辑和歌曲文件夹。";
+"Lyric text size" = "歌词字号";
+"Vocal removal uses UVR-MDX-Net Inst HQ 3, a small AI model (about 32 MB) that runs on your iPhone. Older iPhones may take longer." = "去除人声使用在 iPhone 上运行的小型 AI 模型 UVR-MDX-Net Inst HQ 3（约 32 MB）。在较旧的 iPhone 上可能需要更长时间。";

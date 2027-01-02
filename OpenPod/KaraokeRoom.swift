@@ -69,7 +69,7 @@ struct KaraokeRoom:View {
                 Group {
                     switch item {
                     case .songs: library(server,embedded:true).foregroundStyle(.white).background(night)
-                    case .controls: controls(server)
+                    case .controls: controls
                     }
                 }.preferredColorScheme(.dark).tint(mint)
             }
@@ -283,11 +283,7 @@ struct KaraokeRoom:View {
                 Spacer()
                 modes
                 Spacer()
-                if embedded {
-                    Color.clear.frame(width:44,height:44)
-                } else {
-                    icon("slider.horizontal.3","Karaoke settings") { panel = .controls }
-                }
+                Color.clear.frame(width:44,height:44)
             }.padding(.horizontal,8).padding(.top,8)
             HStack(spacing:8) {
                 Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
@@ -401,32 +397,10 @@ struct KaraokeRoom:View {
                 }
                 LiveVoiceBar(mic:mic,session:session)
                 if session.loading {
-                    VStack(spacing:16) {
-                        switch session.preparation {
-                        case .ask:
-                            Text("Remove vocals from this song?")
-                                .font(.headline).multilineTextAlignment(.center)
-                            Button {
-                                session.answerRemoval(true)
-                            } label: {
-                                Label("Remove vocals",systemImage:"mic.slash.fill")
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(night)
-                            }.buttonStyle(.borderedProminent).tint(availableGreen).controlSize(.large)
-                        case .model: ProgressView("Preparing AI model")
-                        case .source: ProgressView("Loading song")
-                        case .rendering(let value):
-                            ProgressView(value:value) {
-                                Text("Removing vocals")
-                            } currentValueLabel: { Text(value,format:.percent.precision(.fractionLength(0))) }
-                            .frame(maxWidth:300)
-                        case nil: ProgressView()
-                        }
-                        Button("Play original") {
-                            if session.preparation == .ask { session.answerRemoval(false) }
-                            else { session.select(song,on:server,player:player,original:true) }
-                        }.buttonStyle(.bordered).controlSize(.large)
-                    }.padding(.horizontal).frame(maxWidth:.infinity,maxHeight:.infinity)
+                    ViewThatFits(in:.vertical) {
+                        preparation(song,server,compact:compact).fixedSize(horizontal:false,vertical:true)
+                        ScrollView { preparation(song,server,compact:compact) }
+                    }.frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
                 else if !session.error.isEmpty {
                     VStack(spacing:12) {
@@ -461,6 +435,38 @@ struct KaraokeRoom:View {
         .alert("Microphone",isPresented:Binding(get:{ !micIssue.isEmpty },set:{ if !$0 { micIssue = "" } })) {
             Button("OK",role:.cancel) {}
         } message: { Text(LocalizedStringKey(micIssue)) }
+    }
+
+    private func preparation(_ song:Record,_ server:Server,compact:Bool) -> some View {
+        VStack(spacing:compact ? 8 : 16) {
+            switch session.preparation {
+            case .ask:
+                Text("Remove vocals from this song?")
+                    .font(.headline).multilineTextAlignment(.center)
+                VocalRemovalNotice()
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
+                Button {
+                    session.answerRemoval(true)
+                } label: {
+                    Label("Remove vocals",systemImage:"mic.slash.fill")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(night)
+                }.buttonStyle(.borderedProminent).tint(availableGreen).controlSize(.large)
+            case .model: ProgressView("Preparing AI model")
+            case .source: ProgressView("Loading song")
+            case .rendering(let value):
+                ProgressView(value:value) {
+                    Text("Removing vocals")
+                } currentValueLabel: { Text(value,format:.percent.precision(.fractionLength(0))) }
+                .frame(maxWidth:300)
+            case nil: ProgressView()
+            }
+            Button("Play original") {
+                if session.preparation == .ask { session.answerRemoval(false) }
+                else { session.select(song,on:server,player:player,original:true) }
+            }.buttonStyle(.bordered).controlSize(.large)
+        }.padding(.horizontal).padding(.vertical,4).frame(maxWidth:.infinity)
     }
 
     private func transport(compact:Bool) -> some View {
@@ -502,7 +508,7 @@ struct KaraokeRoom:View {
         String(format:"%d:%02d",Int(t)/60,Int(t)%60)
     }
 
-    private func controls(_ server:Server) -> some View {
+    private var controls:some View {
         NavigationStack {
             Form {
                 Section {
@@ -543,14 +549,6 @@ struct KaraokeRoom:View {
                         if session.loopStart != nil && session.loopEnd == nil { Button("Clear loop") { session.clearLoop() } }
                     } header: { Text("Practice") }
                 }
-                if !server.isDemo {
-                    KaraokeRemovalSettings()
-                    KaraokeFolderLink(server:server)
-                }
-                Section {
-                    Stepper("Text size: \(Int(textSize))",value:$textSize,in:20...48,step:2)
-                }
-                KaraokeLyricsPlugin()
             }
             .navigationTitle("Karaoke settings").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -747,31 +745,9 @@ private struct MicControls:View {
     }
 }
 
-struct KaraokeRemovalSettings:View {
-    @AppStorage("karaokeAI") private var askRemoval = true
+struct VocalRemovalNotice:View {
     var body:some View {
-        Section {
-            Toggle("Ask to remove vocals",isOn:$askRemoval)
-        } footer: {
-            Text("Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.")
-        }
-    }
-}
-
-struct KaraokeLyricsPlugin:View {
-    var body:some View {
-        Section {
-            Link(destination:URL(string:"https://github.com/J0R6IT0/navidrome-lyrics-plugin#readme")!) {
-                HStack {
-                    Label { Text(verbatim:"nd-lyrics") } icon: { Image(systemName:"puzzlepiece.extension") }
-                    Spacer()
-                    Image(systemName:"arrow.up.right.square").accessibilityHidden(true)
-                }
-            }.accessibilityIdentifier("KaraokeLyricsPlugin")
-        } header: {
-            Text("Recommended Navidrome plugin")
-        } footer: {
-            Text("Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions.")
-        }
+        Text("Vocal removal uses UVR-MDX-Net Inst HQ 3, a small AI model (about 32 MB) that runs on your iPhone. Older iPhones may take longer.")
+            .accessibilityIdentifier("VocalRemovalNotice")
     }
 }

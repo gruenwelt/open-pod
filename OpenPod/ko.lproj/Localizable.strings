@@ -415,3 +415,5 @@
 "Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "오디오에는 음정 가이드가 포함됩니다. 노래방에서 연 곡의 가사를 저장합니다. 타이밍 조정은 Navidrome에 영향을 주지 않습니다.";
 "Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "기존 노래방 파일도 동기화합니다. 다른 기기는 재생 시 곡을 불러옵니다. 연결 해제 후에도 파일은 유지됩니다.";
 "Album and song folders are created automatically." = "앨범 및 노래 폴더가 자동으로 생성됩니다.";
+"Lyric text size" = "가사 글자 크기";
+"Vocal removal uses UVR-MDX-Net Inst HQ 3, a small AI model (about 32 MB) that runs on your iPhone. Older iPhones may take longer." = "보컬 제거에는 iPhone에서 실행되는 소형 AI 모델 UVR-MDX-Net Inst HQ 3(약 32MB)가 사용됩니다. 구형 iPhone에서는 시간이 더 걸릴 수 있습니다.";

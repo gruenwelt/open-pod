@@ -180,11 +180,7 @@ struct Preferences: View, Equatable {
                 Section("Listening") {
                     NavigationLink { SoundSettings(player:player) } label: { Label("Sound & transitions",systemImage:"slider.vertical.3") }
                     NavigationLink {
-                        List {
-                            KaraokeRemovalSettings()
-                            if let s { KaraokeFolderLink(server:s) }
-                            KaraokeLyricsPlugin()
-                        }.navigationTitle("Karaoke").keepNavigationBarVisible()
+                        KaraokePreferences(server:s)
                     } label: {
                         Label("Karaoke",systemImage:"music.mic")
                     }.accessibilityIdentifier("KaraokePreferences")
@@ -791,5 +787,43 @@ private struct SettingsTransferRows:View {
                 jobs=values.filter { $0.info.scope == scope }
             }
         }
+    }
+}
+
+private struct KaraokePreferences:View {
+    let server:Server?
+    @AppStorage("karaokeAI") private var askRemoval = true
+    @AppStorage("karaokeText") private var textSize = 32.0
+
+    var body:some View {
+        List {
+            Section {
+                Toggle("Ask to remove vocals",isOn:$askRemoval)
+            } footer: {
+                VStack(alignment:.leading,spacing:6) {
+                    Text("Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.")
+                    VocalRemovalNotice()
+                }
+            }
+            if let server { KaraokeFolderLink(server:server) }
+            Section {
+                Stepper(value:$textSize,in:20...48,step:2) {
+                    LabeledContent("Lyric text size",value:String(Int(textSize)))
+                }.accessibilityIdentifier("KaraokeTextSize")
+            }
+            Section {
+                Link(destination:URL(string:"https://github.com/J0R6IT0/navidrome-lyrics-plugin#readme")!) {
+                    HStack {
+                        Label { Text(verbatim:"nd-lyrics") } icon: { Image(systemName:"puzzlepiece.extension") }
+                        Spacer()
+                        Image(systemName:"arrow.up.right.square").accessibilityHidden(true)
+                    }
+                }.accessibilityIdentifier("KaraokeLyricsPlugin")
+            } header: {
+                Text("Recommended Navidrome plugin")
+            } footer: {
+                Text("Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions.")
+            }
+        }.navigationTitle("Karaoke").keepNavigationBarVisible()
     }
 }

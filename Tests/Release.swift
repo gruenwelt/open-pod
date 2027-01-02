@@ -80,6 +80,11 @@ import XCTest
         let loop = app.buttons["Set loop start"].firstMatch
         for _ in 0..<3 where !loop.isHittable { app.collectionViews.firstMatch.swipeUp() }
         XCTAssertTrue(loop.isHittable)
+        app.collectionViews.firstMatch.swipeUp()
+        for id in ["KaraokeLyricsPlugin","KaraokeSaveFolder","KaraokeTextSize"] {
+            XCTAssertFalse(app.descendants(matching:.any)[id].firstMatch.exists)
+        }
+        XCTAssertFalse(app.switches["Ask to remove vocals"].firstMatch.exists)
         tap("Set loop start")
         tap("Clear loop")
         tap("Done")
@@ -107,8 +112,12 @@ import XCTest
         entry.tap()
         let plugin = app.descendants(matching:.any)["KaraokeLyricsPlugin"].firstMatch
         XCTAssertTrue(plugin.waitForExistence(timeout:6))
-        XCTAssertTrue(plugin.isHittable)
         XCTAssertTrue(app.switches["Ask to remove vocals"].firstMatch.exists)
+        let warning = app.staticTexts.matching(NSPredicate(format:"label CONTAINS 'UVR-MDX-Net Inst HQ 3' AND label CONTAINS 'Older iPhones'")).firstMatch
+        XCTAssertTrue(warning.exists)
+        let size = app.descendants(matching:.any)["KaraokeTextSize"].firstMatch
+        XCTAssertTrue(size.isHittable)
+        XCTAssertTrue(plugin.isHittable)
         snap("KaraokePlugin")
         let folder = app.descendants(matching:.any)["KaraokeSaveFolder"].firstMatch
         XCTAssertTrue(folder.waitForExistence(timeout:5))
@@ -149,12 +158,8 @@ import XCTest
         let karaoke = app.buttons["Karaoke"].firstMatch
         XCTAssertTrue(karaoke.waitForExistence(timeout:6))
         karaoke.tap()
-        let controls = app.buttons["Karaoke settings"].firstMatch
-        XCTAssertTrue(controls.waitForExistence(timeout:6))
-        controls.tap()
-        XCTAssertTrue(plugin.waitForExistence(timeout:6))
-        if !plugin.isHittable { app.collectionViews.firstMatch.swipeUp() }
-        XCTAssertTrue(plugin.isHittable)
+        XCTAssertTrue(app.buttons["Duet"].firstMatch.waitForExistence(timeout:6))
+        XCTAssertFalse(app.buttons["Karaoke settings"].firstMatch.exists)
     }
 
     func testSettingsDoneAndKaraokeSource() {

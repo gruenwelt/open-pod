@@ -7,17 +7,17 @@ The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches
 1. Choose **Karaoke** from the wheel, the library sidebar or Track tools. Try the virtual library for a short demonstration. When you select a song, regular playback pauses and your usual queue stays intact.
 2. Select **Solo** or **Duet**. In Duet, mint is A and pink is B. When singer metadata is missing, lines alternate. Hold a line to assign it to A, B or both for this song. A countdown appears up to five seconds before the first timed line.
 3. Tap a timed line to jump there. Text scrolls with the song when Navidrome supplies timestamps. Individual words light up only when there are word timings. Scroll plain lyrics yourself. Offline mode can reuse previously viewed karaoke lyrics while they remain cached.
-4. Open **Karaoke settings** to adjust speed, text size or lyric timing. Positive timing values bring the lyrics forward. To rehearse, set the loop start, let at least a second play, then set the loop end. Clear the loop to continue.
+4. Use **Settings → Karaoke → Lyric text size** to change the font size. During a song, open **Karaoke settings → Practice** to adjust speed or shift existing lyric timing. Positive timing values bring the lyrics forward. To rehearse, set the loop start, let at least a second play, then set the loop end. Clear the loop to continue.
 5. Tap the microphone to see your level and pitch, then tap **Hear my voice** to sing through the speaker. Tap **Mute voice** to keep just the meter and scoring, or tap the mic again to stop capture. The app never saves or uploads your microphone audio. Backgrounding, interruptions, unplugging a route or leaving karaoke stops capture. Use the **×** to exit.
 6. Use **+** to queue other tracks. At the end, the next starts automatically. The party queue lasts until you exit.
 
 ### On-device vocal removal
 
-Open Pod checks the phone’s cache first, then your optional save folder. If there is no backing track, choose **Remove vocals** or **Play original**. The choice applies to the current song, including in the party queue. Choosing **Remove vocals** loads a saved copy or retrieves the recording from your server, then separates the audio locally and prepares a pitch guide. Keep the app open during preparation. Turn off **Ask to remove vocals** in Karaoke settings to play originals whenever no backing track exists. The virtual library continues to use its bundled tracks.
+Open Pod checks the phone’s cache first, then your optional save folder. If there is no backing track, choose **Remove vocals** or **Play original**. The choice applies to the current song, including in the party queue. Choosing **Remove vocals** loads a saved copy or retrieves the recording from your server, then separates the audio locally and prepares a pitch guide. Keep the app open during preparation. Turn off **Ask to remove vocals** in **Settings → Karaoke** to play originals whenever no backing track exists. The virtual library continues to use its bundled tracks.
 
 In **Karaoke settings → Practice**, **Original vocals** starts at 0%. Raise it to mix the recorded singer back in. **Voice volume** controls your microphone. If preparation fails, Open Pod can still play the original song. **Center reduction** can soften the singer in stereo recordings and can affect instruments too.
 
-The first use needs the [MDX-Net Inst HQ 3 model](https://huggingface.co/gyoom/UVR-MDX-CoreML). If the model is missing, Open Pod downloads about 32 MB from Hugging Face and checks the package against pinned hashes. Only model files are requested from that host. Vocal separation runs on your iPhone. The Wi-Fi download preference applies to the model and song. The [model license](OpenPod/MDX-LICENSE.txt) ships in the app.
+The first use needs the [MDX-Net Inst HQ 3 model](https://huggingface.co/gyoom/UVR-MDX-CoreML). If the model is missing, Open Pod downloads about 32 MB from Hugging Face and checks the package against pinned hashes. Vocal removal may take longer on older iPhones. Only model files are requested from that host. Vocal separation runs on your iPhone. The Wi-Fi download preference applies to the model and song. The [model license](OpenPod/MDX-LICENSE.txt) ships in the app.
 
 On-device preparation supports songs up to ten minutes, with a second decoded sample limit for high-resolution files. Thermal pressure, limited storage or unsupported audio can prevent separation. The app keeps completed pairs in a purgeable cache per server account. Offline playback needs cached lyrics and both audio files. Keep originals on your server.
 
@@ -49,8 +49,8 @@ The phone compares pitch with a single estimated vocal melody in 100 ms interval
 
 ### Word timing
 
-Open **Settings → Karaoke → nd-lyrics** or the same link under **Karaoke settings** to read the server plugin’s setup instructions. Select **Best sync level** in the plugin to prefer word timing. The link opens documentation and leaves the server configuration unchanged.
+Open **Settings → Karaoke → nd-lyrics** to read the server plugin’s setup instructions. Select **Best sync level** in the plugin to prefer word timing. The link opens documentation and leaves the server configuration unchanged.
 
 Open Pod requests enhanced lyrics from Navidrome. A compatible source can provide word cues in TTML or enhanced LRC. Check which song details the providers receive before enabling them. Navidrome may select local text ahead of plugins. Test with one song and check the lyric source order before changing server-wide preferences.
 
-Always match the exact recording. A live performance, studio version and duet can have different timing even if they have the same number of lines. Prepared audio and pitch guides do not generate lyric timing.
+Always match the exact recording. A live performance, studio version and duet can have different timing even if they have the same number of lines. The app can shift existing timestamps by up to five seconds per song. It cannot generate new line or word timestamps from plain lyrics.
