@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "Tách giọng hát khỏi bài này?";
 "Remove vocals" = "Tách giọng hát";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Nhạc đệm có sẵn sẽ phát ngay. Thiết bị chỉ tạo nhạc đệm mới khi bạn chọn Tách giọng hát.";
+"Recommended Navidrome plugin" = "Tiện ích Navidrome đề xuất";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Cài nd-lyrics trên máy chủ và chọn “Best sync level” để ưu tiên đồng bộ từng từ. Nhà cung cấp có thể nhận thông tin bài hát. Chạm vào nd-lyrics để xem hướng dẫn.";

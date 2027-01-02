@@ -93,6 +93,36 @@ import XCTest
         tap("End karaoke")
         XCTAssertTrue(app.buttons["Browse"].firstMatch.waitForExistence(timeout:5))
     }
+    func testKaraokePluginSettings() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)","-localPlayback","NO"]
+        app.launch()
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout:8))
+        settings.tap()
+        let entry = app.descendants(matching:.any)["KaraokePreferences"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout:8))
+        if !entry.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        entry.tap()
+        let plugin = app.descendants(matching:.any)["KaraokeLyricsPlugin"].firstMatch
+        XCTAssertTrue(plugin.waitForExistence(timeout:6))
+        XCTAssertTrue(plugin.isHittable)
+        XCTAssertTrue(app.switches["Ask to remove vocals"].firstMatch.exists)
+        snap("KaraokePlugin")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        let karaoke = app.buttons["Karaoke"].firstMatch
+        XCTAssertTrue(karaoke.waitForExistence(timeout:6))
+        karaoke.tap()
+        let controls = app.buttons["Karaoke settings"].firstMatch
+        XCTAssertTrue(controls.waitForExistence(timeout:6))
+        controls.tap()
+        XCTAssertTrue(plugin.waitForExistence(timeout:6))
+        if !plugin.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(plugin.isHittable)
+    }
+
     func testSettingsDoneAndKaraokeSource() {
         continueAfterFailure = false
         app.launchArguments = ["-welcomeComplete","YES","-demoChoice","allow","-AppleLanguages","(en)",

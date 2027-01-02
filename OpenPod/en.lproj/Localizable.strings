@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "Remove vocals from this song?";
 "Remove vocals" = "Remove vocals";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.";
+"Recommended Navidrome plugin" = "Recommended Navidrome plugin";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions.";

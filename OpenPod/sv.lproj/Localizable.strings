@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "Ta bort sången från den här låten?";
 "Remove vocals" = "Ta bort sång";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Befintliga bakgrundsspår spelas direkt. Nya skapas bara på enheten när du väljer Ta bort sång.";
+"Recommended Navidrome plugin" = "Rekommenderat Navidrome-tillägg";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Installera nd-lyrics på servern och välj ”Best sync level” för att prioritera synkning ord för ord. Leverantörer kan få låtinformation. Tryck på nd-lyrics för instruktioner.";

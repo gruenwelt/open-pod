@@ -548,13 +548,7 @@ struct KaraokeRoom:View {
                         if session.loopStart != nil && session.loopEnd == nil { Button("Clear loop") { session.clearLoop() } }
                     } header: { Text("Practice") }
                 }
-                if !server.isDemo {
-                    Section {
-                        Toggle("Ask to remove vocals",isOn:$askRemoval)
-                    } footer: {
-                        Text("Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.")
-                    }
-                }
+                if !server.isDemo { KaraokeRemovalSettings() }
                 Section {
                     Stepper("Text size: \(Int(textSize))",value:$textSize,in:20...48,step:2)
                     Button { selectingFolder = true } label: { Label("Choose prepared folder",systemImage:"folder") }
@@ -572,6 +566,7 @@ struct KaraokeRoom:View {
                 } footer: {
                     Text("Optional. Select the Companion output in Files. Changes apply when you start a song.")
                 }
+                KaraokeLyricsPlugin()
             }
             .navigationTitle("Karaoke settings").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -774,5 +769,34 @@ private struct MicControls:View {
         if !session.canScore { Text("Scoring needs a prepared vocal guide.").font(.footnote) }
         else if session.duet && !mic.split { Text("Shared mic gives one score. Separate scores require two USB mic channels.").font(.footnote) }
         if !mic.error.isEmpty { Text(LocalizedStringKey(mic.error)).foregroundStyle(rose) }
+    }
+}
+
+struct KaraokeRemovalSettings:View {
+    @AppStorage("karaokeAI") private var askRemoval = true
+    var body:some View {
+        Section {
+            Toggle("Ask to remove vocals",isOn:$askRemoval)
+        } footer: {
+            Text("Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.")
+        }
+    }
+}
+
+struct KaraokeLyricsPlugin:View {
+    var body:some View {
+        Section {
+            Link(destination:URL(string:"https://github.com/J0R6IT0/navidrome-lyrics-plugin#readme")!) {
+                HStack {
+                    Label { Text(verbatim:"nd-lyrics") } icon: { Image(systemName:"puzzlepiece.extension") }
+                    Spacer()
+                    Image(systemName:"arrow.up.right.square").accessibilityHidden(true)
+                }
+            }.accessibilityIdentifier("KaraokeLyricsPlugin")
+        } header: {
+            Text("Recommended Navidrome plugin")
+        } footer: {
+            Text("Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions.")
+        }
     }
 }

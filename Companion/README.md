@@ -35,7 +35,9 @@ The phone compares pitch with a single estimated vocal melody in 100 ms interval
 
 ### Word timing
 
-Open Pod requests enhanced lyrics from Navidrome. A compatible source can provide word cues in TTML or enhanced LRC. If you use nd-lyrics with several providers, its **Best sync level** mode prefers word timing. Check which song details the providers receive before enabling them. Navidrome may select local text ahead of plugins. Test with one song and check the lyric source order before changing server-wide preferences.
+Open **Settings → Karaoke → nd-lyrics** or the same link under **Karaoke settings** to read the server plugin’s setup instructions. Select **Best sync level** in the plugin to prefer word timing. The link opens documentation and leaves the server configuration unchanged.
+
+Open Pod requests enhanced lyrics from Navidrome. A compatible source can provide word cues in TTML or enhanced LRC. Check which song details the providers receive before enabling them. Navidrome may select local text ahead of plugins. Test with one song and check the lyric source order before changing server-wide preferences.
 
 Always match the exact recording. A live performance, studio version and duet can have different timing even if they have the same number of lines. Prepared audio and pitch guides do not generate lyric timing.
 

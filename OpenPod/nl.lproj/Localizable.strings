@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "Zang uit dit nummer verwijderen?";
 "Remove vocals" = "Zang verwijderen";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Bestaande begeleidingen spelen direct af. Dit apparaat maakt alleen nieuwe als je Zang verwijderen kiest.";
+"Recommended Navidrome plugin" = "Aanbevolen Navidrome-plug-in";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Installeer nd-lyrics op de server en kies ‘Best sync level’ om timing per woord voorrang te geven. Aanbieders kunnen nummergegevens ontvangen. Tik op nd-lyrics voor instructies.";

@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "要消除这首歌的人声吗？";
 "Remove vocals" = "消除人声";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "已有的伴奏会立即播放。只有选择“消除人声”后，才会在此设备上创建新伴奏。";
+"Recommended Navidrome plugin" = "推荐的 Navidrome 插件";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "在服务器上安装 nd-lyrics 并选择“Best sync level”以优先使用逐字同步。提供商可能会收到歌曲信息。轻点 nd-lyrics 查看设置说明。";

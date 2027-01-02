@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "Видалити вокал із цієї пісні?";
 "Remove vocals" = "Видалити вокал";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Готові мінусівки відтворюються одразу. Нові створюються на цьому пристрої лише після вибору «Видалити вокал».";
+"Recommended Navidrome plugin" = "Рекомендований плагін Navidrome";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Установіть nd-lyrics на сервер і виберіть «Best sync level» для пріоритету синхронізації за словами. Постачальники можуть отримувати дані про пісню. Торкніться nd-lyrics для перегляду інструкцій.";

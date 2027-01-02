@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "이 곡에서 보컬을 제거할까요?";
 "Remove vocals" = "보컬 제거";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "기존 반주는 바로 재생됩니다. 보컬 제거를 선택할 때만 이 기기에서 새 반주를 만듭니다.";
+"Recommended Navidrome plugin" = "추천 Navidrome 플러그인";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "서버에 nd-lyrics를 설치하고 “Best sync level”을 선택하면 단어별 동기화가 우선됩니다. 제공업체에 곡 정보가 전송될 수 있습니다. 설정 방법은 nd-lyrics를 탭하세요.";

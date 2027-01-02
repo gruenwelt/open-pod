@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "この曲からボーカルを除去しますか？";
 "Remove vocals" = "ボーカルを除去";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "既存の伴奏はすぐに再生されます。「ボーカルを除去」を選んだ場合のみ、この端末で新しい伴奏を作成します。";
+"Recommended Navidrome plugin" = "おすすめの Navidrome プラグイン";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "サーバーに nd-lyrics をインストールし、「Best sync level」を選ぶと単語ごとの同期が優先されます。曲の情報が提供元に送信される場合があります。設定方法は nd-lyrics をタップしてください。";

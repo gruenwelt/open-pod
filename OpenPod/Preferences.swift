@@ -179,6 +179,14 @@ struct Preferences: View, Equatable {
                 }
                 Section("Listening") {
                     NavigationLink { SoundSettings(player:player) } label: { Label("Sound & transitions",systemImage:"slider.vertical.3") }
+                    NavigationLink {
+                        List {
+                            KaraokeRemovalSettings()
+                            KaraokeLyricsPlugin()
+                        }.navigationTitle("Karaoke").keepNavigationBarVisible()
+                    } label: {
+                        Label("Karaoke",systemImage:"music.mic")
+                    }.accessibilityIdentifier("KaraokePreferences")
                     if s?.isDemo == false { NavigationLink { RadioSyncSettings() } label: { Label("Radio sync",systemImage:"icloud") } }
                     NavigationLink { ListeningProfiles(player:player) } label: { Label("Listening profiles",systemImage:"slider.horizontal.3") }
                     NavigationLink { List { playback }.navigationTitle("Audio & playback").keepNavigationBarVisible() } label: { Label("Audio & playback",systemImage:"waveform") }

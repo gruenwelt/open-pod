@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "هل تريد إزالة الغناء من هذه الأغنية؟";
 "Remove vocals" = "إزالة الغناء";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "تعمل مسارات المرافقة الجاهزة فورًا. لا تُنشأ مسارات جديدة على الجهاز إلا عند اختيار إزالة الغناء.";
+"Recommended Navidrome plugin" = "إضافة Navidrome الموصى بها";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "ثبّت nd-lyrics على الخادم واختر «Best sync level» لتفضيل توقيت الكلمات. قد يتلقى المزوّدون تفاصيل الأغنية. اضغط على nd-lyrics لعرض تعليمات الإعداد.";

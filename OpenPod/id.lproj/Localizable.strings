@@ -400,3 +400,5 @@
 "Remove vocals from this song?" = "Hapus vokal dari lagu ini?";
 "Remove vocals" = "Hapus vokal";
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Musik pengiring yang tersedia langsung diputar. Musik pengiring baru hanya dibuat di perangkat ini jika Anda memilih Hapus vokal.";
+"Recommended Navidrome plugin" = "Plugin Navidrome yang disarankan";
+"Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Pasang nd-lyrics di server dan pilih “Best sync level” untuk mengutamakan sinkronisasi per kata. Penyedia dapat menerima detail lagu. Ketuk nd-lyrics untuk petunjuk.";
