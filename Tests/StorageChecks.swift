@@ -169,6 +169,31 @@ final class StorageChecks:XCTestCase {
         session.close()
     }
 
+    @MainActor func testKaraokePreparedLibrary() async throws {
+        let folder = URL.documentsDirectory.appendingPathComponent("PreparedLibraryFixture")
+        let fixture = folder.appendingPathComponent("tracks.json")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath:fixture.path),"Supply the private library fixture first")
+        let songs = try JSONDecoder().decode([Record].self,from:Data(contentsOf:fixture))
+        XCTAssertFalse(songs.isEmpty)
+        let server = try Server("https://karaoke.invalid","prepared-library","fixture")
+        defer { UserDefaults.standard.removeObject(forKey:KaraokeFiles.folderKey(server)) }
+        try KaraokeFiles.link(folder,server:server)
+        var identifiers = Set<String>()
+        for (index,song) in songs.enumerated() {
+            let found = try await KaraokeFiles.prepared(song,server:server)
+            let (pack,cache) = try XCTUnwrap(found,"Missing pack at index \(index)")
+            defer { try? FileManager.default.removeItem(at:cache) }
+            XCTAssertTrue(identifiers.insert(pack.id).inserted)
+            let (item,_) = try await KaraokeFiles.composition(cache)
+            let tracks = try await item.asset.loadTracks(withMediaType:.audio)
+            XCTAssertEqual(tracks.count,2)
+            for track in tracks {
+                let range = try await track.load(.timeRange)
+                XCTAssertEqual(range.duration.seconds,pack.duration,accuracy:0.1)
+            }
+        }
+    }
+
     @MainActor func testKaraokeCompanion() async throws {
         // Optional end-to-end fixture from the documented demo preparation command.
         let folder = URL.documentsDirectory.appendingPathComponent("CompanionFixture")

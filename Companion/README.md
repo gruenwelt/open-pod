@@ -23,11 +23,17 @@ Scoring requires the microphone and a prepared track with a usable pitch guide. 
 
 The phone compares pitch with a single estimated vocal melody in 100 ms intervals. It accepts octave shifts and ignores gaps in the guide. Unpitched input during a scored interval counts as a miss. With separate inputs only the assigned channel is scored on a solo line. On shared lines both are compared to the same melody. Scores start after five valid reference intervals. Changing singers or split mode resets the score. Harmony, speaker bleed, mic latency and separation artifacts can affect the estimate. Use low speaker volume or wired headphones to reduce bleed.
 
+### Word timing
+
+Open Pod requests enhanced lyrics from Navidrome. A compatible source can provide word cues in TTML or enhanced LRC. If you use nd-lyrics with several providers, its **Best sync level** mode prefers word timing. Check which song details the providers receive before enabling them. Navidrome may select local text ahead of plugins. Test with one song and check the lyric source order before changing server-wide preferences.
+
+Always match the exact recording. A live performance, studio version and duet can have different timing even if they have the same number of lines. Prepared audio and pitch guides do not generate lyric timing.
+
 ## Optional local preparation
 
 This works with stock Navidrome. Keep your existing lyrics provider. No Navidrome plugin, server credentials, database access or new network endpoint is needed. The companion reads audio files you provide and writes to a separate folder. Only process music you are authorized to use. Keep the output private and outside all indexed music folders.
 
-On a Mac with Python 3.12 and FFmpeg (including ffprobe), run these commands from the repository root. The first preparation downloads the Demucs htdemucs model. Inference runs locally on the CPU. Allow space for two AAC files per song and temporary working files. Long files require more memory.
+On a Mac with Python 3.12 and FFmpeg (including ffprobe), run these commands from the repository root. The first preparation downloads the Demucs htdemucs model. Inference runs locally on the CPU by default. On a Mac with a supported Apple GPU, add `--device mps` to use Metal acceleration. Changing devices reuses previously prepared tracks. If the GPU is unavailable or runs out of memory, use `--device cpu`. Allow space for two AAC files per song and temporary working files. Long files require more memory.
 
 ```sh
 python3.12 -m venv .venv-karaoke
@@ -38,6 +44,8 @@ python Companion/prepare.py OpenPod/Tour.bundle /tmp/open-pod-demo --limit 1
 ```
 
 The example prepares the first bundled demo track. Copy that output folder to a private location accessible in Files on the iPhone. Choose **Karaoke settings → Choose prepared folder** and open **Golden Hour** in the virtual library to test the mix. The demo uses practice text over instrumentals, so there may be no pitch score. To run the optional iOS integration test, copy that same folder into the test app’s Documents directory as **CompanionFixture**.
+
+To check a whole sample in the simulator, copy the output to **Documents/PreparedLibraryFixture** in the test app. Include a local **tracks.json** array of unique Navidrome song records with id, title, size in bytes, duration in seconds and path. Run `testKaraokePreparedLibrary` to verify matching and both audio tracks for each record. Keep the fixture private and outside the repository.
 
 For your own library, replace both paths below. The source can be a read-only mount of your server’s music directory. Pick a separate output per library. Start with one track, verify it in the app, then run the watch command.
 

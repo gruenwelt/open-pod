@@ -53,10 +53,12 @@ class PreparationTests(unittest.TestCase):
                 first = root / "first.mp3"
                 first.write_bytes(b"one")
                 self.assertTrue(prepare.prepare(first, first.name, out))
-                self.assertFalse(prepare.prepare(first, first.name, out))
+                split.assert_called_once_with(first, "cpu")
+                self.assertFalse(prepare.prepare(first, first.name, out, "mps"))
                 second = root / "new.mp3"
                 second.write_bytes(b"more")
-                self.assertTrue(prepare.prepare(second, second.name, out))
+                self.assertTrue(prepare.prepare(second, second.name, out, "mps"))
+                split.assert_called_with(second, "mps")
                 first.write_bytes(b"updated")
                 self.assertTrue(prepare.prepare(first, first.name, out))
                 self.assertEqual(split.call_count, 3)

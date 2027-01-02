@@ -33,7 +33,7 @@ def model():
     return get_model("htdemucs").cpu().eval()
 
 
-def separate(source):
+def separate(source, device="cpu"):
     import torch
     from demucs.apply import apply_model
     from demucs.audio import AudioFile
@@ -43,7 +43,7 @@ def separate(source):
     scale = mono.std().clamp(min=1e-6)
     with torch.inference_mode():
         parts = apply_model(net, ((wave - mono.mean()) / scale)[None],
-                            device="cpu", shifts=0, split=True, overlap=0.25)[0]
+                            device=device, shifts=0, split=True, overlap=0.25)[0]
         voice = parts[net.sources.index("vocals")] * scale
         backing = wave - voice
         peak = max(1.0, voice.abs().max().item(), backing.abs().max().item())
@@ -118,7 +118,7 @@ def catalog(root, sources, out):
             item.replace(path)
 
 
-def prepare(source, relative, out):
+def prepare(source, relative, out, device="cpu"):
     index = out / (key(relative) + ".json")
     version = stamp(source)
     identifier = key(relative + json.dumps(version))
@@ -129,7 +129,7 @@ def prepare(source, relative, out):
                 return False
         except (ValueError, AttributeError):
             pass
-    backing, voice, rate = separate(source)
+    backing, voice, rate = separate(source, device)
     meta = {"id": identifier, "lookup": lookup(source), "duration": voice.shape[1]/rate,
             "pitch": reference(voice, rate), "sourceBytes": version[0]}
     with tempfile.TemporaryDirectory(dir=out) as temp:
@@ -149,6 +149,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("music", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--device", choices=("cpu", "mps"), default="cpu",
+                        help="Use mps for a supported Apple GPU, or cpu for portability")
     parser.add_argument("--watch", type=int, default=0, metavar="SECONDS")
     parser.add_argument("--limit", type=int, default=0, help="Maximum new tracks per pass")
     args = parser.parse_args()
@@ -157,6 +159,10 @@ def main():
         parser.error("Use separate, non-overlapping music and output folders")
     if args.watch < 0 or args.limit < 0:
         parser.error("Intervals and limits must be nonnegative")
+    if args.device == "mps":
+        import torch
+        if not torch.backends.mps.is_available():
+            parser.error("Apple GPU acceleration is unavailable. Use --device cpu.")
     out.mkdir(parents=True, exist_ok=True)
     while True:
         made = errors = skipped = 0
@@ -165,7 +171,7 @@ def main():
         for source in sources:
             relative = source.relative_to(root).as_posix()
             try:
-                if prepare(source, relative, out):
+                if prepare(source, relative, out, args.device):
                     made += 1
                     print("Ready", relative, flush=True)
                 else:
