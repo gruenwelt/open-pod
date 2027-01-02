@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "Memerlukan iOS 18 atau lebih baharu.";
 "A backing track is already available." = "Muzik iringan sudah tersedia.";
 "Choose a song up to ten minutes long." = "Pilih lagu sehingga sepuluh minit.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "iPhone ini memadankan lirik bahasa Inggeris sedia ada dengan vokal. Penggunaan pertama memuat turun wav2vec 2.0 (189 MB). Semak sebelum menyimpan.";
-"This also creates a backing track and isolated vocals." = "Muzik iringan dan vokal berasingan juga akan dibuat.";
 "Remove vocals and time lyrics" = "Buang vokal dan selaraskan lirik";
 "Accepted timings sync to your selected folder." = "Masa yang diterima disegerakkan dengan folder pilihan.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "Disimpan pada iPhone ini. Aktifkan Lirik & cap masa dalam Seting → Karaoke → Folder simpanan & penyegerakan.";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "Semak sambungan dan ruang kosong dan cuba lagi.";
 "Preview vocals" = "Dengar vokal";
 "Preview unavailable" = "Pratonton tidak tersedia";
+"AI models" = "Model AI";
+"Download" = "Muat turun";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Model dimuat turun daripada Hugging Face. Audio dan lirik kekal pada iPhone semasa pemprosesan.";
+"Offline mode is on." = "Mod luar talian aktif.";
+"Download failed. Check your connection or try again later." = "Muat turun gagal. Semak sambungan atau cuba lagi kemudian.";
+"Download the required models first in Settings → Karaoke → AI models." = "Muat turun model yang diperlukan dahulu di Tetapan → Karaoke → Model AI.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Segerakkan lirik bahasa Inggeris dengan vokal sedia ada. Trek iringan tidak berubah.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Vokal berasingan diperlukan. Cipta trek iringan dan vokal dahulu, kemudian segerakkan lirik bahasa Inggeris?";

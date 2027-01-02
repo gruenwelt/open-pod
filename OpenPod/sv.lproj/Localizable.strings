@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "Kräver iOS 18 eller senare.";
 "A backing track is already available." = "Det finns redan ett instrumentalspår.";
 "Choose a song up to ten minutes long." = "Välj en låt på högst tio minuter.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "Denna iPhone synkar befintlig engelsk text med sången. Första gången hämtas wav2vec 2.0 (189 MB). Kontrollera innan du sparar.";
-"This also creates a backing track and isolated vocals." = "Ett instrumentalspår och ett separat sångspår skapas också.";
 "Remove vocals and time lyrics" = "Ta bort sång och synka text";
 "Accepted timings sync to your selected folder." = "Godkända tider synkas med den valda mappen.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "Sparas på iPhone. Aktivera låttext och tidsstämplar i Inställningar → Karaoke → Mapp och synkning.";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "Kontrollera anslutning och ledigt utrymme och försök igen.";
 "Preview vocals" = "Lyssna på sången";
 "Preview unavailable" = "Förhandsvisning saknas";
+"AI models" = "AI-modeller";
+"Download" = "Hämta";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Modellerna hämtas från Hugging Face. Ljud och text stannar på din iPhone under bearbetningen.";
+"Offline mode is on." = "Offlineläget är aktiverat.";
+"Download failed. Check your connection or try again later." = "Hämtningen misslyckades. Kontrollera anslutningen eller försök igen senare.";
+"Download the required models first in Settings → Karaoke → AI models." = "Hämta först de modeller som behövs under Inställningar → Karaoke → AI-modeller.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Synkronisera den engelska texten med det befintliga sångspåret. Bakgrundsmusiken ändras inte.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Ett separat sångspår behövs. Skapa först bakgrundsmusik och sångspår och synkronisera sedan den engelska texten?";

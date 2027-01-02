@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "Потрібна iOS 18 або новіша.";
 "A backing track is already available." = "Фонограма вже є.";
 "Choose a song up to ten minutes long." = "Виберіть пісню до десяти хвилин.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "Цей iPhone зіставить наявний англійський текст із вокалом. Під час першого запуску завантажиться wav2vec 2.0 (189 МБ). Перевірте результат перед збереженням.";
-"This also creates a backing track and isolated vocals." = "Також буде створено фонограму й окрему доріжку вокалу.";
 "Remove vocals and time lyrics" = "Прибрати вокал і розмітити слова";
 "Accepted timings sync to your selected folder." = "Підтверджена розмітка синхронізується з вибраною папкою.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "Збереження на iPhone. Для синхронізації ввімкніть «Тексти й позначки часу» в розділі «Параметри → Караоке → Папка й синхронізація».";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "Перевірте підключення й вільне місце та повторіть спробу.";
 "Preview vocals" = "Прослухати вокал";
 "Preview unavailable" = "Прослуховування недоступне";
+"AI models" = "Моделі ШІ";
+"Download" = "Завантажити";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Моделі завантажуються з Hugging Face. Під час обробки аудіо й текст залишаються на iPhone.";
+"Offline mode is on." = "Увімкнено автономний режим.";
+"Download failed. Check your connection or try again later." = "Не вдалося завантажити. Перевірте з’єднання або повторіть спробу пізніше.";
+"Download the required models first in Settings → Karaoke → AI models." = "Спершу завантажте потрібні моделі в розділі Налаштування → Караоке → Моделі ШІ.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Синхронізуйте англійський текст із наявною доріжкою вокалу. Супровід не зміниться.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Потрібен окремий вокал. Створити супровід і доріжку вокалу, а потім синхронізувати англійський текст?";

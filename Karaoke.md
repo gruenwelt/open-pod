@@ -21,7 +21,16 @@ Open Pod checks the phone’s cache first, then your optional save folder. If th
 
 In **Karaoke settings → Practice**, **Original vocals** starts at 0%. Raise it to mix the recorded singer back in. **Voice volume** controls your microphone. If preparation fails, Open Pod can still play the original song. **Center reduction** can soften the singer in stereo recordings and can affect instruments too.
 
-The first use needs the [MDX-Net Inst HQ 3 model](https://huggingface.co/gyoom/UVR-MDX-CoreML). If the model is missing, Open Pod downloads about 32 MB from Hugging Face and checks the package against pinned hashes. Vocal removal may take longer on older iPhones. Only model files are requested from that host. Vocal separation runs on your iPhone. The Wi-Fi download preference applies to the model and song. The [model license](OpenPod/MDX-LICENSE.txt) ships in the app.
+### AI models
+
+Open **Settings → Karaoke → AI models** and download the models you need. The clock and microphone show missing models and a shortcut to these settings. Neither button starts a model download. Playing an existing backing track and following existing timestamps work without either model.
+
+- **Remove vocals** uses [UVR-MDX-Net Inst HQ 3](https://huggingface.co/gyoom/UVR-MDX-CoreML), about 33 MB. Older iPhones may take longer. The [license](OpenPod/MDX-LICENSE.txt) ships in the app.
+- **Timed lyrics** uses [wav2vec 2.0 Base 960h](https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml), about 189 MB. It requires iOS 18 and existing English lyrics. The [license](OpenPod/Wav2Vec2-LICENSE.txt) ships in the app.
+
+Downloads respect offline mode and the Wi-Fi preference. Hugging Face receives only model requests. Open Pod requests a specific revision and checks every file’s size and SHA-256 digest. If that revision returns HTTP 404 or 410, it checks the same file on the repository’s main branch against the same digest. If both locations fail or the contents change, retry later or check for an app update. Installed models remain usable offline on this device. Download the models separately on each phone.
+
+### Preparing audio
 
 On-device preparation supports songs up to ten minutes, with a second decoded sample limit for high-resolution files. Thermal pressure, limited storage or unsupported audio can prevent separation. The app keeps completed pairs in a purgeable cache per server account. Offline playback needs cached lyrics and both audio files. Keep originals on your server.
 
@@ -53,7 +62,7 @@ The phone compares pitch with a single estimated vocal melody in 100 ms interval
 
 ### On-device word timing
 
-On iOS 18 or later, choose a song up to ten minutes long with existing English lyrics. Tap its clock and confirm. If the vocals have not been separated, the confirmation covers both vocal removal and alignment. Keep Open Pod in the foreground. The first run downloads the [wav2vec 2.0 Base 960h Core ML model](https://huggingface.co/ssmall256/wav2vec2-base-960h-ctc-coreml) from Hugging Face, about 189 MB. Open Pod checks its files against pinned hashes. The [MIT license](OpenPod/Wav2Vec2-LICENSE.txt) ships in the app. No lyrics or song audio are sent to the model host.
+Choose a song up to ten minutes long with English lyrics. Tap the clock. Open Pod checks for a matching backing track and isolated vocals on the phone and in the selected folder when audio sync is enabled. If found, it uses the vocals and leaves the backing track alone. Otherwise, the clock explains why isolated vocals are needed. Download both models if prompted and confirm **Remove vocals and time lyrics**. Keep the app open during preparation. Cancelling before confirmation creates nothing.
 
 The phone matches the supplied words to the isolated voice, ignoring the old timestamps. It cannot supply missing lyrics. Overlapping voices, ad-libs, repeated lines or a different recording can produce errors. Weak matches are rejected. Use **Preview vocals** and the position slider to check several verses and choruses. Choose **Use these timings** to save or **Cancel** to keep the previous timing. The backing track created during preparation can still be reused.
 

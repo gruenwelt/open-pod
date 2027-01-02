@@ -805,6 +805,11 @@ private struct KaraokePreferences:View {
                     VocalRemovalNotice()
                 }
             }
+            Section {
+                NavigationLink { KaraokeModelSettings() } label: {
+                    Label("AI models", systemImage:"arrow.down.circle")
+                }.accessibilityIdentifier("KaraokeModels")
+            }
             if let server { KaraokeFolderLink(server:server) }
             Section {
                 Stepper(value:$textSize,in:20...48,step:2) {

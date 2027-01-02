@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "Требуется iOS 18 или новее.";
 "A backing track is already available." = "Фонограмма уже доступна.";
 "Choose a song up to ten minutes long." = "Выберите песню до десяти минут.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "Этот iPhone сопоставит имеющийся английский текст с вокалом. При первом запуске загрузится wav2vec 2.0 (189 МБ). Проверьте результат перед сохранением.";
-"This also creates a backing track and isolated vocals." = "Также будут созданы фонограмма и отдельная дорожка вокала.";
 "Remove vocals and time lyrics" = "Убрать вокал и разметить слова";
 "Accepted timings sync to your selected folder." = "Подтверждённая разметка синхронизируется с выбранной папкой.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "Сохранение на iPhone. Для синхронизации включите «Тексты и метки времени» в разделе «Настройки → Караоке → Папка и синхронизация».";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "Проверьте соединение и свободное место и повторите попытку.";
 "Preview vocals" = "Прослушать вокал";
 "Preview unavailable" = "Прослушивание недоступно";
+"AI models" = "Модели ИИ";
+"Download" = "Скачать";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Модели загружаются с Hugging Face. Во время обработки звук и текст остаются на iPhone.";
+"Offline mode is on." = "Включён автономный режим.";
+"Download failed. Check your connection or try again later." = "Не удалось скачать. Проверьте соединение или повторите попытку позже.";
+"Download the required models first in Settings → Karaoke → AI models." = "Сначала скачайте нужные модели в разделе Настройки → Караоке → Модели ИИ.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Синхронизируйте английский текст с готовой дорожкой вокала. Минусовка не изменится.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Для синхронизации нужен отдельный вокал. Создать минусовку и дорожку вокала, а затем синхронизировать английский текст?";

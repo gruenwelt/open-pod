@@ -300,6 +300,22 @@ final class StorageChecks:XCTestCase {
         XCTAssertEqual(local?.cueLine?.first?.start,3200)
     }
 
+    func testKaraokeRequiredModels() {
+        let song = Record(id:UUID().uuidString)
+        // The discovery badge can lag a Files sync or an eviction in either direction.
+        for badge in [true,false] {
+            let mic = KaraokeAction(song:song,timing:false,ready:badge,timed:false)
+            XCTAssertEqual(mic.requiredModels(hasPair:false),[.vocals])
+            XCTAssertEqual(mic.requiredModels(hasPair:true),[])
+            for timed in [true,false] {
+                let clock = KaraokeAction(song:song,timing:true,ready:badge,timed:timed)
+                XCTAssertEqual(clock.requiredModels(hasPair:true),[.timing])
+                XCTAssertEqual(clock.requiredModels(hasPair:false),[.vocals,.timing])
+            }
+        }
+        XCTAssertNotEqual(KaraokeModelAsset.vocals.root,KaraokeModelAsset.timing.root)
+    }
+
     func testLocalTimingModel() async throws {
         guard #available(iOS 18,*) else {throw XCTSkip("Requires iOS 18")}
         let dir=URL.documentsDirectory.appendingPathComponent("AlignmentFixture")

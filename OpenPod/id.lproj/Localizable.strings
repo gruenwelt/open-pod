@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "Memerlukan iOS 18 atau lebih baru.";
 "A backing track is already available." = "Musik pengiring sudah tersedia.";
 "Choose a song up to ten minutes long." = "Pilih lagu hingga sepuluh menit.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "iPhone ini mencocokkan lirik bahasa Inggris yang ada dengan vokal. Penggunaan pertama mengunduh wav2vec 2.0 (189 MB). Periksa sebelum menyimpan.";
-"This also creates a backing track and isolated vocals." = "Musik pengiring dan vokal terpisah juga akan dibuat.";
 "Remove vocals and time lyrics" = "Hapus vokal dan atur waktu lirik";
 "Accepted timings sync to your selected folder." = "Waktu yang disetujui disinkronkan ke folder pilihan.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "Disimpan di iPhone ini. Untuk sinkronisasi, aktifkan Lirik & penanda waktu di Pengaturan → Karaoke → Folder penyimpanan & sinkronisasi.";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "Periksa koneksi dan ruang kosong lalu coba lagi.";
 "Preview vocals" = "Dengarkan vokal";
 "Preview unavailable" = "Pratinjau tidak tersedia";
+"AI models" = "Model AI";
+"Download" = "Unduh";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Model diunduh dari Hugging Face. Audio dan lirik tetap di iPhone selama pemrosesan.";
+"Offline mode is on." = "Mode offline aktif.";
+"Download failed. Check your connection or try again later." = "Unduhan gagal. Periksa koneksi atau coba lagi nanti.";
+"Download the required models first in Settings → Karaoke → AI models." = "Unduh dahulu model yang diperlukan di Pengaturan → Karaoke → Model AI.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Selaraskan lirik bahasa Inggris dengan vokal yang ada. Trek pengiring tidak berubah.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Diperlukan vokal terpisah. Buat trek pengiring dan vokal terpisah, lalu selaraskan lirik bahasa Inggris?";

@@ -17,6 +17,7 @@ struct KaraokeRoom:View {
     var initial:Record?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
+    @ObservedObject private var downloads = KaraokeDownloads.shared
     @StateObject private var session = KaraokeSession()
     @State private var panel:KaraokePanel?
     @State private var action:KaraokeAction?
@@ -461,18 +462,26 @@ struct KaraokeRoom:View {
         VStack(spacing:compact ? 8 : 16) {
             switch session.preparation {
             case .ask:
-                Text("Remove vocals from this song?")
-                    .font(.headline).multilineTextAlignment(.center)
-                VocalRemovalNotice()
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
-                Button {
-                    session.answerRemoval(true)
-                } label: {
-                    Label("Remove vocals",systemImage:"mic.slash.fill")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(night)
-                }.buttonStyle(.borderedProminent).tint(availableGreen).controlSize(.large)
+                Group {
+                    if downloads.states[.vocals] == nil {
+                        ProgressView()
+                    } else if downloads.states[.vocals] != .ready {
+                        MissingKaraokeModel(assets:[.vocals])
+                    } else {
+                        Text("Remove vocals from this song?")
+                            .font(.headline).multilineTextAlignment(.center)
+                        VocalRemovalNotice()
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
+                        Button {
+                            session.answerRemoval(true)
+                        } label: {
+                            Label("Remove vocals",systemImage:"mic.slash.fill")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(night)
+                        }.buttonStyle(.borderedProminent).tint(availableGreen).controlSize(.large)
+                    }
+                }.task { await downloads.check(.vocals) }
             case .model: ProgressView("Preparing AI model")
             case .source: ProgressView("Loading song")
             case .rendering(let value):

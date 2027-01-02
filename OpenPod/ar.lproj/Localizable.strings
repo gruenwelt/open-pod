@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "يلزم iOS 18 أو أحدث.";
 "A backing track is already available." = "الموسيقى المصاحبة متوفرة بالفعل.";
 "Choose a song up to ten minutes long." = "اختر أغنية لا تتجاوز عشر دقائق.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "يطابق هذا الـ iPhone الكلمات الإنجليزية الموجودة مع الغناء. يتم تنزيل wav2vec 2.0 (189 م.ب.) عند أول استخدام. راجع النتيجة قبل الحفظ.";
-"This also creates a backing track and isolated vocals." = "سيتم أيضًا إنشاء مسارين منفصلين للموسيقى والغناء.";
 "Remove vocals and time lyrics" = "إزالة الغناء وتوقيت الكلمات";
 "Accepted timings sync to your selected folder." = "تتم مزامنة التوقيتات المقبولة مع المجلد المحدد.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "الحفظ على هذا الـ iPhone. للمزامنة فعّل الكلمات والتوقيتات في الإعدادات ← كاريوكي ← مجلد الحفظ والمزامنة.";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "تحقق من الاتصال والمساحة المتاحة وأعد المحاولة.";
 "Preview vocals" = "معاينة الغناء";
 "Preview unavailable" = "المعاينة غير متوفرة";
+"AI models" = "نماذج الذكاء الاصطناعي";
+"Download" = "تنزيل";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "تُنزّل النماذج من Hugging Face. يظل الصوت والكلمات على iPhone أثناء المعالجة.";
+"Offline mode is on." = "وضع عدم الاتصال مفعّل.";
+"Download failed. Check your connection or try again later." = "تعذّر التنزيل. تحقق من اتصالك أو أعد المحاولة لاحقًا.";
+"Download the required models first in Settings → Karaoke → AI models." = "نزّل النماذج المطلوبة أولاً من الإعدادات ← كاريوكي ← نماذج الذكاء الاصطناعي.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "زامن الكلمات الإنجليزية مع مسار الغناء الموجود. لن يتغير مسار الموسيقى.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "يتطلب توقيت الكلمات عزل الغناء. هل تريد إنشاء مسارين منفصلين للموسيقى والغناء ثم مزامنة الكلمات الإنجليزية؟";

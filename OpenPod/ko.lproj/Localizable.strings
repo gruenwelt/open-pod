@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "iOS 18 이상이 필요합니다.";
 "A backing track is already available." = "이미 반주가 있습니다.";
 "Choose a song up to ten minutes long." = "10분 이하의 곡을 선택하세요.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "이 iPhone에서 기존 영어 가사를 보컬에 맞춥니다. 처음 사용할 때 wav2vec 2.0(189MB)을 다운로드합니다. 저장 전에 결과를 확인하세요.";
-"This also creates a backing track and isolated vocals." = "반주와 분리된 보컬도 생성합니다.";
 "Remove vocals and time lyrics" = "보컬 제거 및 가사 동기화";
 "Accepted timings sync to your selected folder." = "승인한 타이밍이 선택한 폴더에 동기화됩니다.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "이 iPhone에 저장합니다. 동기화하려면 설정 → 노래방 → 저장 폴더 및 동기화에서 가사 및 타임스탬프를 켜세요.";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "연결 및 여유 공간을 확인하고 다시 시도하세요.";
 "Preview vocals" = "보컬 미리 듣기";
 "Preview unavailable" = "미리 듣기 불가";
+"AI models" = "AI 모델";
+"Download" = "다운로드";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "모델은 Hugging Face에서 다운로드합니다. 처리 중 오디오와 가사는 iPhone에 유지됩니다.";
+"Offline mode is on." = "오프라인 모드가 켜져 있습니다.";
+"Download failed. Check your connection or try again later." = "다운로드하지 못했습니다. 연결을 확인하거나 나중에 다시 시도하세요.";
+"Download the required models first in Settings → Karaoke → AI models." = "먼저 설정 → 노래방 → AI 모델에서 필요한 모델을 다운로드하세요.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "기존 보컬 트랙에 영어 가사를 맞춥니다. 반주 트랙은 그대로 유지됩니다.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "단어별 타이밍에는 분리된 보컬이 필요합니다. 반주와 보컬을 먼저 분리한 다음 영어 가사를 맞출까요?";

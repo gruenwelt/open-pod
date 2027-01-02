@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "Requiere iOS 18 o posterior.";
 "A backing track is already available." = "Ya hay una pista instrumental.";
 "Choose a song up to ten minutes long." = "Elige una canción de hasta diez minutos.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "Este iPhone sincroniza la letra existente en inglés con la voz. La primera vez descarga wav2vec 2.0 (189 MB). Revisa el resultado antes de guardar.";
-"This also creates a backing track and isolated vocals." = "También crea una pista instrumental y otra de voz.";
 "Remove vocals and time lyrics" = "Eliminar voz y sincronizar letra";
 "Accepted timings sync to your selected folder." = "Los tiempos aceptados se sincronizan con la carpeta elegida.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "Se guarda en el iPhone. Para sincronizar, activa Letras y marcas de tiempo en Ajustes → Karaoke → Carpeta y sincronización.";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "No se pudo terminar. Comprueba la conexión y el espacio disponible e inténtalo de nuevo.";
 "Preview vocals" = "Escuchar la voz";
 "Preview unavailable" = "Vista previa no disponible";
+"AI models" = "Modelos de IA";
+"Download" = "Descargar";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Los modelos se descargan de Hugging Face. El audio y la letra permanecen en tu iPhone durante el procesamiento.";
+"Offline mode is on." = "El modo sin conexión está activado.";
+"Download failed. Check your connection or try again later." = "Error de descarga. Comprueba tu conexión o inténtalo más tarde.";
+"Download the required models first in Settings → Karaoke → AI models." = "Primero descarga los modelos necesarios en Ajustes → Karaoke → Modelos de IA.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Usa la pista vocal existente para sincronizar la letra en inglés. La pista instrumental no cambiará.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Se necesita la voz aislada. ¿Crear las pistas instrumental y vocal y después sincronizar la letra en inglés?";

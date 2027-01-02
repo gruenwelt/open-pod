@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "Wortzeiten erfordern iOS 18 oder neuer.";
 "A backing track is already available." = "Eine Instrumentalspur ist bereits verfügbar.";
 "Choose a song up to ten minutes long." = "Wähle einen Titel mit maximal zehn Minuten Länge.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "Dieses iPhone passt vorhandene englische Songtexte an den Gesang an. Beim ersten Mal wird wav2vec 2.0 (189 MB) geladen. Prüfe das Ergebnis vor dem Speichern.";
-"This also creates a backing track and isolated vocals." = "Dabei werden auch eine Instrumentalspur und eine separate Gesangsspur erstellt.";
 "Remove vocals and time lyrics" = "Gesang entfernen und Wortzeiten erstellen";
 "Accepted timings sync to your selected folder." = "Bestätigte Wortzeiten werden mit dem ausgewählten Ordner synchronisiert.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "Lokal auf diesem iPhone. Aktiviere zum Synchronisieren „Songtexte & Zeitmarken“ unter Einstellungen → Karaoke → Speicherort & Sync.";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "Vorgang fehlgeschlagen. Prüfe Verbindung und Speicherplatz und versuche es erneut.";
 "Preview vocals" = "Gesang anhören";
 "Preview unavailable" = "Vorschau nicht verfügbar";
+"AI models" = "KI-Modelle";
+"Download" = "Laden";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Die Modelle werden von Hugging Face geladen. Audio und Text bleiben bei der Verarbeitung auf deinem iPhone.";
+"Offline mode is on." = "Der Offline-Modus ist aktiv.";
+"Download failed. Check your connection or try again later." = "Download fehlgeschlagen. Prüfe deine Verbindung oder versuche es später erneut.";
+"Download the required models first in Settings → Karaoke → AI models." = "Lade die benötigten Modelle zuerst unter Einstellungen → Karaoke → KI-Modelle.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Synchronisiere den englischen Text mit der vorhandenen Gesangsspur. Die Instrumentalspur bleibt unverändert.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Für die Wortzeiten ist eine separate Gesangsspur nötig. Zuerst Instrumental- und Gesangsspur erstellen und dann den englischen Text synchronisieren?";

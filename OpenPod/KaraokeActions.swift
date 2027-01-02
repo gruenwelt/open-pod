@@ -7,6 +7,14 @@ struct KaraokeAction: Identifiable {
   let timing: Bool
   let ready: Bool
   let timed: Bool
+
+  // The list badge may be stale. Use the actual pair found when the sheet opens.
+  func requiredModels(hasPair: Bool) -> [KaraokeModelAsset] {
+    var models: [KaraokeModelAsset] = []
+    if !hasPair { models.append(.vocals) }
+    if timing { models.append(.timing) }
+    return models
+  }
 }
 
 struct KaraokeActionView: View {
@@ -23,11 +31,16 @@ struct KaraokeActionView: View {
   @State private var finished: LocalizedStringKey?
   @State private var preview: KaraokeAlignment.Result?
   @State private var voice: URL?
+  @ObservedObject private var downloads = KaraokeDownloads.shared
+  @State private var hasPair: Bool?
+  private var missing: [KaraokeModelAsset] {
+    request.requiredModels(hasPair: hasPair == true).filter { downloads.states[$0] != .ready }
+  }
   @State private var saving = false
   private var song: Record { request.song }
   private var title: LocalizedStringKey {
     if request.timing { return request.timed ? "Redo word timing" : "Generate word timing" }
-    return request.ready ? "Backing track" : "Remove vocals"
+    return (hasPair ?? request.ready) ? "Backing track" : "Remove vocals"
   }
   private var canTime: Bool {
     if #available(iOS 18, *) { return true }
@@ -56,7 +69,9 @@ struct KaraokeActionView: View {
             Text("Connect your own server")
           } else if request.timing && !canTime {
             Text("Word timing requires iOS 18 or later.")
-          } else if !request.timing && request.ready {
+          } else if hasPair == nil {
+            ProgressView()
+          } else if !request.timing && hasPair == true {
             Text("A backing track is already available.")
             actionButton("Play") {
               dismiss()
@@ -66,17 +81,32 @@ struct KaraokeActionView: View {
             Text("Choose a song up to ten minutes long.")
           } else {
             if request.timing {
-              Text(
-                "Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving."
-              )
-              if !request.ready { Text("This also creates a backing track and isolated vocals.") }
-              syncNotice
-            } else {
-              Text("Remove vocals from this song?")
+              if hasPair == true {
+                Text(
+                  "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged."
+                )
+              } else {
+                Text(
+                  "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?"
+                )
+              }
             }
-            if !request.ready { VocalRemovalNotice().font(.footnote).foregroundStyle(.secondary) }
-            actionButton(request.timing && !request.ready ? "Remove vocals and time lyrics" : title)
-            { start() }
+            if !missing.isEmpty {
+              MissingKaraokeModel(assets: missing)
+              NavigationLink {
+                KaraokeModelSettings()
+              } label: {
+                Label("AI models", systemImage: "arrow.down.circle")
+              }.buttonStyle(.bordered)
+            } else {
+              if request.timing { syncNotice } else { Text("Remove vocals from this song?") }
+              if hasPair == false {
+                VocalRemovalNotice().font(.footnote).foregroundStyle(.secondary)
+              }
+              actionButton(
+                request.timing && hasPair == false ? "Remove vocals and time lyrics" : title
+              ) { start(createPair: hasPair == false) }
+            }
           }
         }.multilineTextAlignment(.center).padding(24)
       }
@@ -89,6 +119,12 @@ struct KaraokeActionView: View {
           }.disabled(saving).accessibilityIdentifier("CloseKaraokeAction")
         }
       }
+    }
+    .task {
+      guard !server.isDemo, !request.timing || canTime else { return }
+      let found = await existingPair() != nil
+      for asset in request.requiredModels(hasPair: found) { await downloads.check(asset) }
+      if !Task.isCancelled { hasPair = found }
     }
     .interactiveDismissDisabled(task != nil)
     .onDisappear { task?.cancel() }
@@ -132,26 +168,33 @@ struct KaraokeActionView: View {
       } catch { finished = "Couldn’t save word timing." }
     }
   }
-  private func start() {
+  private func existingPair() async -> (KaraokeFiles.Pack, URL)? {
+    if let hit = KaraokeAI.cached(song, server: server) { return hit }
+    return await KaraokeFolder.shared.restore(song, server: server)
+  }
+  private func start(createPair: Bool) {
     task = Task {
       defer { task = nil }
       do {
         var lyrics: Reply.Lyrics?
+        var timingModel: URL?
         if request.timing {
           guard #available(iOS 18, *) else { return }
           let raw = await KaraokeFiles.lyrics(song, server: server)
           let saved = await KaraokeFolder.shared.opened(song, server: server)
           guard let text = raw ?? saved else { throw KaraokeAlignment.Failure.unsupported }
           try KaraokeTiming.validate(text)
+          timingModel = try await KaraokeModelAsset.timing.local()
           lyrics = text
         }
         try Task.checkCancellation()
-        var pair = KaraokeAI.cached(song, server: server)
-        if pair == nil { pair = await KaraokeFolder.shared.restore(song, server: server) }
+        var pair = await existingPair()
         if pair == nil {
           // A missing shared file never implies consent to separate audio.
-          guard !request.ready else {
-            finished = "Check folder access and retry. Local copies are still available."
+          guard createPair else {
+            // The cache disappeared after the user chose timing only. Ask again.
+            await downloads.check(.vocals)
+            hasPair = false
             return
           }
           pair = try await KaraokeAI.prepare(song, server: server) { step in
@@ -169,7 +212,7 @@ struct KaraokeActionView: View {
           await KaraokeFolder.shared.saveAudio(song, server: server)
         }
         try Task.checkCancellation()
-        guard let lyrics, let pair, #available(iOS 18, *) else {
+        guard let lyrics, let model = timingModel, let pair, #available(iOS 18, *) else {
           if KaraokeFolder.options(server)?.audio == true
             && UserDefaults.standard.bool(forKey: KaraokeFolder.failureKey(server))
           {
@@ -180,8 +223,6 @@ struct KaraokeActionView: View {
           return
         }
         progress = nil
-        status = "Preparing timing model"
-        let model = try await KaraokeTiming.model()
         try Task.checkCancellation()
         let url = pair.1.appendingPathComponent("voice.m4a")
         status = "Matching words to vocals"
@@ -196,6 +237,8 @@ struct KaraokeActionView: View {
           finished = "Cancelled"
         } else {
           switch error {
+          case let asset as KaraokeModelAsset:
+            await downloads.check(asset)
           case KaraokeAlignment.Failure.unsupported:
             finished = "This preview needs existing English lyrics."
           case KaraokeAlignment.Failure.uncertain:

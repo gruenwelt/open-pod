@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "Cần iOS 18 trở lên.";
 "A backing track is already available." = "Đã có nhạc đệm.";
 "Choose a song up to ten minutes long." = "Chọn bài dài tối đa mười phút.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "iPhone sẽ khớp lời tiếng Anh có sẵn với giọng hát. Lần đầu sẽ tải wav2vec 2.0 (189 MB). Hãy kiểm tra trước khi lưu.";
-"This also creates a backing track and isolated vocals." = "Thao tác này cũng tạo nhạc đệm và giọng hát riêng.";
 "Remove vocals and time lyrics" = "Tách giọng và đồng bộ lời";
 "Accepted timings sync to your selected folder." = "Thời gian được duyệt sẽ đồng bộ với thư mục đã chọn.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "Lưu trên iPhone. Để đồng bộ, bật Lời bài hát và mốc thời gian trong Cài đặt → Karaoke → Thư mục lưu và đồng bộ.";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "Kiểm tra kết nối và dung lượng trống rồi thử lại.";
 "Preview vocals" = "Nghe thử giọng hát";
 "Preview unavailable" = "Không thể nghe thử";
+"AI models" = "Mô hình AI";
+"Download" = "Tải về";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Mô hình được tải từ Hugging Face. Âm thanh và lời bài hát vẫn ở trên iPhone khi xử lý.";
+"Offline mode is on." = "Chế độ ngoại tuyến đang bật.";
+"Download failed. Check your connection or try again later." = "Tải về thất bại. Kiểm tra kết nối hoặc thử lại sau.";
+"Download the required models first in Settings → Karaoke → AI models." = "Trước tiên, hãy tải các mô hình cần thiết trong Cài đặt → Karaoke → Mô hình AI.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Đồng bộ lời tiếng Anh với giọng hát đã tách. Nhạc đệm sẽ không thay đổi.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Cần tách giọng hát để đồng bộ từng từ. Tạo nhạc đệm và giọng hát riêng rồi đồng bộ lời tiếng Anh?";

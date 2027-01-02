@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "iOS 18 以降が必要です。";
 "A backing track is already available." = "伴奏はすでにあります。";
 "Choose a song up to ten minutes long." = "10 分以内の曲を選んでください。";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "この iPhone で既存の英語歌詞を歌声に合わせます。初回は wav2vec 2.0（189 MB）をダウンロードします。保存前に結果を確認してください。";
-"This also creates a backing track and isolated vocals." = "伴奏と分離した歌声も作成します。";
 "Remove vocals and time lyrics" = "ボーカルを除去して歌詞を同期";
 "Accepted timings sync to your selected folder." = "承認したタイミングは選択したフォルダに同期されます。";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "この iPhone に保存します。同期するには「設定」→「カラオケ」→「保存先と同期」で歌詞とタイムスタンプを有効にしてください。";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "接続と空き容量を確認して再試行してください。";
 "Preview vocals" = "歌声を試聴";
 "Preview unavailable" = "試聴できません";
+"AI models" = "AIモデル";
+"Download" = "ダウンロード";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "モデルはHugging Faceからダウンロードします。音声と歌詞はiPhone内で処理されます。";
+"Offline mode is on." = "オフラインモードがオンです。";
+"Download failed. Check your connection or try again later." = "ダウンロードできませんでした。接続を確認するか、後でもう一度お試しください。";
+"Download the required models first in Settings → Karaoke → AI models." = "先に「設定」→「カラオケ」→「AIモデル」で必要なモデルをダウンロードしてください。";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "分離済みのボーカルに英語の歌詞を合わせます。伴奏は変更しません。";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "単語の同期には分離したボーカルが必要です。伴奏とボーカルを作成してから英語の歌詞を同期しますか？";

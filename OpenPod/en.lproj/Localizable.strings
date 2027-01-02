@@ -424,8 +424,6 @@
 "Word timing requires iOS 18 or later." = "Word timing requires iOS 18 or later.";
 "A backing track is already available." = "A backing track is already available.";
 "Choose a song up to ten minutes long." = "Choose a song up to ten minutes long.";
-"Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving." = "Align existing English lyrics to the vocals on this iPhone. The first use downloads wav2vec 2.0 (189 MB). Review the result before saving.";
-"This also creates a backing track and isolated vocals." = "This also creates a backing track and isolated vocals.";
 "Remove vocals and time lyrics" = "Remove vocals and time lyrics";
 "Accepted timings sync to your selected folder." = "Accepted timings sync to your selected folder.";
 "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync." = "Saved on this iPhone. To sync, enable Lyrics & timestamps in Settings → Karaoke → Save folder & sync.";
@@ -444,3 +442,11 @@
 "Couldn’t finish processing. Check your connection and free space, then try again." = "Couldn’t finish processing. Check your connection and free space, then try again.";
 "Preview vocals" = "Preview vocals";
 "Preview unavailable" = "Preview unavailable";
+"AI models" = "AI models";
+"Download" = "Download";
+"Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing." = "Models download from Hugging Face. Audio and lyrics stay on your iPhone during processing.";
+"Offline mode is on." = "Offline mode is on.";
+"Download failed. Check your connection or try again later." = "Download failed. Check your connection or try again later.";
+"Download the required models first in Settings → Karaoke → AI models." = "Download the required models first in Settings → Karaoke → AI models.";
+"Use the existing vocal track to time the English lyrics. The backing track will stay unchanged." = "Use the existing vocal track to time the English lyrics. The backing track will stay unchanged.";
+"Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?" = "Word timing needs isolated vocals. Create a backing track and isolated vocals first, then time the English lyrics?";

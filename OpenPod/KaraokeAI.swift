@@ -6,55 +6,11 @@ enum KaraokePreparation: Equatable {
     case ask, model, source, rendering(Double)
 }
 
-// The model and the user's audio are fetched in separate sessions. No library
-// information is sent to the model host. Pin the revision AND each package file.
 enum KaraokeModel {
-    static let package = URL.applicationSupportDirectory.appendingPathComponent("OpenPodMDX-v1.mlpackage")
-    private static let revision = "aa27ab16896fdb298cdb73cceb76c950e7580c00"
-    private static let files = [
-        ("Manifest.json",617,"6d4940ef8e0f2f1de2bc83ff675548206af160c66ee44f25fcdda19dcd000d38"),
-        ("Data/com.apple.CoreML/model.mlmodel",115669,"fe4055846ccddb4a04765feb20ec7fe6530624383323782a91d125f760f05ac4"),
-        ("Data/com.apple.CoreML/weights/weight.bin",33377792,"0a687c627a66e8dc3dc6947e31d35526164f234757208624506ff2aaf47bd1a5")
-    ]
-    private static func valid(_ root:URL) -> Bool {
-        files.allSatisfy { name,size,digest in
-            let url = root.appendingPathComponent(name)
-            guard (try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize) == size,
-                  let data = try? Data(contentsOf:url,options:.mappedIfSafe) else { return false }
-            return SHA256.hash(data:data).map{String(format:"%02x",$0)}.joined() == digest
-        }
-    }
-
-    static func compiled(offline:Bool) async throws -> URL {
+    static var package:URL { KaraokeModelAsset.vocals.root }
+    static func compiled() async throws -> URL {
+        let root = try await KaraokeModelAsset.vocals.local()
         let fm = FileManager.default
-        var root = package
-        if !valid(root) {
-            guard !offline else { throw ConnectionIssue("Offline mode is on.") }
-            let staging = root.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
-            defer { try? fm.removeItem(at:staging) }
-            let session = URLSession(configuration:.ephemeral)
-            defer { session.invalidateAndCancel() }
-            for (name,size,_) in files {
-                try Task.checkCancellation()
-                let prefix = "https://huggingface.co/gyoom/UVR-MDX-CoreML/resolve/\(revision)/UVR-MDX-NET-Inst_HQ_3.mlpackage/"
-                var request = URLRequest(url:URL(string:prefix+name)!)
-                request.allowsCellularAccess = Options.number("wifiOnly",1) == 0
-                let (url,response) = try await session.download(for:request)
-                defer { try? fm.removeItem(at:url) }
-                guard (response as? HTTPURLResponse)?.statusCode == 200,
-                      try url.resourceValues(forKeys:[.fileSizeKey]).fileSize == size else { throw URLError(.badServerResponse) }
-                let target = staging.appendingPathComponent(name)
-                try fm.createDirectory(at:target.deletingLastPathComponent(),withIntermediateDirectories:true)
-                try fm.moveItem(at:url,to:target)
-            }
-            try Task.checkCancellation()
-            guard valid(staging) else { throw URLError(.cannotDecodeContentData) }
-            if fm.fileExists(atPath:root.path) { try fm.removeItem(at:root) }
-            try fm.moveItem(at:staging,to:root)
-        }
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try root.setResourceValues(values)
         let cache = URL.cachesDirectory.appendingPathComponent("OpenPodMDX-v1.mlmodelc")
         if fm.fileExists(atPath:cache.appendingPathComponent("coremldata.bin").path) { return cache }
         let result = try await MLModel.compileModel(at:root)
@@ -102,7 +58,7 @@ enum KaraokeAI {
         return folders.compactMap { entry($0)?.record }
     }
 
-    @MainActor private static func source(_ song:Record,_ server:Server,work:URL,offline:Bool) async throws -> URL {
+    @MainActor static func source(_ song:Record,_ server:Server,work:URL,offline:Bool) async throws -> URL {
         let media = Media.shared
         if media.saved(server,song) { return media.file(server,song,false) }
         if media.isKept(server,song) { return media.kept(server,song) }
@@ -138,7 +94,7 @@ enum KaraokeAI {
         defer { try? fm.removeItem(at:work) }
         let offline = Options.enabled("localPlayback")
         progress(.model)
-        let model = try await KaraokeModel.compiled(offline:offline)
+        let model = try await KaraokeModel.compiled()
         try Task.checkCancellation()
         progress(.source)
         let input = try await source(song,server,work:work,offline:offline)
