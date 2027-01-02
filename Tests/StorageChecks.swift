@@ -231,6 +231,105 @@ final class StorageChecks:XCTestCase {
         XCTAssertNil(KaraokeAI.cached(song,server:server))
     }
 
+    @MainActor func testKaraokeFolderSync() async throws {
+        let fm = FileManager.default
+        let server = try Server("https://karaoke.invalid",UUID().uuidString,"fixture")
+        let other = try Server(server.address,UUID().uuidString,"fixture")
+        let service = KaraokeFolder.shared
+        let folder = URL.documentsDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at:folder,withIntermediateDirectories:true)
+        let track = Record(id:UUID().uuidString,title:"A / test",artist:"../artist",album:"../Album : Name",duration:2,albumId:"first",size:123)
+        let stage = KaraokeAI.root(server).appendingPathComponent(".partial")
+        let info = KaraokeFiles.Pack(id:KaraokeAI.key(track),duration:2,pitch:Array(repeating:0,count:20),sourceBytes:123)
+        try fm.createDirectory(at:stage,withIntermediateDirectories:true)
+        let lyric = KaraokeFiles.lyricURL(track,server)
+        defer {
+            KaraokeFolder.set(nil,for:server)
+            KaraokeFolder.set(nil,for:other)
+            try? fm.removeItem(at:folder)
+            try? fm.removeItem(at:lyric.deletingLastPathComponent())
+        }
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate:44100,channels:2))
+        let silence = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat:format,frameCapacity:88200))
+        silence.frameLength=88200
+        for c in 0...1 { silence.floatChannelData![c].update(repeating:0,count:88200) }
+        for stem in ["music","voice"] {
+            let file = try AVAudioFile(forWriting:stage.appendingPathComponent(stem+".m4a"),settings:[
+                AVFormatIDKey:kAudioFormatMPEG4AAC,AVSampleRateKey:44100,AVNumberOfChannelsKey:2,AVEncoderBitRateKey:192000])
+            try file.write(from:silence)
+        }
+        let (_,local) = try KaraokeAI.install(track,server:server,pack:info,stems:stage)
+        try JSONEncoder().encode(KaraokeFiles.demo).write(to:lyric)
+        KaraokeFolder.storeAdjustment(300,track,server)
+        let album = KaraokeFolder.albumName(track,server)
+        XCTAssertFalse(album.contains("/"))
+        XCTAssertFalse(album.contains(":"))
+        XCTAssertTrue(album.contains("Album"))
+        let root = folder.appendingPathComponent(album)
+        let second = Record(id:"second",title:track.title,artist:"Guest",album:track.album,albumId:track.albumId)
+        XCTAssertEqual(album,KaraokeFolder.albumName(second,server))
+        XCTAssertNotEqual(KaraokeFolder.itemName(track),KaraokeFolder.itemName(second))
+        var different = second
+        different.albumId = "second"
+        XCTAssertNotEqual(album,KaraokeFolder.albumName(different,server))
+        different.album = nil
+        XCTAssertTrue(KaraokeFolder.albumName(different,server).hasPrefix("Unknown Album"))
+        XCTAssertFalse(KaraokeFolder.itemName(track).contains("/"))
+        let dir = root.appendingPathComponent(KaraokeFolder.itemName(track))
+        await service.saveAudio(track,server:server)
+        XCTAssertFalse(fm.fileExists(atPath:root.path))
+        var config = try await service.connect(folder,server:server)
+        XCTAssertTrue(config.audio && !config.lyrics && !config.timing)
+        try await service.sync(server)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath:folder.path),[album])
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath:root.path),[KaraokeFolder.itemName(track)])
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath:dir.path),["Audio"])
+        let visible = await service.available([track],server:server)
+        XCTAssertTrue(visible.contains(track.id))
+        _ = try await service.connect(folder,server:other)
+        let invisible = await service.available([track],server:other)
+        XCTAssertTrue(invisible.isEmpty)
+        config.audio=false
+        config.timing=true
+        KaraokeFolder.set(config,for:server)
+        try await service.sync(server)
+        XCTAssertTrue(fm.fileExists(atPath:dir.appendingPathComponent("Timing.json").path))
+        XCTAssertFalse(fm.fileExists(atPath:dir.appendingPathComponent("Lyrics.json").path))
+        let disabled = await service.restore(track,server:server)
+        XCTAssertNil(disabled)
+        config.lyrics=true
+        config.audio=true
+        KaraokeFolder.set(config,for:server)
+        try await service.sync(server)
+        try fm.removeItem(at:local)
+        try fm.removeItem(at:lyric)
+        let restored = await service.restore(track,server:server)
+        if let (_,cache) = restored {
+            let (item,_) = try await KaraokeFiles.composition(cache)
+            let tracks = try await item.asset.loadTracks(withMediaType:.audio)
+            XCTAssertEqual(tracks.count,2)
+        }
+        XCTAssertEqual(restored?.0.id,info.id)
+        let statuses = await service.lyricStatuses([track],server:server)
+        XCTAssertEqual(statuses[track.id],.timed)
+        let words = await service.opened(track,server:server)
+        XCTAssertEqual(KaraokeFiles.Availability(words),.timed)
+        XCTAssertEqual(KaraokeFolder.adjustment(track,server),300)
+        let moved = folder.appendingPathComponent("temporarily-missing")
+        try fm.moveItem(at:root,to:moved)
+        let absent = await service.restore(track,server:server)
+        XCTAssertNil(absent)
+        XCTAssertNotNil(KaraokeAI.cached(track,server:server))
+        try fm.moveItem(at:moved,to:root)
+        try fm.removeItem(at:local)
+        try fm.removeItem(at:dir.appendingPathComponent("Audio/Vocals.m4a"))
+        let invalid = await service.restore(track,server:server)
+        XCTAssertNil(invalid)
+        XCTAssertNil(KaraokeAI.cached(track,server:server))
+        KaraokeFolder.set(nil,for:server)
+        XCTAssertTrue(fm.fileExists(atPath:dir.appendingPathComponent("Lyrics.json").path))
+    }
+
     @MainActor func testKaraokeDeviceSeparation() async throws {
         let inputs = URL.documentsDirectory.appendingPathComponent("MDXFixture")
         let fm = FileManager.default
@@ -300,79 +399,6 @@ final class StorageChecks:XCTestCase {
             try fm.removeItem(at:dir.appendingPathComponent("voice.m4a"))
             XCTAssertNil(KaraokeAI.cached(song,server:server))
         }
-    }
-
-    @MainActor func testKaraokePreparedLibrary() async throws {
-        let folder = URL.documentsDirectory.appendingPathComponent("PreparedLibraryFixture")
-        let fixture = folder.appendingPathComponent("tracks.json")
-        try XCTSkipUnless(FileManager.default.fileExists(atPath:fixture.path),"Supply the private library fixture first")
-        let songs = try JSONDecoder().decode([Record].self,from:Data(contentsOf:fixture))
-        XCTAssertFalse(songs.isEmpty)
-        let server = try Server("https://karaoke.invalid","prepared-library","fixture")
-        defer { UserDefaults.standard.removeObject(forKey:KaraokeFiles.folderKey(server)) }
-        try KaraokeFiles.link(folder,server:server)
-        let ready = try await KaraokeFiles.preparedIDs(songs,server:server)
-        XCTAssertEqual(ready,Set(songs.map(\.id)))
-        var wrong = songs[0]
-        wrong.duration = (wrong.duration ?? 0) + 60
-        let rejected = try await KaraokeFiles.preparedIDs([wrong],server:server)
-        XCTAssertTrue(rejected.isEmpty)
-        var identifiers = Set<String>()
-        for (index,song) in songs.enumerated() {
-            let found = try await KaraokeFiles.prepared(song,server:server)
-            let (pack,cache) = try XCTUnwrap(found,"Missing pack at index \(index)")
-            defer { try? FileManager.default.removeItem(at:cache) }
-            XCTAssertTrue(identifiers.insert(pack.id).inserted)
-            let (item,_) = try await KaraokeFiles.composition(cache)
-            let tracks = try await item.asset.loadTracks(withMediaType:.audio)
-            XCTAssertEqual(tracks.count,2)
-            for track in tracks {
-                let range = try await track.load(.timeRange)
-                XCTAssertEqual(range.duration.seconds,pack.duration,accuracy:0.1)
-            }
-        }
-    }
-
-    @MainActor func testKaraokeCompanion() async throws {
-        // Optional end-to-end fixture from the documented demo preparation command.
-        let folder = URL.documentsDirectory.appendingPathComponent("CompanionFixture")
-        try XCTSkipUnless(FileManager.default.fileExists(atPath:folder.path),"Prepare the demo fixture first")
-        let server = try Server("https://karaoke.invalid","fixture","fixture")
-        defer { UserDefaults.standard.removeObject(forKey:KaraokeFiles.folderKey(server)) }
-        try KaraokeFiles.link(folder,server:server)
-        var song = DemoLibrary.tracks[0]
-        song.path = "virtual/track.mp3"
-        song.size = Int64(try DemoLibrary.audio(song.id).resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0)
-        let found = try await KaraokeFiles.prepared(song,server:server)
-        let (pack,cache) = try XCTUnwrap(found)
-        XCTAssertEqual(pack.pitch.count,240)
-        let (item,_) = try await KaraokeFiles.composition(cache)
-        let tracks = try await item.asset.loadTracks(withMediaType:.audio)
-        XCTAssertEqual(tracks.count,2)
-        let player = Player()
-        let session = KaraokeSession()
-        defer { session.close() }
-        session.select(song,on:server,player:player)
-        for _ in 0..<60 {
-            try await Task.sleep(for:.milliseconds(100))
-            session.tick()
-            if session.seconds > 0.1 { break }
-        }
-        XCTAssertTrue(session.hasStems)
-        XCTAssertGreaterThan(session.seconds,0.1)
-        XCTAssertEqual(session.reduction,1)
-        XCTAssertEqual(session.audio.currentItem?.audioMix?.inputParameters.count,2)
-        session.reduction = 0.4
-        let mix = try XCTUnwrap(session.audio.currentItem?.audioMix?.inputParameters.first { $0.audioTapProcessor == nil })
-        XCTAssertNotNil(session.audio.currentItem?.audioMix?.inputParameters.first { $0.audioTapProcessor != nil })
-        var volume:Float = 0
-        XCTAssertTrue(mix.getVolumeRamp(for:.zero,startVolume:&volume,endVolume:nil,timeRange:nil))
-        XCTAssertEqual(volume,0.6,accuracy:0.01)
-        song.duration = 300
-        do {
-            _ = try await KaraokeFiles.prepared(song,server:server)
-            XCTFail("Should reject a version mismatch")
-        } catch is ConnectionIssue {}
     }
 
     @MainActor func testVirtualServer() async throws {

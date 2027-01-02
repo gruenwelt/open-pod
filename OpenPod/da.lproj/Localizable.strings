@@ -376,7 +376,6 @@
 "Clear loop" = "Ryd løkke";
 "Vocal reduction" = "Dæmp vokal";
 "Center reduction" = "Dæmp midten";
-"Choose prepared folder" = "Vælg klargjort mappe";
 "Disconnect folder" = "Afbryd mappe";
 "Sound" = "Lyd";
 "Hear my voice" = "Hør min stemme";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Eksisterende backingtracks afspilles straks. Der oprettes kun nye på enheden, når du vælger Fjern vokal.";
 "Recommended Navidrome plugin" = "Anbefalet Navidrome-plugin";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Installer nd-lyrics på serveren, og vælg “Best sync level” for at prioritere timing pr. ord. Udbydere kan modtage sangoplysninger. Tryk på nd-lyrics for at se vejledningen.";
+"Save folder & sync" = "Mappe og synkronisering";
+"On this iPhone" = "På denne iPhone";
+"Choose save folder" = "Vælg mappe";
+"What to sync" = "Synkroniser";
+"Backing tracks & vocals" = "Backingtracks og vokal";
+"Lyrics & timestamps" = "Sangtekster og tidskoder";
+"Timing adjustments" = "Tidsjusteringer";
+"Sync now" = "Synkroniser nu";
+"Folder updated" = "Mappe opdateret";
+"Check folder access and retry. Local copies are still available." = "Kontrollér adgang og prøv igen. Lokale kopier er tilgængelige.";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "Filerne er lokale, indtil du vælger en mappe. Vælg samme mappe i iCloud Drive eller på netværket på begge telefoner uden for musikbiblioteket.";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "Lyd omfatter tonehøjdevejledning. Tekster gemmes for sange åbnet i Karaoke. Tidsjusteringer ændrer ikke Navidrome.";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "Synkronisering omfatter lokale karaokefiler. Andre enheder henter sange ved afspilning. Filerne bevares ved afbrydelse.";
+"Album and song folders are created automatically." = "Mapper til album og sange oprettes automatisk.";

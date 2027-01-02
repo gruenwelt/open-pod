@@ -376,7 +376,6 @@
 "Clear loop" = "반복 해제";
 "Vocal reduction" = "보컬 줄이기";
 "Center reduction" = "중앙음 줄이기";
-"Choose prepared folder" = "준비된 폴더 선택";
 "Disconnect folder" = "폴더 연결 해제";
 "Sound" = "사운드";
 "Hear my voice" = "내 목소리 듣기";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "기존 반주는 바로 재생됩니다. 보컬 제거를 선택할 때만 이 기기에서 새 반주를 만듭니다.";
 "Recommended Navidrome plugin" = "추천 Navidrome 플러그인";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "서버에 nd-lyrics를 설치하고 “Best sync level”을 선택하면 단어별 동기화가 우선됩니다. 제공업체에 곡 정보가 전송될 수 있습니다. 설정 방법은 nd-lyrics를 탭하세요.";
+"Save folder & sync" = "저장 폴더 및 동기화";
+"On this iPhone" = "나의 iPhone";
+"Choose save folder" = "저장 폴더 선택";
+"What to sync" = "동기화 항목";
+"Backing tracks & vocals" = "반주 및 보컬";
+"Lyrics & timestamps" = "가사 및 시간 정보";
+"Timing adjustments" = "타이밍 조정";
+"Sync now" = "지금 동기화";
+"Folder updated" = "폴더 업데이트 완료";
+"Check folder access and retry. Local copies are still available." = "폴더 접근 권한을 확인하고 다시 시도하세요. 로컬 복사본은 유지됩니다.";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "폴더를 선택할 때까지 기기에만 저장됩니다. 두 기기에서 음악 보관함 외부의 동일한 iCloud Drive 또는 네트워크 폴더를 선택하세요.";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "오디오에는 음정 가이드가 포함됩니다. 노래방에서 연 곡의 가사를 저장합니다. 타이밍 조정은 Navidrome에 영향을 주지 않습니다.";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "기존 노래방 파일도 동기화합니다. 다른 기기는 재생 시 곡을 불러옵니다. 연결 해제 후에도 파일은 유지됩니다.";
+"Album and song folders are created automatically." = "앨범 및 노래 폴더가 자동으로 생성됩니다.";

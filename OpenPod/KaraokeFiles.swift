@@ -23,63 +23,9 @@ enum KaraokeFiles {
     private static func validID(_ id:String) -> Bool {
         id.utf8.count == 64 && id.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
-    static func lookup(_ song:Record) -> String? {
-        guard let size = song.size, size > 0 else { return nil }
-        return digest(String(size)+"/"+song.label.trimmingCharacters(in:.whitespacesAndNewlines).lowercased())
-    }
+
     private static func digest(_ text:String) -> String {
         SHA256.hash(data:Data(text.precomposedStringWithCanonicalMapping.utf8)).map { String(format:"%02x",$0) }.joined()
-    }
-    static func folderKey(_ s:Server) -> String { "karaoke.folder."+s.scope }
-    static func link(_ url:URL,server:Server) throws {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let bookmark = try url.bookmarkData(options:.minimalBookmark,includingResourceValuesForKeys:nil,relativeTo:nil)
-        UserDefaults.standard.set(bookmark,forKey:folderKey(server))
-    }
-    static func prepared(_ song:Record, server:Server) async throws -> (Pack,URL)? {
-        let locator = server.isDemo ? "demo-\(song.id).mp3" : song.path
-        guard locator?.isEmpty == false || lookup(song) != nil,
-              let data = UserDefaults.standard.data(forKey:folderKey(server)) else { return nil }
-        let scope = server.scope
-        return try await Task.detached(priority:.userInitiated) {
-            var stale = false
-            let folder = try URL(resolvingBookmarkData:data,options:[],relativeTo:nil,bookmarkDataIsStale:&stale)
-            let access = folder.startAccessingSecurityScopedResource()
-            defer { if access { folder.stopAccessingSecurityScopedResource() } }
-            let relative = (locator ?? "").trimmingCharacters(in:CharacterSet(charactersIn:"/"))
-            var file = folder.appendingPathComponent(digest(relative)+".json")
-            if !FileManager.default.fileExists(atPath:file.path), let key = lookup(song), song.duration != nil {
-                let catalog = folder.appendingPathComponent("catalog.json")
-                guard FileManager.default.fileExists(atPath:catalog.path),
-                      (try catalog.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0) <= 32_000_000,
-                      let name = try JSONDecoder().decode([String:String].self,from:Data(contentsOf:catalog))[key],
-                      validID(name) else { return nil }
-                file = folder.appendingPathComponent(name+".json")
-            }
-            guard FileManager.default.fileExists(atPath:file.path) else { return nil }
-            let attributes = try file.resourceValues(forKeys:[.fileSizeKey])
-            guard (attributes.fileSize ?? 0) <= 8_000_000 else { throw ConnectionIssue("Invalid karaoke pack") }
-            let pack = try JSONDecoder().decode(Pack.self,from:Data(contentsOf:file))
-            guard pack.matches(song) else { throw ConnectionIssue("Karaoke version mismatch") }
-            let directory = URL.cachesDirectory.appendingPathComponent("Karaoke/"+scope+"/"+pack.id)
-            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
-            for suffix in ["music","voice"] {
-                let name = pack.id+"-"+suffix+".m4a"
-                let target = directory.appendingPathComponent(suffix+".m4a")
-                if !FileManager.default.fileExists(atPath:target.path) {
-                    let source = folder.appendingPathComponent(name)
-                    guard try source.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile == true,
-                          try source.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink != true
-                    else { throw ConnectionIssue("Invalid karaoke pack") }
-                    let temp = directory.appendingPathComponent(UUID().uuidString)
-                    defer { try? FileManager.default.removeItem(at:temp) }
-                    try FileManager.default.copyItem(at:source,to:temp)
-                    try FileManager.default.moveItem(at:temp,to:target)
-                }
-            }
-            return (pack,directory)
-        }.value
     }
 
     @MainActor static func composition(_ directory:URL) async throws -> (AVPlayerItem,AVCompositionTrack) {
@@ -147,7 +93,7 @@ extension KaraokeFiles {
         }
     }
 
-    private static func lyricURL(_ song:Record,_ server:Server) -> URL {
+    static func lyricURL(_ song:Record,_ server:Server) -> URL {
         URL.cachesDirectory.appendingPathComponent("Karaoke/"+server.scope+"/"+digest(song.id)+".json")
     }
 
@@ -203,44 +149,5 @@ extension KaraokeFiles {
             try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
             try data.write(to:url,options:.atomic)
         } catch { /* Playback is independent of available cache space. */ }
-    }
-
-    // Read the folder listing and metadata once. Browsing never copies either audio track.
-    static func preparedIDs(_ songs:[Record],server:Server) async throws -> Set<String> {
-        guard let bookmark = UserDefaults.standard.data(forKey:folderKey(server)) else { return [] }
-        var stale = false
-        let folder = try URL(resolvingBookmarkData:bookmark,options:[],relativeTo:nil,bookmarkDataIsStale:&stale)
-        let access = folder.startAccessingSecurityScopedResource()
-        defer { if access { folder.stopAccessingSecurityScopedResource() } }
-        let names = Set(try FileManager.default.contentsOfDirectory(atPath:folder.path))
-        let index = folder.appendingPathComponent("catalog.json")
-        var catalog:[String:String] = [:]
-        if names.contains("catalog.json"), safeFile(index,maximum:32_000_000),
-           let data = try? Data(contentsOf:index), let decoded = try? JSONDecoder().decode([String:String].self,from:data) {
-            catalog = decoded
-        }
-        var results = Set<String>()
-        for song in songs {
-            try Task.checkCancellation()
-            let path = server.isDemo ? "demo-\(song.id).mp3" : song.path ?? ""
-            let direct = digest(path.trimmingCharacters(in:CharacterSet(charactersIn:"/")))
-            let match = names.contains(direct+".json") && !path.isEmpty ? direct :
-                (song.duration != nil ? lookup(song).flatMap { catalog[$0] } : nil)
-            guard let match, validID(match), names.contains(match+".json") else { continue }
-            let url = folder.appendingPathComponent(match+".json")
-            guard safeFile(url,maximum:8_000_000), let data = try? Data(contentsOf:url),
-                  let pack = try? JSONDecoder().decode(Pack.self,from:data), pack.matches(song) else { continue }
-            if ["music","voice"].allSatisfy({ part in
-                let name = pack.id+"-"+part+".m4a"
-                return names.contains(name) && safeFile(folder.appendingPathComponent(name))
-            }) { results.insert(song.id) }
-        }
-        return results
-    }
-
-    private static func safeFile(_ url:URL, maximum:Int = .max) -> Bool {
-        guard let values = try? url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey]),
-              values.isRegularFile == true, values.isSymbolicLink != true, let size = values.fileSize else { return false }
-        return size > 0 && size <= maximum
     }
 }

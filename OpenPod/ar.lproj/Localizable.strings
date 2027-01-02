@@ -376,7 +376,6 @@
 "Clear loop" = "مسح التكرار";
 "Vocal reduction" = "خفض الغناء";
 "Center reduction" = "خفض صوت الوسط";
-"Choose prepared folder" = "اختيار المجلد المُجهّز";
 "Disconnect folder" = "فصل المجلد";
 "Sound" = "الصوت";
 "Hear my voice" = "سماع صوتي";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "تعمل مسارات المرافقة الجاهزة فورًا. لا تُنشأ مسارات جديدة على الجهاز إلا عند اختيار إزالة الغناء.";
 "Recommended Navidrome plugin" = "إضافة Navidrome الموصى بها";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "ثبّت nd-lyrics على الخادم واختر «Best sync level» لتفضيل توقيت الكلمات. قد يتلقى المزوّدون تفاصيل الأغنية. اضغط على nd-lyrics لعرض تعليمات الإعداد.";
+"Save folder & sync" = "مجلد الحفظ والمزامنة";
+"On this iPhone" = "على هذا الـ iPhone";
+"Choose save folder" = "اختيار مجلد الحفظ";
+"What to sync" = "ما تتم مزامنته";
+"Backing tracks & vocals" = "الموسيقى والغناء";
+"Lyrics & timestamps" = "الكلمات والتوقيتات";
+"Timing adjustments" = "تعديلات التوقيت";
+"Sync now" = "مزامنة الآن";
+"Folder updated" = "تم تحديث المجلد";
+"Check folder access and retry. Local copies are still available." = "تحقق من الوصول إلى المجلد وأعد المحاولة. النسخ المحلية ما زالت متاحة.";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "تبقى الملفات على الجهاز إلى أن تختار مجلدًا. للمشاركة اختر مجلد iCloud Drive أو الشبكة نفسه على الهاتفين خارج مكتبة الموسيقى.";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "يتضمن الصوت دليل النغمة. تُحفظ كلمات الأغاني التي تفتحها في الكاريوكي. تعديلات التوقيت شخصية ولا تغيّر Navidrome.";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "تشمل المزامنة الآن ملفات الكاريوكي المحلية الموجودة. تُحمِّل الأجهزة الأخرى الأغاني المشتركة عند تشغيلها. يبقي فصل المجلد الملفات المحفوظة في مكانها.";
+"Album and song folders are created automatically." = "تُنشأ مجلدات الألبومات والأغاني تلقائيًا.";

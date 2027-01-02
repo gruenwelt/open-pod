@@ -376,7 +376,6 @@
 "Clear loop" = "Lus wissen";
 "Vocal reduction" = "Zang verminderen";
 "Center reduction" = "Midden verminderen";
-"Choose prepared folder" = "Voorbereide map kiezen";
 "Disconnect folder" = "Map loskoppelen";
 "Sound" = "Geluid";
 "Hear my voice" = "Mijn stem horen";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Bestaande begeleidingen spelen direct af. Dit apparaat maakt alleen nieuwe als je Zang verwijderen kiest.";
 "Recommended Navidrome plugin" = "Aanbevolen Navidrome-plug-in";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Installeer nd-lyrics op de server en kies ‘Best sync level’ om timing per woord voorrang te geven. Aanbieders kunnen nummergegevens ontvangen. Tik op nd-lyrics voor instructies.";
+"Save folder & sync" = "Opslagmap en synchronisatie";
+"On this iPhone" = "Op deze iPhone";
+"Choose save folder" = "Kies opslagmap";
+"What to sync" = "Wat synchroniseren";
+"Backing tracks & vocals" = "Begeleiding en zang";
+"Lyrics & timestamps" = "Teksten en tijdcodes";
+"Timing adjustments" = "Timingaanpassingen";
+"Sync now" = "Nu synchroniseren";
+"Folder updated" = "Map bijgewerkt";
+"Check folder access and retry. Local copies are still available." = "Controleer de maptoegang en probeer opnieuw. Lokale kopieën blijven beschikbaar.";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "Bestanden blijven lokaal tot je een map kiest. Kies op beide telefoons dezelfde map in iCloud Drive of op het netwerk buiten je muziekbibliotheek.";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "Audio bevat de toonhoogtegids. Teksten worden bewaard voor nummers die je in Karaoke opent. Timingaanpassingen veranderen niets in Navidrome.";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "Synchronisatie omvat lokale karaokebestanden. Andere apparaten laden nummers bij het afspelen. Bestanden blijven bij loskoppelen behouden.";
+"Album and song folders are created automatically." = "Mappen voor albums en nummers worden automatisch aangemaakt.";

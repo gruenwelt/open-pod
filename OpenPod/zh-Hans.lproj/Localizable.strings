@@ -376,7 +376,6 @@
 "Clear loop" = "清除循环";
 "Vocal reduction" = "降低人声";
 "Center reduction" = "降低中央声道";
-"Choose prepared folder" = "选择已处理的文件夹";
 "Disconnect folder" = "断开文件夹连接";
 "Sound" = "声音";
 "Hear my voice" = "听到自己的声音";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "已有的伴奏会立即播放。只有选择“消除人声”后，才会在此设备上创建新伴奏。";
 "Recommended Navidrome plugin" = "推荐的 Navidrome 插件";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "在服务器上安装 nd-lyrics 并选择“Best sync level”以优先使用逐字同步。提供商可能会收到歌曲信息。轻点 nd-lyrics 查看设置说明。";
+"Save folder & sync" = "保存文件夹与同步";
+"On this iPhone" = "在我的 iPhone 上";
+"Choose save folder" = "选择保存文件夹";
+"What to sync" = "同步内容";
+"Backing tracks & vocals" = "伴奏和人声";
+"Lyrics & timestamps" = "歌词与时间戳";
+"Timing adjustments" = "时间调整";
+"Sync now" = "立即同步";
+"Folder updated" = "文件夹已更新";
+"Check folder access and retry. Local copies are still available." = "请检查文件夹访问权限后重试。本地副本仍可用。";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "选择文件夹前，文件仅保存在本机。请在两部手机上选择音乐资料库之外的同一个 iCloud Drive 或网络文件夹。";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "音频包含音高参考。仅保存卡拉 OK 中打开过的歌曲的歌词。时间调整不会修改 Navidrome。";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "同步包括已有的本地卡拉 OK 文件。其他设备在播放时加载共享曲目。断开后已保存的文件仍会保留。";
+"Album and song folders are created automatically." = "自动创建专辑和歌曲文件夹。";

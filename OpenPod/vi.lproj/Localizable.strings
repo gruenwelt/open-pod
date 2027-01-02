@@ -376,7 +376,6 @@
 "Clear loop" = "Xóa vòng lặp";
 "Vocal reduction" = "Giảm giọng hát";
 "Center reduction" = "Giảm âm giữa";
-"Choose prepared folder" = "Chọn thư mục đã chuẩn bị";
 "Disconnect folder" = "Ngắt kết nối thư mục";
 "Sound" = "Âm thanh";
 "Hear my voice" = "Nghe giọng tôi";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Nhạc đệm có sẵn sẽ phát ngay. Thiết bị chỉ tạo nhạc đệm mới khi bạn chọn Tách giọng hát.";
 "Recommended Navidrome plugin" = "Tiện ích Navidrome đề xuất";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Cài nd-lyrics trên máy chủ và chọn “Best sync level” để ưu tiên đồng bộ từng từ. Nhà cung cấp có thể nhận thông tin bài hát. Chạm vào nd-lyrics để xem hướng dẫn.";
+"Save folder & sync" = "Thư mục lưu và đồng bộ";
+"On this iPhone" = "Trên iPhone này";
+"Choose save folder" = "Chọn thư mục lưu";
+"What to sync" = "Nội dung đồng bộ";
+"Backing tracks & vocals" = "Nhạc đệm và giọng hát";
+"Lyrics & timestamps" = "Lời bài hát và mốc thời gian";
+"Timing adjustments" = "Điều chỉnh thời gian";
+"Sync now" = "Đồng bộ ngay";
+"Folder updated" = "Đã cập nhật thư mục";
+"Check folder access and retry. Local copies are still available." = "Kiểm tra quyền truy cập thư mục rồi thử lại. Bản sao trên máy vẫn có sẵn.";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "Tệp được giữ trên máy cho đến khi bạn chọn thư mục. Để chia sẻ, hãy chọn cùng một thư mục iCloud Drive hoặc thư mục mạng trên cả hai điện thoại, ngoài thư viện nhạc.";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "Âm thanh bao gồm hướng dẫn cao độ. Lời bài hát được lưu khi bạn mở bài trong Karaoke. Điều chỉnh thời gian là riêng tư và không thay đổi Navidrome.";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "Đồng bộ ngay bao gồm các tệp karaoke có sẵn trên máy. Các thiết bị khác tải bài hát được chia sẻ khi phát. Tệp đã lưu vẫn còn khi ngắt kết nối thư mục.";
+"Album and song folders are created automatically." = "Thư mục cho album và bài hát được tạo tự động.";

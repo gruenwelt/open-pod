@@ -376,7 +376,6 @@
 "Clear loop" = "Clear loop";
 "Vocal reduction" = "Vocal reduction";
 "Center reduction" = "Center reduction";
-"Choose prepared folder" = "Choose prepared folder";
 "Disconnect folder" = "Disconnect folder";
 "Sound" = "Sound";
 "Hear my voice" = "Hear my voice";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.";
 "Recommended Navidrome plugin" = "Recommended Navidrome plugin";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions.";
+"Save folder & sync" = "Save folder & sync";
+"On this iPhone" = "On this iPhone";
+"Choose save folder" = "Choose save folder";
+"What to sync" = "What to sync";
+"Backing tracks & vocals" = "Backing tracks & vocals";
+"Lyrics & timestamps" = "Lyrics & timestamps";
+"Timing adjustments" = "Timing adjustments";
+"Sync now" = "Sync now";
+"Folder updated" = "Folder updated";
+"Check folder access and retry. Local copies are still available." = "Check folder access and retry. Local copies are still available.";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library.";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged.";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place.";
+"Album and song folders are created automatically." = "Album and song folders are created automatically.";

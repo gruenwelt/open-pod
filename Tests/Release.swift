@@ -48,7 +48,7 @@ import XCTest
         tap("Timed lyrics")
         XCTAssertTrue(first.exists)
         tap("Backing track")
-        XCTAssertTrue(app.buttons["Choose prepared folder"].firstMatch.waitForExistence(timeout:5))
+        XCTAssertTrue(app.staticTexts["No songs found."].firstMatch.waitForExistence(timeout:5))
         XCTAssertFalse(first.exists)
         tap("Backing track")
         tap("Timed lyrics")
@@ -110,8 +110,42 @@ import XCTest
         XCTAssertTrue(plugin.isHittable)
         XCTAssertTrue(app.switches["Ask to remove vocals"].firstMatch.exists)
         snap("KaraokePlugin")
-        app.navigationBars.buttons.firstMatch.tap()
-        app.navigationBars.buttons["Done"].firstMatch.tap()
+        let folder = app.descendants(matching:.any)["KaraokeSaveFolder"].firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout:5))
+        folder.tap()
+        let pick = app.descendants(matching:.any)["PickKaraokeFolder"].firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout:5))
+        XCTAssertTrue(pick.isHittable)
+        let audio=app.switches["Backing tracks & vocals"].firstMatch
+        let lyrics=app.switches["Lyrics & timestamps"].firstMatch
+        XCTAssertEqual(audio.value as? String,"1")
+        XCTAssertEqual(lyrics.value as? String,"0")
+        XCTAssertEqual(app.switches["Timing adjustments"].firstMatch.value as? String,"0")
+        XCTAssertTrue(app.staticTexts["Album and song folders are created automatically."].firstMatch.exists)
+        snap("SaveFolder")
+        pick.tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout:25))
+        snap("FolderPicker")
+        cancel.tap()
+        XCTAssertTrue(pick.waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["Disconnect folder"].firstMatch.exists)
+        lyrics.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+        XCTAssertEqual(lyrics.value as? String,"1")
+        XCTAssertEqual(audio.value as? String,"1")
+        lyrics.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+        // The narrow cover screen puts Back in a side rail outside the navigation bar.
+        func goBack() {
+            let arrow = app.buttons.matching(NSPredicate(format:"identifier == 'BackButton' OR label == 'Back'")).firstMatch
+            XCTAssertTrue(arrow.waitForExistence(timeout:5))
+            arrow.tap()
+        }
+        goBack()
+        XCTAssertTrue(folder.waitForExistence(timeout:5))
+        goBack()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout:5))
+        done.tap()
         let karaoke = app.buttons["Karaoke"].firstMatch
         XCTAssertTrue(karaoke.waitForExistence(timeout:6))
         karaoke.tap()

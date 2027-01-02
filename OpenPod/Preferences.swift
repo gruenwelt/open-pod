@@ -182,6 +182,7 @@ struct Preferences: View, Equatable {
                     NavigationLink {
                         List {
                             KaraokeRemovalSettings()
+                            if let s { KaraokeFolderLink(server:s) }
                             KaraokeLyricsPlugin()
                         }.navigationTitle("Karaoke").keepNavigationBarVisible()
                     } label: {

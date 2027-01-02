@@ -75,6 +75,14 @@ import Combine
     @Published var reference = [Double]()
     @Published var score = SingingScore()
     @Published var timing = 0.0
+    func adjustTiming(_ value:Double) {
+        timing=value
+        guard let song,let server,!server.isDemo else {return}
+        KaraokeFolder.storeAdjustment(value,song,server)
+        if KaraokeFolder.options(server)?.timing == true {
+            Task { _ = await KaraokeFolder.shared.opened(song,server:server) }
+        }
+    }
     @Published var loopStart:Double?
     @Published var loopEnd:Double?
     @Published private(set) var hasStems = false
@@ -133,7 +141,7 @@ import Combine
         duration = max(0,record.duration ?? 0)
         lines = []
         assignments = [:]
-        timing = 0
+        timing = KaraokeFolder.adjustment(record,source)
         offset = 0
         finished = false
         result = ""
@@ -148,44 +156,51 @@ import Combine
         textTask = Task { [weak self] in
             let lyrics = await KaraokeFiles.lyrics(record,server:source)
             guard let self, !Task.isCancelled, self.generation == token else { return }
+            if let lyrics {
+                self.lyricsLoading = false
+                self.offset = lyrics.offset ?? 0
+                self.lines = SingingLine.lines(lyrics)
+            }
+            let saved = await KaraokeFolder.shared.opened(record,server:source)
+            guard !Task.isCancelled, self.generation == token else {return}
             self.lyricsLoading = false
-            guard let lyrics else { return }
-            self.offset = lyrics.offset ?? 0
-            self.lines = SingingLine.lines(lyrics)
+            self.timing = KaraokeFolder.adjustment(record,source)
+            if let saved {
+                self.offset = saved.offset ?? 0
+                self.lines = SingingLine.lines(saved)
+            }
         }
         loader = Task { [weak self] in
             guard let self else { return }
             do {
                 var ready:AVPlayerItem?
-                if !original {
-                    do {
-                        if let pack = try await KaraokeFiles.prepared(record,server:source) {
-                            ready = try await attach(pack,token:token)
-                        }
-                    } catch { if !Task.isCancelled { packWarning = true } }
-                    try Task.checkCancellation()
-                    if ready == nil && !source.isDemo {
-                        if let pair = KaraokeAI.cached(record,server:source) {
-                            do {
-                                ready = try await attach(pair,token:token)
-                                packWarning = false
-                            } catch { if !Task.isCancelled { packWarning = true } }
-                        } else if KaraokeAI.asksBeforePreparing, (record.duration ?? 0) <= 600 {
+                if !original && !source.isDemo {
+                    var available = KaraokeAI.cached(record,server:source)
+                    if available == nil {
+                        available = await KaraokeFolder.shared.restore(record,server:source)
+                        try Task.checkCancellation()
+                    }
+                    if let pair = available {
+                        do {
+                            ready = try await attach(pair,token:token)
                             packWarning = false
-                            let approved = await askForRemoval()
-                            try Task.checkCancellation()
-                            guard generation == token else { return }
-                            if approved {
-                                do {
-                                    let pair = try await KaraokeAI.prepare(record,server:source) { [weak self] step in
-                                        Task { @MainActor in
-                                            guard let self, self.generation == token, self.loading else { return }
-                                            self.preparation = step
-                                        }
+                        } catch { if !Task.isCancelled { packWarning = true } }
+                    } else if KaraokeAI.asksBeforePreparing, (record.duration ?? 0) <= 600 {
+                        packWarning = false
+                        let approved = await askForRemoval()
+                        try Task.checkCancellation()
+                        guard generation == token else { return }
+                        if approved {
+                            do {
+                                let pair = try await KaraokeAI.prepare(record,server:source) { [weak self] step in
+                                    Task { @MainActor in
+                                        guard let self, self.generation == token, self.loading else { return }
+                                        self.preparation = step
                                     }
-                                    ready = try await attach(pair,token:token)
-                                } catch { if !Task.isCancelled { packWarning = true } }
-                            }
+                                }
+                                Task { await KaraokeFolder.shared.saveAudio(record,server:source) }
+                                ready = try await attach(pair,token:token)
+                            } catch { if !Task.isCancelled { packWarning = true } }
                         }
                     }
                 }

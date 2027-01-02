@@ -376,7 +376,6 @@
 "Clear loop" = "Hapus pengulangan";
 "Vocal reduction" = "Kurangi vokal";
 "Center reduction" = "Kurangi suara tengah";
-"Choose prepared folder" = "Pilih folder siap pakai";
 "Disconnect folder" = "Putuskan folder";
 "Sound" = "Suara";
 "Hear my voice" = "Dengar suara saya";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Musik pengiring yang tersedia langsung diputar. Musik pengiring baru hanya dibuat di perangkat ini jika Anda memilih Hapus vokal.";
 "Recommended Navidrome plugin" = "Plugin Navidrome yang disarankan";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Pasang nd-lyrics di server dan pilih “Best sync level” untuk mengutamakan sinkronisasi per kata. Penyedia dapat menerima detail lagu. Ketuk nd-lyrics untuk petunjuk.";
+"Save folder & sync" = "Folder penyimpanan & sinkronisasi";
+"On this iPhone" = "Di iPhone ini";
+"Choose save folder" = "Pilih folder penyimpanan";
+"What to sync" = "Data yang disinkronkan";
+"Backing tracks & vocals" = "Musik pengiring & vokal";
+"Lyrics & timestamps" = "Lirik & penanda waktu";
+"Timing adjustments" = "Penyesuaian waktu";
+"Sync now" = "Sinkronkan sekarang";
+"Folder updated" = "Folder diperbarui";
+"Check folder access and retry. Local copies are still available." = "Periksa akses folder dan coba lagi. Salinan lokal tetap tersedia.";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "File tetap lokal hingga Anda memilih folder. Untuk berbagi, pilih folder iCloud Drive atau jaringan yang sama di kedua ponsel, di luar koleksi musik.";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "Audio mencakup panduan nada. Lirik disimpan untuk lagu yang Anda buka di Karaoke. Penyesuaian waktu bersifat pribadi dan tidak mengubah Navidrome.";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "Sinkronkan sekarang menyertakan file karaoke lokal yang sudah ada. Perangkat lain memuat lagu bersama saat diputar. Memutuskan koneksi folder tidak menghapus file.";
+"Album and song folders are created automatically." = "Folder album dan lagu dibuat secara otomatis.";

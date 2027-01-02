@@ -132,7 +132,6 @@ enum KaraokeAI {
         let fm = FileManager.default
         let folder = root(server)
         let id = key(song)
-        let target = folder.appendingPathComponent(id)
         let work = folder.appendingPathComponent("."+UUID().uuidString)
         let stems = work.appendingPathComponent("stems")
         try fm.createDirectory(at:stems,withIntermediateDirectories:true)
@@ -149,6 +148,13 @@ enum KaraokeAI {
         }
         try Task.checkCancellation()
         let pack = KaraokeFiles.Pack(id:id,duration:duration,pitch:pitch,sourceBytes:song.size ?? 0)
+        return try install(song,server:server,pack:pack,stems:stems)
+    }
+
+    static func install(_ song:Record,server:Server,pack:KaraokeFiles.Pack,stems:URL) throws -> (KaraokeFiles.Pack,URL) {
+        let fm = FileManager.default
+        guard pack.id == key(song) else {throw ConnectionIssue("Invalid karaoke pack")}
+        let target = root(server).appendingPathComponent(pack.id)
         let info = Entry(record:song,pack:pack,musicBytes:bytes(stems,"music"),voiceBytes:bytes(stems,"voice"))
         guard info.musicBytes>0, info.voiceBytes>0, pack.matches(song) else {throw ConnectionIssue("Invalid audio")}
         try JSONEncoder().encode(info).write(to:stems.appendingPathComponent("entry.json"),options:.atomic)

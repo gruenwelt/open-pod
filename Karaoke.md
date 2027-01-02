@@ -13,13 +13,27 @@ The song picker fills in as Open Pod confirms lyrics. Search prioritizes matches
 
 ### On-device vocal removal
 
-Open Pod tries your optional linked folder first, then the on-device cache. If there is no backing track, choose **Remove vocals** or **Play original**. The choice applies to the current song, including in the party queue. Choosing **Remove vocals** loads a saved copy or retrieves the recording from your server, then separates the audio locally and prepares a pitch guide. Keep the app open during preparation. Turn off **Ask to remove vocals** in Karaoke settings to play originals whenever no backing track exists. The virtual library continues to use its bundled tracks.
+Open Pod checks the phone’s cache first, then your optional save folder. If there is no backing track, choose **Remove vocals** or **Play original**. The choice applies to the current song, including in the party queue. Choosing **Remove vocals** loads a saved copy or retrieves the recording from your server, then separates the audio locally and prepares a pitch guide. Keep the app open during preparation. Turn off **Ask to remove vocals** in Karaoke settings to play originals whenever no backing track exists. The virtual library continues to use its bundled tracks.
 
 In **Karaoke settings → Practice**, **Original vocals** starts at 0%. Raise it to mix the recorded singer back in. **Voice volume** controls your microphone. If preparation fails, Open Pod can still play the original song. **Center reduction** can soften the singer in stereo recordings and can affect instruments too.
 
-The first use needs the [MDX-Net Inst HQ 3 model](https://huggingface.co/gyoom/UVR-MDX-CoreML). If the model is missing, Open Pod downloads about 32 MB from Hugging Face and checks the package against pinned hashes. Only model files are requested from that host. Audio stays between your server and device. The Wi-Fi download preference applies to the model and song. The [model license](../OpenPod/MDX-LICENSE.txt) ships in the app.
+The first use needs the [MDX-Net Inst HQ 3 model](https://huggingface.co/gyoom/UVR-MDX-CoreML). If the model is missing, Open Pod downloads about 32 MB from Hugging Face and checks the package against pinned hashes. Only model files are requested from that host. Vocal separation runs on your iPhone. The Wi-Fi download preference applies to the model and song. The [model license](OpenPod/MDX-LICENSE.txt) ships in the app.
 
-On-device preparation supports songs up to ten minutes, with a second decoded sample limit for high-resolution files. Thermal pressure, limited storage or unsupported audio can prevent separation. The app keeps completed pairs in a purgeable cache per server account. Offline playback needs cached lyrics and both audio files. Keep originals on your server. A linked folder is still useful for long songs or difficult live recordings.
+On-device preparation supports songs up to ten minutes, with a second decoded sample limit for high-resolution files. Thermal pressure, limited storage or unsupported audio can prevent separation. The app keeps completed pairs in a purgeable cache per server account. Offline playback needs cached lyrics and both audio files. Keep originals on your server.
+
+### Save folder and sync
+
+Karaoke works on your phone with your existing Navidrome connection. Saving to Files is optional. In **Settings → Karaoke → Save folder & sync**, choose what to include, then tap **Choose save folder**. Pick one dedicated folder outside your music library. Choose **On My iPhone** to keep files on one device. For sharing, select the same writable iCloud Drive or network folder in Files on each phone and use the same Navidrome address and username.
+
+Open Pod creates album folders inside the selected folder and a folder for each song inside its album. Short identifiers keep different recordings and albums with the same title separate. Tracks without an album use **Unknown Album**. Keep the generated names intact so Open Pod can find the files again.
+
+- **Backing tracks & vocals** saves the two generated audio tracks and pitch guide together under **Audio**. This option starts on.
+- **Lyrics & timestamps** saves available lyrics and timing for songs you open in Karaoke. This option starts off.
+- **Timing adjustments** saves your timing correction for each song. This option starts off. The most recent adjustment wins.
+
+New files are saved as you use Karaoke. Tap **Sync now** to include previously cached tracks and retry failed saves. Reopen or refresh the song list on another phone to discover files. Playing a shared track copies the audio to that phone’s cache. Your file provider handles transfers between devices. Anyone with access to the folder can read the saved files.
+
+Disconnecting the folder leaves existing copies in place. You can still play cached songs when the folder is unavailable. These settings leave your Navidrome library unchanged.
 
 ### Live sound
 
@@ -40,34 +54,3 @@ Open **Settings → Karaoke → nd-lyrics** or the same link under **Karaoke set
 Open Pod requests enhanced lyrics from Navidrome. A compatible source can provide word cues in TTML or enhanced LRC. Check which song details the providers receive before enabling them. Navidrome may select local text ahead of plugins. Test with one song and check the lyric source order before changing server-wide preferences.
 
 Always match the exact recording. A live performance, studio version and duet can have different timing even if they have the same number of lines. Prepared audio and pitch guides do not generate lyric timing.
-
-## Optional local preparation
-
-This works with stock Navidrome. Keep your existing lyrics provider. No Navidrome plugin, server credentials, database access or new network endpoint is needed. The companion reads audio files you provide and writes to a separate folder. Only process music you are authorized to use. Keep the output private and outside all indexed music folders.
-
-On a Mac with Python 3.12 and FFmpeg (including ffprobe), run these commands from the repository root. The first preparation downloads the Demucs htdemucs model. Inference runs locally on the CPU by default. On a Mac with a supported Apple GPU, add `--device mps` to use Metal acceleration. Changing devices reuses previously prepared tracks. If the GPU is unavailable or runs out of memory, use `--device cpu`. Allow space for two AAC files per song and temporary working files. Long files require more memory.
-
-```sh
-python3.12 -m venv .venv-karaoke
-source .venv-karaoke/bin/activate
-python -m pip install -r Companion/requirements.txt
-python -m unittest discover -s Companion
-python Companion/prepare.py OpenPod/Tour.bundle /tmp/open-pod-demo --limit 1
-```
-
-The example prepares the first bundled demo track. Copy that output folder to a private location accessible in Files on the iPhone. Choose **Karaoke settings → Choose prepared folder** and open **Golden Hour** in the virtual library to test the mix. The demo uses practice text over instrumentals, so there may be no pitch score. To run the optional iOS integration test, copy that same folder into the test app’s Documents directory as **CompanionFixture**.
-
-To check a whole sample in the simulator, copy the output to **Documents/PreparedLibraryFixture** in the test app. Include a local **tracks.json** array of unique Navidrome song records with id, title, size in bytes, duration in seconds and path. Run `testKaraokePreparedLibrary` to verify matching and both audio tracks for each record. Keep the fixture private and outside the repository.
-
-For your own library, replace both paths below. The source can be a read-only mount of your server’s music directory. Pick a separate output per library. Start with one track, verify it in the app, then run the watch command.
-
-```sh
-python Companion/prepare.py "/Volumes/Music" "/Volumes/Karaoke" --limit 1
-python Companion/prepare.py "/Volumes/Music" "/Volumes/Karaoke" --watch 900
-```
-
-Keep the process running on a machine that can see the music files, or schedule the command without `--watch` for repeated single passes. A watch pass checks again 900 seconds after the last pass finishes. New or changed files are processed, while completed files with unchanged relative path, byte count, modification time and recipe version are skipped. Move finished downloads into the source folder atomically where possible. Failed tracks are retried on later passes. Source files are never changed. Old versions of output files are retained. Run only one writer per output folder.
-
-Make the output folder available in Files, for example via a private file share. Select it in karaoke settings while connected to the matching Navidrome account. Keep it accessible when starting a song. The phone copies the two audio files into its purgeable cache before playback. **Disconnect folder** forgets the folder permission. It does not erase the output or clear existing cache files.
-
-The app looks up the relative file path first. When Navidrome supplies a virtual path, it uses the completed scan’s catalog of unique title and file size pairs, then checks the duration within two seconds. Unmatched and ambiguous entries fall back to regular playback. If a prepared track fails to play, **Retry** uses the original. The companion creates no lyrics, word timestamps or separate harmony guides.

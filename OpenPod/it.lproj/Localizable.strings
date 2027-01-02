@@ -376,7 +376,6 @@
 "Clear loop" = "Cancella ciclo";
 "Vocal reduction" = "Riduci voce";
 "Center reduction" = "Riduci centro";
-"Choose prepared folder" = "Scegli cartella preparata";
 "Disconnect folder" = "Scollega cartella";
 "Sound" = "Audio";
 "Hear my voice" = "Ascolta la mia voce";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Le basi disponibili partono subito. Il dispositivo ne crea di nuove solo quando scegli Rimuovi voce.";
 "Recommended Navidrome plugin" = "Plugin consigliato per Navidrome";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Installa nd-lyrics sul server e scegli “Best sync level” per dare priorità alla sincronizzazione parola per parola. I fornitori possono ricevere i dati del brano. Tocca nd-lyrics per le istruzioni.";
+"Save folder & sync" = "Cartella e sincronizzazione";
+"On this iPhone" = "Su iPhone";
+"Choose save folder" = "Scegli cartella";
+"What to sync" = "Cosa sincronizzare";
+"Backing tracks & vocals" = "Basi e voci";
+"Lyrics & timestamps" = "Testi e tempi";
+"Timing adjustments" = "Correzioni dei tempi";
+"Sync now" = "Sincronizza ora";
+"Folder updated" = "Cartella aggiornata";
+"Check folder access and retry. Local copies are still available." = "Verifica l’accesso e riprova. Le copie locali restano disponibili.";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "I file restano locali finché non scegli una cartella. Scegli la stessa cartella di iCloud Drive o di rete su entrambi i telefoni, fuori dalla libreria musicale.";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "L’audio include la guida all’intonazione. I testi vengono salvati per i brani aperti in Karaoke. Le correzioni non modificano Navidrome.";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "La sincronizzazione include i file karaoke locali. Gli altri dispositivi scaricano i brani alla riproduzione. Scollegando la cartella i file restano salvati.";
+"Album and song folders are created automatically." = "Le cartelle di album e brani vengono create automaticamente.";

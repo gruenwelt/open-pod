@@ -376,7 +376,6 @@
 "Clear loop" = "ループを解除";
 "Vocal reduction" = "ボーカルを抑える";
 "Center reduction" = "中央の音を抑える";
-"Choose prepared folder" = "準備済みのフォルダを選択";
 "Disconnect folder" = "フォルダの接続を解除";
 "Sound" = "サウンド";
 "Hear my voice" = "自分の声を聴く";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "既存の伴奏はすぐに再生されます。「ボーカルを除去」を選んだ場合のみ、この端末で新しい伴奏を作成します。";
 "Recommended Navidrome plugin" = "おすすめの Navidrome プラグイン";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "サーバーに nd-lyrics をインストールし、「Best sync level」を選ぶと単語ごとの同期が優先されます。曲の情報が提供元に送信される場合があります。設定方法は nd-lyrics をタップしてください。";
+"Save folder & sync" = "保存先と同期";
+"On this iPhone" = "このiPhone内";
+"Choose save folder" = "保存先を選択";
+"What to sync" = "同期する項目";
+"Backing tracks & vocals" = "伴奏とボーカル";
+"Lyrics & timestamps" = "歌詞とタイムスタンプ";
+"Timing adjustments" = "タイミング調整";
+"Sync now" = "今すぐ同期";
+"Folder updated" = "フォルダを更新しました";
+"Check folder access and retry. Local copies are still available." = "フォルダのアクセス権を確認し、再試行してください。端末のコピーは利用できます。";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "フォルダの選択までは端末内のみに保存されます。両方の端末で音楽ライブラリ外の同じiCloud Driveまたはネットワークフォルダを選択してください。";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "音声には音程ガイドが含まれます。カラオケで開いた曲の歌詞を保存します。タイミング調整はNavidromeに影響しません。";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "同期には既存のカラオケファイルも含まれます。他の端末は再生時に曲を読み込みます。接続解除後もファイルは残ります。";
+"Album and song folders are created automatically." = "アルバムと曲のフォルダは自動的に作成されます。";

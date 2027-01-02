@@ -376,7 +376,6 @@
 "Clear loop" = "Сбросить повтор";
 "Vocal reduction" = "Приглушить вокал";
 "Center reduction" = "Приглушить центр";
-"Choose prepared folder" = "Выбрать готовую папку";
 "Disconnect folder" = "Отключить папку";
 "Sound" = "Звук";
 "Hear my voice" = "Слышать свой голос";
@@ -402,3 +401,17 @@
 "Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals." = "Готовые минусовки воспроизводятся сразу. Новые создаются на этом устройстве только при выборе «Убрать вокал».";
 "Recommended Navidrome plugin" = "Рекомендуемый плагин Navidrome";
 "Install nd-lyrics on your server and choose “Best sync level” to prefer word timing. Providers may receive song details. Tap nd-lyrics for setup instructions." = "Установите nd-lyrics на сервер и выберите «Best sync level» для приоритета синхронизации по словам. Поставщикам могут передаваться данные о песне. Нажмите nd-lyrics для просмотра инструкций.";
+"Save folder & sync" = "Папка и синхронизация";
+"On this iPhone" = "На этом iPhone";
+"Choose save folder" = "Выбрать папку";
+"What to sync" = "Что синхронизировать";
+"Backing tracks & vocals" = "Фонограммы и вокал";
+"Lyrics & timestamps" = "Тексты и метки времени";
+"Timing adjustments" = "Поправки времени";
+"Sync now" = "Синхронизировать сейчас";
+"Folder updated" = "Папка обновлена";
+"Check folder access and retry. Local copies are still available." = "Проверьте доступ к папке и повторите попытку. Локальные копии доступны.";
+"Files stay local until you choose a folder. For sharing, select the same iCloud Drive or network folder on both phones, outside your music library." = "Пока папка не выбрана, файлы остаются на устройстве. Для обмена выберите на обоих телефонах одну папку в iCloud Drive или сети вне медиатеки.";
+"Audio includes the pitch guide. Lyrics are saved for songs you open in Karaoke. Timing changes are personal and leave Navidrome unchanged." = "Аудио включает подсказки высоты тона. Тексты сохраняются для песен, открытых в караоке. Личные поправки времени не меняют данные Navidrome.";
+"Sync now includes existing local karaoke files. Other devices load shared tracks when played. Disconnecting leaves saved files in place." = "Синхронизация включает имеющиеся на телефоне файлы караоке. Другие устройства загружают песни при воспроизведении. При отключении папки файлы сохраняются.";
+"Album and song folders are created automatically." = "Папки для альбомов и песен создаются автоматически.";

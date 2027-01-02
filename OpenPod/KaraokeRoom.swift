@@ -1,6 +1,5 @@
 import SwiftUI
 import AVFoundation
-import UniformTypeIdentifiers
 
 private let availableGreen = Color(red:0.29,green:0.89,blue:0.47)
 private let mint = Color(red:0.39,green:0.96,blue:0.82)
@@ -24,25 +23,21 @@ struct KaraokeRoom:View {
     @State private var oldIdle = false
     @State private var songs:[Record] = []
     @State private var availability:[String:KaraokeFiles.Availability] = [:]
-    @State private var backing = Set<String>()
+    @State private var sharedLyrics:[String:KaraokeFiles.Availability] = [:]
     @State private var localBacking = Set<String>()
     @AppStorage("karaokeAI") private var askRemoval = true
     private func hasBacking(_ song:Record) -> Bool {
-        backing.contains(song.id) || localBacking.contains(song.id)
+        localBacking.contains(song.id)
     }
     @State private var timedOnly = false
     @State private var backingOnly = false
     @State private var folderRevision = 0
     @State private var refreshAll = false
-    @State private var folderFailed = false
     @State private var fetching = false
     @State private var failed = false
     @State private var reload = 0
     @State private var query = ""
-    @State private var selectingFolder = false
-    @State private var linked = false
     @State private var micIssue = ""
-    @State private var importIssue = false
     @AppStorage("karaokeText") private var textSize = 32.0
     private var mic:KaraokeMic { session.mic }
 
@@ -83,27 +78,23 @@ struct KaraokeRoom:View {
             guard let server else { return }
             if !started {
                 started = true
-                linked = UserDefaults.standard.data(forKey:KaraokeFiles.folderKey(server)) != nil
                 if let initial { choose(initial,server); return }
             }
             guard showingLibrary else { return }
             await loadSongs(server)
         }
         .task(id:folderRevision) {
-            guard let server,!songs.isEmpty else { backing = []; localBacking = []; return }
+            guard let server,!songs.isEmpty else { localBacking = []; sharedLyrics = [:]; return }
             let saved = await KaraokeAI.records(server)
             guard !Task.isCancelled else { return }
             let keys = Set(saved.map(KaraokeAI.key))
             localBacking = Set(songs.filter { keys.contains(KaraokeAI.key($0)) }.map(\.id))
-            guard linked else { backing = []; return }
-            do {
-                let found = try await KaraokeFiles.preparedIDs(songs,server:server)
-                try Task.checkCancellation()
-                backing = found
-                folderFailed = false
-            } catch {
-                if !Task.isCancelled { backing = []; folderFailed = true }
-            }
+            let shared = await KaraokeFolder.shared.available(songs,server:server)
+            guard !Task.isCancelled else {return}
+            localBacking.formUnion(shared)
+            let words = await KaraokeFolder.shared.lyricStatuses(songs,server:server)
+            guard !Task.isCancelled else {return}
+            sharedLyrics = words
         }
         .onAppear {
             oldIdle = UIApplication.shared.isIdleTimerDisabled
@@ -115,6 +106,9 @@ struct KaraokeRoom:View {
         }
         .onReceive(mic.$error.dropFirst()) { message in
             if panel == nil && !message.isEmpty { micIssue = message }
+        }
+        .onChange(of:panel == nil) { _,closed in
+            if closed && showingLibrary {folderRevision += 1}
         }
         .onChange(of:scene) { _,state in
             if state == .active { folderRevision += 1 }
@@ -167,8 +161,15 @@ struct KaraokeRoom:View {
 
     private var showingLibrary:Bool { session.song == nil || panel == .songs }
 
+    private func lyricStatus(_ song:Record) -> KaraokeFiles.Availability {
+        let local = availability[song.id] ?? .missing
+        let saved = sharedLyrics[song.id] ?? .missing
+        return local == .missing || saved == .timed ? saved : local
+    }
+
     private func matches(_ song:Record) -> Bool {
-        guard let status = availability[song.id], status != .missing else { return false }
+        let status = lyricStatus(song)
+        guard status != .missing else { return false }
         return (!timedOnly || status == .timed) && (!backingOnly || hasBacking(song)) &&
             (query.isEmpty || (song.label+" "+song.credit).localizedStandardContains(query))
     }
@@ -257,7 +258,7 @@ struct KaraokeRoom:View {
     }
 
     private func badges(_ song:Record) -> some View {
-        let timed = availability[song.id] == .timed
+        let timed = lyricStatus(song) == .timed
         let ready = hasBacking(song)
         return HStack(spacing:9) {
             Image(systemName:timed ? "clock.fill" : "clock")
@@ -268,7 +269,7 @@ struct KaraokeRoom:View {
     }
 
     private func songStatus(_ song:Record) -> Text {
-        let label = availability[song.id] == .timed ? Text("Timed lyrics") : Text("Plain lyrics")
+        let label = lyricStatus(song) == .timed ? Text("Timed lyrics") : Text("Plain lyrics")
         return hasBacking(song) ? label + Text(", ") + Text("Backing track") : label
     }
 
@@ -336,15 +337,9 @@ struct KaraokeRoom:View {
                         heading("Songs")
                     }
                     songFilters
-                    if folderFailed { Text("Unable to open folder.").font(.caption).foregroundStyle(rose) }
-                    if backingOnly && !linked && !embedded && filtered.isEmpty && !fetching && query.isEmpty {
-                        if askRemoval && !server.isDemo {
-                            Text("Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.")
-                                .font(.footnote).foregroundStyle(.secondary).padding(.top,8)
-                        }
-                        Button { panel = .controls } label: {
-                            Label("Choose prepared folder",systemImage:"folder").foregroundStyle(rose)
-                        }.frame(minHeight:44)
+                    if backingOnly && askRemoval && !server.isDemo && !embedded && filtered.isEmpty && !fetching && !failed && query.isEmpty {
+                        Text("Existing backing tracks play immediately. New ones are created on this device only when you choose Remove vocals.")
+                            .font(.footnote).foregroundStyle(.secondary).padding(.top,8)
                     } else if fetching && filtered.isEmpty {
                         Text("Checking lyrics").foregroundStyle(.secondary).padding(.vertical,8)
                     } else if failed && !fetching {
@@ -536,7 +531,7 @@ struct KaraokeRoom:View {
                             Slider(value:$session.speed,in:0.6...1.2,step:0.05).accessibilityLabel("Speed")
                             Text("\(Int((session.speed*100).rounded()))%").monospacedDigit()
                         }
-                        Stepper("Timing: \(Int(session.timing)) ms",value:$session.timing,in:-5000...5000,step:100)
+                        Stepper("Timing: \(Int(session.timing)) ms",value:Binding(get:{session.timing},set:session.adjustTiming),in:-5000...5000,step:100)
                         Button { session.markLoop() } label: {
                             HStack {
                                 Label(session.loopStart == nil ? "Set loop start" : session.loopEnd == nil ? "Set loop end" : "Clear loop",systemImage:"repeat")
@@ -548,23 +543,12 @@ struct KaraokeRoom:View {
                         if session.loopStart != nil && session.loopEnd == nil { Button("Clear loop") { session.clearLoop() } }
                     } header: { Text("Practice") }
                 }
-                if !server.isDemo { KaraokeRemovalSettings() }
+                if !server.isDemo {
+                    KaraokeRemovalSettings()
+                    KaraokeFolderLink(server:server)
+                }
                 Section {
                     Stepper("Text size: \(Int(textSize))",value:$textSize,in:20...48,step:2)
-                    Button { selectingFolder = true } label: { Label("Choose prepared folder",systemImage:"folder") }
-                    if linked {
-                        Button("Disconnect folder",role:.destructive) {
-                            UserDefaults.standard.removeObject(forKey:KaraokeFiles.folderKey(server))
-                            linked = false
-                            backingOnly = false
-                            backing = []
-                            folderFailed = false
-                            folderRevision += 1
-                        }
-                    }
-                    if importIssue { Text("Unable to open folder.").foregroundStyle(rose) }
-                } footer: {
-                    Text("Optional. Select the Companion output in Files. Changes apply when you start a song.")
                 }
                 KaraokeLyricsPlugin()
             }
@@ -575,15 +559,6 @@ struct KaraokeRoom:View {
                 }
             }
             .keepNavigationBarVisible()
-            .fileImporter(isPresented:$selectingFolder,allowedContentTypes:[.folder]) { result in
-                do {
-                    try KaraokeFiles.link(try result.get(),server:server)
-                    linked = true
-                    backing = []
-                    folderRevision += 1
-                    importIssue = false
-                } catch { importIssue = true }
-            }
         }
     }
 }
